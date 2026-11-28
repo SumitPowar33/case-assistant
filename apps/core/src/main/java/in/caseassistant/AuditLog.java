@@ -65,7 +65,18 @@ class AuditLog {
                         + (wanted.isEmpty() ? "" : " where x.kind in (:kinds)") + " order by at desc, kind limit :lim offset :off")
                 .param("st", stationId).param("lim", limit).param("off", offset);
         if (!wanted.isEmpty()) sql = sql.param("kinds", wanted);
-        return named(sql.query().listOfRows());
+        // as in the export: on a case that protects the victim's identity the written reasons (free text that may name
+        // the victim) are only for its case team (weekly review 28 Nov: the list gave what the export withheld)
+        UUID who = CaseTeam.user(jwt);
+        var withheld = new java.util.HashMap<UUID, Boolean>();
+        var rows = named(sql.query().listOfRows());
+        for (var r : rows) {
+            UUID f = (UUID) r.get("fir_id");
+            boolean w = f != null && r.get("reason") != null && withheld.computeIfAbsent(f, x -> team.identityProtected(x) && !team.includes(who, x));
+            if (w) r.put("reason", null);
+            r.put("reason_withheld", w);
+        }
+        return rows;
     }
 
     /**

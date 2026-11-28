@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import AuditPage from './AuditPage'
 import { setSession } from './api'
+import { ScreenLangContext } from './i18n'
 
 // Fictional data only.
 beforeEach(() => setSession({ token: 't', user: { id: 'u1', username: 'sho.one', full_name: 'SHO One', rank: 'Insp', role: 'sho', station_id: 's1', permissions: ['audit.read_protected'] } }))
@@ -55,6 +56,13 @@ test('one table shows reads, accepted gaps and admin changes with kind, reason a
   expect(screen.queryByRole('button', { name: 'Older' })).toBeNull()
 })
 
+test('a written reason withheld by the server says why it is missing', async () => {
+  stub(() => ({ status: 200, body: [entry('override', 'certificate:x', { reason: null, reason_withheld: true, fir_id: 'f1', fir_ref: '2026/7' })] }))
+  render(<AuditPage />)
+  const rows = within(await screen.findByRole('table', { name: 'Audit log of this police station, newest first' })).getAllByRole('row')
+  expect(rows[1].textContent).toContain('Reason: The officers\' written reasons are left out')
+})
+
 test('an empty log says so; another station shows the server refusal, not the rows before; pages walk older and newer', async () => {
   const full = Array.from({ length: 100 }, (_, i) => entry('protected_read', 'people', { at: `2026-11-01T10:${String(i % 60).padStart(2, '0')}:00Z` }))
   const urls = stub((url) => url.includes('s2') ? { status: 403, body: {} } : url.includes('offset=100') ? { status: 200, body: [] } : { status: 200, body: full })
@@ -102,4 +110,13 @@ test('the AI counts of the state are on the same screen, under the log', async (
   const table = await screen.findByRole('table', { name: 'AI use, by feature' })
   expect(table.textContent).toContain('Answer questions about the case file')
   expect(screen.getByText('Nothing in the audit log of this police station.')).toBeTruthy()
+})
+
+test('in Marathi an accepted gap of an ingredient carries the playbook\'s draft text under it (item 3)', async () => {
+  stub((url) => url === '/api/playbooks/texts?language=mr' ? { status: 200, body: { status: 'draft', texts: { 'Property was delivered': 'मालमत्ता दिली गेली' } } }
+    : { status: 200, body: [entry('override', 'ingredient:cheating/delivery', { reason: 'Fictional reason', about: 'Property was delivered', fir_id: 'f1', fir_ref: '2026/7' }),
+      entry('override', 'certificate:x', { about: 'E1' })] })
+  render(<ScreenLangContext.Provider value="mr"><AuditPage /></ScreenLangContext.Provider>)
+  expect((await screen.findByText('मालमत्ता दिली गेली')).getAttribute('lang')).toBe('mr')
+  expect(screen.getAllByRole('note').length).toBeGreaterThan(0)
 })

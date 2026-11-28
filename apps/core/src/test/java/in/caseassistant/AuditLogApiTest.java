@@ -263,6 +263,19 @@ class AuditLogApiTest {
     }
 
     @Test
+    void theStationsListAlsoWithholdsTheWrittenReasonsOfAProtectedCaseFromThoseOutsideItsTeam() throws Exception {
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        db.sql("insert into readiness_override (fir_id, gap_key, reason, decided_by) values (?, 'certificate:x', 'Fictional reason naming a person', ?)").params(fir, sho).update();
+        db.sql("insert into readiness_override (fir_id, gap_key, reason, decided_by) values (?, 'certificate:y', 'Fictional reason of an open case', ?)").params(otherFir, otherSho).update();
+        UUID platform = db.sql("insert into app_user (full_name, rank, role, username) values ('Fictional Platform Admin','Admin','state_admin','platform') returning id").query(UUID.class).single();
+        export(platform, fir, "Fictional inquiry asked").andExpect(status().isOk());
+        String outside = log(platform, station);   // the platform admin audits every station but is on no case team
+        assertThat(outside).doesNotContain("Fictional reason naming a person").doesNotContain("Fictional inquiry asked").contains("\"reason_withheld\":true");
+        assertThat(log(platform, other)).contains("Fictional reason of an open case");   // a case that protects nobody keeps its reason
+        assertThat(log(sho, station)).contains("Fictional reason naming a person").contains("Fictional inquiry asked");   // the case team reads it
+    }
+
+    @Test
     void anAcceptedGapSaysWhatItWasAboutByLabelAndNeverByName() throws Exception {
         db.sql("insert into case_playbook (fir_id, playbook_id, playbook_version, chosen_by) values (?, 'cyber-fraud', '1', ?)").params(fir, io).update();
         UUID holder = db.sql("insert into person (fir_id, role, label, full_name) values (?,'accused','A2','Fictional Holder Name') returning id")

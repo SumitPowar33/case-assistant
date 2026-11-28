@@ -125,7 +125,7 @@ class Call112Controller {
 
     /** The event and its station, or 404: an outsider learns nothing about an event of another station. */
     private Map<String, Object> event(UUID me, UUID id) {
-        var e = db.sql("select id, station_id, received_at, place, kind, vehicle, caller_name, caller_contact, details from call112_event where id = ? for update")
+        var e = db.sql("select id, station_id, received_at, place, kind, vehicle, caller_name, caller_contact, details, entered_by from call112_event where id = ? for update")
                 .param(id).query().listOfRows().stream().findFirst().orElse(null);
         if (e == null || !team.holdsAtOwnStation(me, HANDLE, (UUID) e.get("station_id"))) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No such 112 event.");
         return e;
@@ -171,6 +171,9 @@ class Call112Controller {
         UUID complaint = null, diary = null;
         if (o.as.equals("complaint")) {
             team.requireStationStaff(me, station);
+            // a complaint carries the caller and details, so only those who may read them on the list may open one (weekly review 28 Nov)
+            if (SENSITIVE.contains(e.get("kind")) && !me.equals(e.get("entered_by")) && !team.supervisesStation(me, station))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the officer who wrote this call or the officer in charge opens it as a complaint.");
             if (o.complaintKind == null || kinds.all().stream().noneMatch(k -> k.id().equals(o.complaintKind)))
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a kind of complaint from the list.");
             if (o.textLanguage == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Say which language the details are written in.");

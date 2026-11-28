@@ -180,6 +180,23 @@ class Call112ApiTest {
         assertThat(list(sho).get("rows").get(0).get("withheld").asBoolean()).isFalse();
     }
 
+    @Test
+    void aWithheldCallIsOpenedAsAComplaintOnlyByItsWriterOrASupervisor() throws Exception {
+        String other = TestAuth.bearer(tokens, user(station, "front_desk", "Fictional Second Desk"));
+        String id = add(desk, "child_in_distress");
+        call(post("/api/calls-112/" + id + "/acknowledge"), other, null).andExpect(status().isNoContent());
+        // a second duty officer, who sees the caller and details withheld, cannot read them by opening a complaint
+        call(post("/api/calls-112/" + id + "/open"), other, "{\"as\":\"complaint\",\"complaintKind\":\"hurt\",\"textLanguage\":\"en\"}").andExpect(status().isForbidden());
+        assertThat(db.sql("select count(*) from complaint").query(Integer.class).single()).isZero();
+        call(post("/api/calls-112/" + id + "/open"), other, "{\"as\":\"diary\"}").andExpect(status().isCreated());   // the diary carries neither
+        String id2 = add(desk, "woman_in_distress");
+        call(post("/api/calls-112/" + id2 + "/acknowledge"), desk, null).andExpect(status().isNoContent());
+        call(post("/api/calls-112/" + id2 + "/open"), desk, "{\"as\":\"complaint\",\"complaintKind\":\"hurt\",\"textLanguage\":\"en\"}").andExpect(status().isCreated());   // its writer may
+        String id3 = add(desk, "woman_in_distress");
+        call(post("/api/calls-112/" + id3 + "/acknowledge"), desk, null).andExpect(status().isNoContent());
+        call(post("/api/calls-112/" + id3 + "/open"), sho, "{\"as\":\"complaint\",\"complaintKind\":\"sexual_offence\",\"textLanguage\":\"en\"}").andExpect(status().isCreated());   // the officer in charge may
+    }
+
     /** A roster entry in the shift running now (written to the table: before 6 am the running night shift is yesterday's). */
     UUID onDutyNow(UUID officer, UUID at, String post) {
         String[] now = DutyRosterController.shiftAt(LocalDateTime.now(ZoneId.of("Asia/Kolkata")));
