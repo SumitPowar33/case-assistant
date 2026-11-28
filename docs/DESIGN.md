@@ -49,7 +49,21 @@ phone; 20 px between the cards of a screen.
 - Chips (`.chip` + `.c-crit` `.c-warn` `.c-ok` `.c-info` `.c-neu` `.c-ai`): pill, 12 px semibold, 22 px high; critical
   and AI chips carry a hairline border of their colour.
 - Tables: head in `--surface-2`, 12 px capitals in `--muted`; rows divided by `--line-soft`; the row under the pointer
-  in `--surface-2`; `table.cards` is a card (and one card per row on a phone).
+  in `--surface-2`; `table.cards` is a card (and one card per row on a phone; see "Lists and tables").
+
+## Lists and tables (`index.css` "tables", phone block; FIRs, front desk, property, court)
+- Every list an officer reads is a `table.cards` with a `data-label` on each cell (Court's three tables too): a card on
+  a desktop, one card per row on a phone. Its caption is the list's title, 12 px above the card.
+- The first column names the row: its link (FIR 1/2026, a complaint's time) is semibold, not underlined until the
+  pointer is on it, and never broken over two lines.
+- A second line under a value (`.sub`: a station, a court and case number, a description) is 13 px `--muted`.
+- A row picked to open below the list (a property item, a court case) shows it three ways: its button is filled in
+  `--selected` with a `--primary` border and text, the row is in `--info-soft`, and a 3 px `--primary` edge runs down
+  its left side. The pick button is 32 px high in a desktop row, 44 px on a phone.
+- Phone cards: 12 px radius, 16 px sides. The first value is the card's title: its column name in 11 px capitals above
+  it, the value at 15 px, a hairline under it. Every other value has its column name in a 13 px `--muted` column on
+  the left (38 % of the card) and the value beside it; a long column name wraps in its column and makes the row
+  taller. A picked row's card has a `--primary` border and edge.
 
 ## Forms (`index.css` "forms", `Forms.tsx` `Form`)
 - One label style everywhere (record forms, the typing field, sign-in, the tour, small inline forms): 13 px semibold
