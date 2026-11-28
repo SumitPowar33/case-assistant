@@ -60,10 +60,54 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (a) Design tokens and base components | done 25 Nov 2026 | `ui/design-20261125` |
 | (b) Dashboard | done 26 Nov 2026 | `ui/design-20261126` (merged) |
 | (c) Forms | done 27 Nov 2026 | `ui/design-20261127` |
-| (d) Lists and tables | **next** | |
-| (e) Case screen | to do | |
+| (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
+| (e) Case screen | **next** | |
 | (f) Sign-in, header, sidebar | to do | |
 | (g) Remaining screens | to do | |
+
+### 28 Nov 2026: (d) Lists and tables
+Branch `ui/design-20261128` from `ui/design-20261127` (area c, its PR not yet merged into `setup/seed`), so this PR
+also carries area c. Looked at the FIRs, front desk, case property (with an item picked) and court (with a case picked)
+at 1440 and 390 px on the demo case plus a few fictional rows (four more FIRs, three open complaints, three seized
+items, two cases in court) (`docs/design/shots/2026-11-28/before-*`, `after-*`).
+
+What was weak:
+1. Court's three tables (cases in court, timeline, summons) were bare tables: on a desktop the list floated on the
+   ground with no card. On a phone they stayed four squeezed columns with dates and words broken over three lines
+   ("2026-/12-10", "Not yet/served: 1").
+2. Phone cards: the column name and its value were the same size, weight and colour run together ("Received: 28 Nov"),
+   so the eye could not scan down the values; the card had no title, and the FIR number was just one more line.
+3. A picked row (property item, court case) was told apart only by a faint grey button: after scrolling down to its
+   hand-overs, the officer could not see which item was open.
+4. The row's own name was an underlined link that broke over two lines on the front desk ("28 Nov 2026, 10:00 am /
+   IST"); lines under a value (station, case number) were as loud as the value.
+5. Captions sat 16 px off their card on some screens and 0 on others.
+
+What changed (`index.css` tables block and phone block, `Court.tsx` gets `className="cards"` and `data-label`s;
+DESIGN.md "Lists and tables"; no new colour or size token):
+- Court's tables are card lists like the others (desktop card, phone cards).
+- Phone cards: the first value is the card's title (column name in small capitals above it), the others line up in two
+  columns, the column name muted on the left.
+- A picked row: filled pick button, lit row and a blue edge on the left (on a phone, a blue card border).
+- First-column links semibold, no underline until hover, kept on one line; `.sub` lines in tables 13 px muted.
+- Captions 12 px above their card everywhere.
+
+Nothing a screen does or says changed: every label, role and text the tests read is the same.
+
+Tests: `scripts/test-all.sh` all PASS before and after; `test_layout.py` and `test_phone.py` pass; gates unchanged.
+
+Skipped / not checked: the count chips above property and court (the board draws them as tiles; a markup change,
+left for the review pass); the "2 steps overdue" on the front desk is bold text, not a red chip (it would change what
+the screen shows; question 2); other card lists (policies, audit, AI use, glossary, law finder, supervisor, CDR) take
+the new phone cards and were checked only by the layout test, not by eye; English only.
+
+Next: (e) the case screen (header, the sidebar's "This case" group, the parts).
+
+Questions for Sumit:
+1. On a phone, each list card now has a title (the FIR number, the complaint's time) with its column name in small
+   capitals above it. Clear enough, or drop the small column name?
+2. On the front desk, should "2 steps overdue" be a red chip (as on the dashboard) instead of bold text?
+3. The property and court counts are small chips; the board draws them as large tiles like the dashboard's. Tiles?
 
 ### 27 Nov 2026: (c) Forms
 Branch `ui/design-20261127` from `setup/seed` (areas a and b are merged there). Looked at the Add evidence, Add a person,
