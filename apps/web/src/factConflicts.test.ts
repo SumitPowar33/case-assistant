@@ -97,10 +97,11 @@ test('paise count, and two dates or places that differ in one part only are two 
 })
 
 test('a quote of 500 characters, a value of 200 and a topic of 200 are the most taken; a source id may carry spaces', () => {
-  const long = 'x'.repeat(600)
-  const two = sources(`Place ${long}`, [{ kind: 'reply', title: 'Reply', text: `Place ${'y'.repeat(600)}` }])
+  // the value is a whole word of its quote (weekly review 28 Nov), so each quote is the value's word and more after it
+  const two = sources(`Place ${'x'.repeat(201)} ${'z'.repeat(600)}`, [{ kind: 'reply', title: 'Reply', text: `Place ${'y'.repeat(200)} ${'w'.repeat(600)}` }])
+  const quote = (word: string, more: string, length: number) => `${word} ${more.repeat(length - word.length - 1)}`
   const one = (valueA: number, quoteA: number, topic: number, sourceA = 'FIR') =>
-    readConflicts(JSON.stringify([entry(side(sourceA, 'x'.repeat(valueA), 'x'.repeat(quoteA)), side(' d1 ', 'y'.repeat(200), 'y'.repeat(500)), 'place', 't'.repeat(topic))]), two)
+    readConflicts(JSON.stringify([entry(side(sourceA, 'x'.repeat(valueA), quote('x'.repeat(valueA), 'z', quoteA)), side(' d1 ', 'y'.repeat(200), quote('y'.repeat(200), 'w', 500)), 'place', 't'.repeat(topic))]), two)
   expect(one(200, 500, 200, ' fir ')).toMatchObject({ dropped: 0, conflicts: [{ a: { source: 'FIR' }, b: { source: 'D1' } }] })
   expect(one(201, 500, 200)).toMatchObject({ dropped: 1 })
   expect(one(200, 501, 200)).toMatchObject({ dropped: 1 })
@@ -168,4 +169,13 @@ test('a side whose quote is not a string, or is over 500 characters, is dropped 
     const answer = JSON.stringify([{ kind: 'date', topic: 'day', a: { source: 'FIR', value: '21 Aug', quote }, b: { source: 'D1', value: '22 Aug', quote: 'B says 22 Aug' } }])
     expect(readConflicts(answer, list)).toEqual({ kind: 'conflicts', conflicts: [], dropped: 1 })
   }
+})
+
+// weekly review 28 Nov: a value that was only a part of its quote made a conflict that does not exist
+test('a value must be whole in its quote: an amount as one of its amounts, a date as whole words', () => {
+  const draft = JSON.stringify([
+    entry(side('FIR', '80,000', 'transferred Rs 9,80,000'), side('D2', 'Rs 980,000.00', 'Rs 980,000.00')),
+    entry(side('FIR', '1 August 2026', 'On 21 August 2026'), side('D2', '22 Aug 2026', 'Transfer on 22 Aug 2026'), 'date', 'day'),
+  ])
+  expect(readConflicts(draft, list)).toMatchObject({ conflicts: [], dropped: 2 })
 })

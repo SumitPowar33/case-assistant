@@ -3,6 +3,7 @@
 // the answer is kept only when it names rows that were sent and does not judge anyone (chargesheetDraft.judges).
 // Change CDR_PROMPT_VERSION whenever the prompt text changes (the gateway logs it).
 import { judges } from './chargesheetDraft'
+import { numbers } from './statementTranslate'
 
 export const CDR_PROMPT_VERSION = 'cdr_summary/tables@1'
 export type Contact = { other: string; calls: number; sms: number; seconds: number; first_at: string; last_at: string; person: string | null }
@@ -12,6 +13,10 @@ export type CdrFile = { id: string; evidence: string; target: string; target_per
 export type Common = { number: string; targets: string[]; events: number; person: string | null }
 export type Row = { tag: string; text: string }
 
+// call records show contact, not what it meant: words that call a call suspicious or guess where someone was or who used a
+// phone (the prompt forbids them; kept here, not in judges, because "likely to cause death" is the law's own wording elsewhere)
+const GUESS = /\b(suspicio\w*|likely|unlikely|probabl[ey]|presumabl[ey]|must have|appears? to have)\b|संदिग्ध|संदेहास्पद|संशयास्पद|शायद|बहुधा|कदाचित/i
+const plainNumber = (n: string) => n.replace(/^0+(?=\d)/, '')
 const who = (n: string, person: string | null) => (person ? `${n} (${person})` : n)
 
 /** The rows the summary may use, each with its tag. */
@@ -42,14 +47,17 @@ export function cdrPrompt(rows: Row[], language: string): string {
 
 export type Summary = { sentences: { text: string; rows: Row[] }[]; dropped: number }
 
-/** The answer cut into sentences; one that names no sent row, or that judges someone, is dropped and counted. */
+/** The answer cut into sentences; one that names no sent row, holds a number not in those rows, or judges someone, is dropped and counted. */
 export function readSummary(draft: string, rows: Row[]): Summary {
   const byTag = new Map(rows.map((r) => [r.tag, r]))
   const sentences: Summary['sentences'] = []
   let dropped = 0
   for (const s of draft.split(/(?<=[.!?।])\s+|\n+/).map((x) => x.trim()).filter(Boolean)) {
     const cited = [...new Set([...s.matchAll(/\[T(\d+)\]/g)].map((m) => `T${m[1]}`))].flatMap((t) => byTag.get(t) ?? [])
-    if (!cited.length || judges(s)) { dropped++; continue }
+    // every number of the sentence is a number of the rows it cites (weekly review 28 Nov: "50 calls [T3]" passed when T3 said 5)
+    const known = new Set(cited.flatMap((r) => numbers(r.text)).map(plainNumber))
+    const unknown = numbers(s.replace(/\[T\d+\]/g, '')).map(plainNumber).some((n) => !known.has(n))
+    if (!cited.length || unknown || judges(s) || GUESS.test(s)) { dropped++; continue }
     sentences.push({ text: s.replace(/\s*(\[T\d+\])+/g, '').trim(), rows: cited })
   }
   return { sentences, dropped }

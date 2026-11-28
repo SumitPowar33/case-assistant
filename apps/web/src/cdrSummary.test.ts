@@ -27,3 +27,13 @@ test('only sentences naming rows that were sent are kept, and one that judges is
   expect(s.sentences[1].rows.map((r) => r.tag)).toEqual(['T3'])
   expect(s.dropped).toBe(2)
 })
+
+// weekly review 28 Nov: a wrong count and the words the prompt forbids were shown
+test('a sentence with a number not in its rows, or that calls something suspicious or likely, is dropped', () => {
+  const rows = cdrRows([file], [])
+  const right = readSummary(rows[1].text.replace(/^.*?: /, '') + ' [T2]', rows)
+  expect(right.dropped).toBe(0)
+  const s = readSummary('A1 called 50 times [T2]. A1 made suspicious calls [T2]. A1 was likely near the tower [T3]. हे कॉल संशयास्पद आहेत [T2].', rows)
+  expect(s.sentences).toEqual([])
+  expect(s.dropped).toBe(4)
+})

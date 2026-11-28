@@ -127,3 +127,30 @@ test('the list of facts is taken from the answer, not an earlier bracketed numbe
   expect(jsonList('See note [1]:\n[\n  {"a":1}\n]')).toEqual([{ a: 1 }])
   expect(jsonList('Nothing found: [ ]')).toEqual([])
 })
+
+// weekly review 28 Nov: a value that was only a part of a longer number in its quote passed
+test('a number must stand whole in its quote, not as a part of a longer number', () => {
+  const r = readFacts(draft([
+    { kind: 'amount', value: '0,000', quote: 'Rs 40,000' },
+    { kind: 'account', value: '4512349876', quote: 'account 004512349876' },
+    { kind: 'utr', value: '432109876543', quote: 'UTR 432109876543' },
+  ]), TEXT)
+  expect(r.kind === 'facts' && r.facts.map((f) => f.value)).toEqual(['432109876543'])
+  expect(r.kind === 'facts' && r.dropped).toBe(2)
+})
+
+test('the whole-number and whole-word checks', async () => {
+  const { numberIn, wordsIn } = await import('./factCheck')
+  expect(numberIn('Rs 9,80,000 on 21/08', '980000')).toBe(true)
+  expect(numberIn('Rs 9,80,000', '80000')).toBe(false)
+  expect(numberIn('21/08 Rs 5,000', '1085')).toBe(false)
+  expect(numberIn('phone +91 90000 11111', '919000011111')).toBe(true)
+  expect(numberIn('phone +91 90000 11111', '9000011111')).toBe(false)
+  expect(numberIn('phone +91 90000 11111', '9000011111', true)).toBe(true)
+  expect(numberIn('phone 09000011111', '9000011111', true)).toBe(true)
+  expect(numberIn('phone 19000011111', '9000011111', true)).toBe(false)
+  expect(numberIn('no number', '')).toBe(false)
+  expect(wordsIn('on 21 Aug 2026', '21 aug')).toBe(true)
+  expect(wordsIn('on 21 Aug 2026', '1 Aug')).toBe(false)
+  expect(wordsIn('on 21 Aug 2026', '  ')).toBe(false)
+})

@@ -45,3 +45,10 @@ test('a promise is caught through invisible characters and look-alike letters; t
   const plain = 'The inquiry is go​ing on.'
   expect(readLetter(plain, facts)).toMatchObject({ kind: 'letter', text: plain })
 })
+
+// weekly review 28 Nov: the letter is written in the victim's language, and these promises were shown
+test('a promise in Hindi or Marathi is not shown either; an ordinary line is', () => {
+  for (const s of ['आरोपी को जल्द गिरफ्तार किया जाएगा।', 'आपका पैसा वापस मिलेगा।', 'तुमचे पैसे परत मिळतील.', 'आरोपीला अटक केली जाईल.', 'हम गारंटी देते हैं।'])
+    expect(readLetter(s, facts), s).toEqual({ kind: 'refused', why: 'promise' })
+  expect(readLetter('जांच जारी है; आप पुलिस थाने में जांच अधिकारी से संपर्क कर सकते हैं।', facts).kind).toBe('letter')
+})

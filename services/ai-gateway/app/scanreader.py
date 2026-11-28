@@ -16,6 +16,7 @@ from pathlib import Path
 
 # the file kinds taken, by their first bytes (the name and the declared type are the sender's word only)
 SIGNATURES = {b"%PDF-": "pdf", b"\x89PNG\r\n\x1a\n": "png", b"\xff\xd8\xff": "jpeg", b"II*\x00": "tiff", b"MM\x00*": "tiff"}
+MAX_SIDE_PIXELS = 3508   # A4's longer side at 300 dpi
 MAX_PAGES = 30          # a bank's reply runs to a few pages; a longer PDF is read up to here (the answer says how many pages were read)
 TIMEOUT_SECONDS = 120   # per program run; a page that takes longer is a file the server should not chew on
 
@@ -76,7 +77,8 @@ class LocalScanReader:
             pages = [p for p in self._run(["pdftotext", "-layout", "-l", str(MAX_PAGES), str(src), "-"]).split("\f") if p.strip()]
             if sum(len(p.strip()) for p in pages) >= 20:   # a PDF made by a computer carries its own text: no OCR needed
                 return "\n\n".join(p.strip() for p in pages), len(pages)
-            self._run(["pdftoppm", "-r", "300", "-gray", "-png", "-l", str(MAX_PAGES), str(src), str(Path(tmp) / "page")])
+            # the longer side of each page drawn at most as an A4 page at 300 dpi: a page made huge cannot fill the disk
+            self._run(["pdftoppm", "-scale-to", str(MAX_SIDE_PIXELS), "-gray", "-png", "-l", str(MAX_PAGES), str(src), str(Path(tmp) / "page")])
             drawn = sorted(Path(tmp).glob("page*.png"))
             return "\n\n".join(self._run(["tesseract", str(p), "-", "-l", langs]).strip() for p in drawn).strip(), len(drawn)
 

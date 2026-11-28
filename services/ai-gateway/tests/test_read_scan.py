@@ -145,6 +145,8 @@ def test_a_pdf_with_its_own_text_is_not_ocred_and_a_scanned_pdf_is_drawn_page_by
     monkeypatch.setattr(scanreader.subprocess, "run", fake_run({**pdf_text, "pdftotext": "\f \f", "pdftoppm": ""}, seen))
     assert LocalScanReader("eng").read(b"%PDF-1.4", "pdf") == ("page words\n\npage words", 2)
     assert [a[0] for a in seen] == ["tesseract", "pdftotext", "pdftoppm", "tesseract", "tesseract"]
+    drawn = next(a for a in seen if a[0] == "pdftoppm")
+    assert drawn[1:3] == ["-scale-to", "3508"]   # a huge page is drawn no larger than A4 at 300 dpi (weekly review 28 Nov)
     assert "-l" in seen[2] and str(scanreader.MAX_PAGES) in seen[2]
 
 
@@ -210,3 +212,23 @@ def test_when_the_core_cannot_check_the_case_the_file_is_refused():
     c = TestClient(create_app(store, {}, SECRET, core_says_active, case_check=down, scanreader=FakeScanReader()),
                    headers={"Authorization": "Bearer " + token("io-1", "state_admin")})
     assert post(c).status_code == 503 and store.audit_rows(1)[0]["action"] == "ai_refused"
+
+
+def test_the_reader_runs_outside_the_event_loop_so_other_requests_go_on():
+    # weekly review 28 Nov: a 30-page scan held every officer's request until it was read
+    import asyncio
+
+    class Where(FakeScanReader):
+        loop = None
+
+        def read(self, data, kind):
+            try:
+                asyncio.get_running_loop()
+                Where.loop = True
+            except RuntimeError:
+                Where.loop = False
+            return super().read(data, kind)
+
+    c, _ = client(Where())
+    assert post(c).status_code == 200
+    assert Where.loop is False
