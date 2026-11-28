@@ -64,6 +64,7 @@ Working branch: `setup/seed` (open a PR to `master` when ready: https://github.c
 49. **POCSO 24 also needs the rank: a woman officer "not below the rank of sub-inspector"** (weekly review 28 Nov). Ranks are free text on the account, so only known names of sub-inspector and above count (SI, PSI, Sub-Inspector, API, Inspector, PI, DySP, ACP, SP, DCP and above; `PocsoController.SUB_INSPECTOR_OR_ABOVE`); ASI, head constable or an unknown spelling is a "high" gap the officer may accept in writing. The screen marks a woman officer below that rank in red. Reverse it, or add a state's own rank names, by telling the next session.
 50. **A duty can be swapped only until its shift begins** (V76; morning 6, evening 2 pm, night 10 pm, India time). Before, a morning duty already served could be exchanged that evening. Writing a roster entry for a shift of today that has already ended is still allowed (a late entry of who was on duty). Reverse it by telling the next session.
 51. **Call-record summaries drop a sentence with a number not in the rows it cites, or with words like "suspicious", "likely", "probably" (and Hindi and Marathi ones)** (weekly review 28 Nov). Those words are not added to the shared opinion check, because "likely to cause death" is the law's own wording that the law finder explains.
+52. **The custody clock is shown to the case team only, and its colours are fixed in the app** (session 142, plan section 10, screen 2). An IO sees the accused in custody in their own cases, the SHO every case of the station, the SP of the district (the Dashboard's rule); the front desk and the malkhana see nobody. Before the first remand: red when 6 hours or less of the BNSS 58 24 hours are left (or they are past), amber at 12 hours or less; after the first remand: red within 3 days of the BNSS 187(3) last day, amber within 7 (the Dashboard's colours). An arrest loaded from old records without a remand, and an accused named in a filed chargesheet, show "No clock". Reverse: let the front desk see the list (labels only), or make the hours a unit policy that may only tighten.
 
 Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and Sunday 21:05.
 
@@ -246,6 +247,7 @@ Done in session 130 (24 to 25 Nov, scheduled run, Sumit away): item 18, third pa
 Done in session 129 (24 Nov, scheduled run, Sumit away): item 18, second paper: the seizure memo printed from the Property screen (web only).
 Done in session 128 (24 Nov, 02:05 IST scheduled run, last of the night, Sumit away): item 18, first paper: the arrest memo printed in the court format (no migration, web only).
 Done in session 134 (26 Nov, scheduled run, last of the night, Sumit away): item 15 left-overs: officer gender (admin-set), the woman-officer check and the child's one recorded statement reused (V71).
+Done in session 142 (28 to 29 Nov, 23:35 IST weekend run, Sumit away): the custody clock, the first real-time screen (`#/custody`, no migration, decision 52).
 Done in the weekly review and session 141 (28 Nov, Saturday 21:05 IST scheduled run, Sumit away): 12 fixes of the weekly review (see its entry, V76); item 3: the playbooks' Marathi draft line on the Audit log and the narrative draft.
 Done in session 140 (28 Nov, 02:05 IST scheduled run, last of the night, Sumit away): item 16: a 112 event is sent to the beat officer; court dates on days with nothing rostered (V75); tests for the AI grounding checks.
 Done in session 139 (27 to 28 Nov, 23:35 IST scheduled run, Sumit away): Marathi draft texts of the playbooks (item 3); the court-date warning on the Dashboard and duty swaps with the officer in charge's approval (item 16, V74).
@@ -402,6 +404,35 @@ Questions for Sumit:
 - `scripts/test-all.sh` at the end of session 137: all 8 suites PASS. Coverage: core 99.02% lines / 97.40% branches, web 99.98% statements / 97.78% branches / 98.94% functions, gateway 99%.
 - Blocked: the real embedding and speech models (the model download is not reachable from the build container), SMS (needs a state gateway), Marathi playbook texts and guard words (need a named reviewer).
 - Open questions: session 137's 1 and 2 below, session 136's 1 to 3, session 135's 1, session 134's 1, and the earlier ones from session 123 on.
+
+## 29 Nov 2026, session 142 (28 Nov, 23:35 IST weekend run, Sumit away)
+Started from `setup/seed` (ba3713d, the weekly review's notes). The clone was on `master`; `git fetch` and `checkout` worked (`add_repo` is not offered in this container). PostgreSQL started, role `caseapp` and both databases made, packages installed. Baseline `scripts/test-all.sh`: repo rules, packs, typing engine, AI gateway, web and database rules PASS; core and browser FAIL only on this session's new tests, which were already on disk when the run reached them (a wrong SQL cast in the new `CustodyApiTest`, and the new browser test ran against a build without the screen). The 503 earlier core tests all passed.
+
+**Real-time screens, screen 2: the custody clock** (plan section 10; the default of question 4 of session 138). `#/custody` in the station part of the menu, `GET /api/custody` (`CustodyController`, no migration):
+- Every accused still in custody in the cases the officer is on the team of (the Dashboard's rule: the IO's own, the SHO the station's, the SP the district's; the front desk sees nobody, decision 52). Labels only (A1, A2), never a name or the informed relative.
+- Per person: the time of arrest and the hours (or days) held, the BNSS 58 production time (24 hours, journey time excluded) and the hours and minutes left or past, or the first remand and the BNSS 187(3) last day with the days left; "first remand recorded after the 24 hours" where it was. A release, a concluded case or a filed chargesheet ends the clock (a chargesheet shows "No clock"); an arrest loaded from old records without a remand says production is not tracked.
+- The most urgent first, read again every minute. Colours always with a word (decision 52: red at 6 hours or less of the 24, amber at 12; red within 3 days of the last day, amber within 7). The rules are in `custodyClock.ts`, apart from the screen.
+- Screen text in English and 10 draft translations.
+- Tests: `CustodyApiTest` (each account sees only its case teams' accused; release, chargesheet and concluded case; labels only; the 60-day last day), `custodyClock.test.ts` (each threshold at its edge, order, hours held), `Custody.test.tsx` (every stage on screen, the read every minute, empty and error), `tests/e2e/test_custody.py` (arrests through the real API, the list in Chromium, a release taking a person off, the link to the case's arrests, an IO of another station sees nobody). `SecurityMatrixTest` walks the new route as an outsider.
+
+`scripts/test-all.sh` at the end: all 8 suites PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser). Coverage: core 99.08% lines, 97.71% branches (gates 98 / 96); web 99.98% statements, 97.73% branches, 98.98% functions (gates 99 / 96 / 97); AI gateway 99% (gate 98). `CustodyController`, `Custody.tsx` and `custodyClock.ts` at 100%. No figure rose 2 points, so no gate was raised.
+
+Skipped / not checked: a screenshot of the screen (it uses the existing table and chip classes; the browser test reads it in Chromium); a tile on the Dashboard (the Dashboard already lists the production and custody deadlines per case). The monthly mutation scripts on V64 to V76 were not run (time).
+
+Still worried about (not fixed):
+- The clock counts 24 hours from the time of arrest on record; it cannot know the journey time or a Magistrate's special order (BNSS 58), so a red row is a prompt to check, not a finding.
+- After the first remand the app knows only that first date; later remand dates (judicial custody, extensions) are not recorded, so the screen shows the 60/90-day limit only.
+
+**Next:** the real-time screens in plan order: the station live board (who is on duty, open 112 events, people in custody, complaints waiting), then the money hold tracker; item 3's more MH playbooks wait for a reviewer; the monthly mutation scripts on V64 to V76.
+
+**Questions for Sumit**
+1. Custody clock (decision 52): should the front desk or the station's duty officer see the list of people in custody (labels and cases only, no names), for the station live board? Default now: the case team only.
+2. Should later remand dates (each extension of judicial or police custody) be written down, so the clock can show when the accused is next due before the Magistrate? It needs a new kept-as-written table.
+
+## Tonight in short (28 to 29 Nov: weekly review and sessions 141 and 142)
+- Session 142 (23:35): the custody clock: every accused in custody in the officer's cases, the most urgent first, with the 24 hours to the Magistrate or the 60/90-day last day, read every minute.
+- `scripts/test-all.sh`: all 8 suites PASS; coverage core 99.08 / 97.71, web 99.98 / 97.73 / 98.98, gateway 99; gates unchanged.
+- Open questions: session 142's 1 and 2, session 141's 1 and 2, and the earlier ones.
 
 ## 28 Nov 2026, Weekly review and session 141 (Saturday 21:05 IST scheduled run, Sumit away)
 Started from `setup/seed` (session 140's notes, 9fe420f). The clone was on `master`; `git fetch` and `checkout` worked (`add_repo` is not offered in this container). PostgreSQL started, role `caseapp` and both databases made, packages installed. Baseline `scripts/test-all.sh`: all 8 suites PASS. The "In progress" line was pushed first and is removed now.
