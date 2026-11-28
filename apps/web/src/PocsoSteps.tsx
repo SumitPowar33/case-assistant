@@ -7,7 +7,7 @@ import { useT } from './i18n'
 
 type Step = {
   step: string; basis: string; limit_hours: number | null; due_at: string | null; done_at: string | null; recorded_by_name: string | null
-  taken_by_name: string | null; woman_officer: boolean | null; statement_id: string | null; statement_at: string | null; statement_medium: string | null
+  taken_by_name: string | null; woman_officer: boolean | null; rank_ok: boolean | null; statement_id: string | null; statement_at: string | null; statement_medium: string | null
 }
 type Pocso = {
   pocso: boolean; steps: Step[]
@@ -40,7 +40,8 @@ export default function PocsoSteps({ firId, version, onSaved }: { firId: string;
           <div>{s.done_at ? t('pocso.done', { time: fmt(s.done_at), officer: s.recorded_by_name ?? '' })
             : s.due_at ? t('pocso.due', { time: fmt(s.due_at) }) : t('pocso.noLimit')}</div>
           {s.done_at && s.taken_by_name && <div>{t('pocso.takenByDone', { officer: s.taken_by_name })}{' '}
-            <span className={`chip ${s.woman_officer ? 'c-ok' : 'c-crit'}`}>{t(s.woman_officer ? 'pocso.womanYes' : 'pocso.womanNo')}</span></div>}
+            <span className={`chip ${s.woman_officer ? 'c-ok' : 'c-crit'}`}>{t(s.woman_officer ? 'pocso.womanYes' : 'pocso.womanNo')}</span>
+            {s.woman_officer && s.rank_ok === false && <>{' '}<span className="chip c-crit">{t('pocso.rankLow')}</span></>}</div>}
           {s.done_at && s.statement_at && <div>{t('pocso.statementShown', { time: fmt(s.statement_at) })} ({t.code('statementMedium', s.statement_medium ?? '')})</div>}
         </li>
       ))}</ul>

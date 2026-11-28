@@ -1693,6 +1693,7 @@
  "pocso.takenByDone": "Taken by {officer}",
  "pocso.womanYes": "recorded as a woman officer",
  "pocso.womanNo": "not recorded as a woman officer (the state admin sets it on the account)",
+ "pocso.rankLow": "rank below sub-inspector (POCSO 24 asks for sub-inspector or above)",
  "pocso.statementShown": "Relies on the child's recorded statement of {time}",
  "admin.gender": "Gender (optional; only used to check that a woman officer took a POCSO 24 statement)",
  "adminGender.female": "Female",

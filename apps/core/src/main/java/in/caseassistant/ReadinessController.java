@@ -343,12 +343,12 @@ class ReadinessController {
         // POCSO 24: the statement at the child's place is taken by a woman officer. The latest record of the step counts;
         // the app knows only what the admin has set on the account, so an officer with no gender set is also a gap.
         var place = db.sql("""
-                select coalesce(u.gender = 'female', false) as woman from pocso_step p left join app_user u on u.id = p.taken_by
+                select coalesce(u.gender = 'female', false) as woman, u.rank from pocso_step p left join app_user u on u.id = p.taken_by
                 where p.fir_id = ? and p.step = 'statement_chosen_place' order by p.recorded_at desc limit 1""")
                 .param(firId).query().listOfRows().stream().findFirst().orElse(null);
-        if (place != null && !(Boolean) place.get("woman"))
+        if (place != null && !((Boolean) place.get("woman") && PocsoController.notBelowSubInspector((String) place.get("rank"))))
             gaps.add(gap("pocso-woman-officer", "high", "The child's statement at the child's place is not recorded as taken by a woman officer"
-                    + " (POCSO 24). Record the step again with the woman officer who took it (the state admin sets an officer's gender on the account),"
+                    + " not below the rank of sub-inspector (POCSO 24). Record the step again with the woman officer who took it (the state admin sets an officer's gender on the account),"
                     + " or accept this in writing with the reason.", overrides));
         // the child is not asked to repeat the account: one recorded statement, reused
         long repeated = db.sql("""

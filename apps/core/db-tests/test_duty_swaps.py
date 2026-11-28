@@ -51,8 +51,27 @@ def test_only_duties_that_stand_and_have_not_passed_can_be_swapped(db):
     refused(db, duty(db, st, a, -1), theirs, a, "stand on the roster")
     gone = duty(db, st, b, 5)
     db.execute(BACK, (gone, b))
-    refused(db, today, gone, a, "stand on the roster")
-    one(db, ASK, today, theirs, WHY, a)       # today's duty may still be swapped
+    later = duty(db, st, a, 1)
+    refused(db, later, gone, a, "stand on the roster")
+    one(db, ASK, later, theirs, WHY, a)
+
+
+def test_a_duty_is_swapped_only_until_its_shift_begins(db):
+    # weekly review 28 Nov: a morning duty already served could be swapped that evening (V76)
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    hour = datetime.now(ZoneInfo("Asia/Kolkata")).hour
+    st, a, b = station_with_two(db)
+    theirs = duty(db, st, b, 2)
+    morning = duty(db, st, a, 0)
+    if hour >= 6:
+        refused(db, morning, theirs, a, "stand on the roster")
+    else:
+        one(db, ASK, morning, theirs, WHY, a)   # before 6 am today's morning duty has not begun
+    if 6 <= hour < 22:
+        one(db, ASK, duty(db, st, a, 0, shift="night"), duty(db, st, b, 3), WHY, a)   # a later shift today still may be
+    # the moment itself, from the function: begun is not swappable, about to begin is
+    assert db.execute("SELECT duty_swappable(%s)", (duty(db, st, a, 5, shift="evening"),)).fetchone()[0] is True
 
 
 def test_a_duty_waits_in_one_request_at_a_time(db):

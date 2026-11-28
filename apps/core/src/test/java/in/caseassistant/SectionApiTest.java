@@ -110,6 +110,14 @@ class SectionApiTest {
     }
 
     @Test
+    void noChargeIsMarkedGraverWhileASectionOfTheFirHasNoClassInTheTable() throws Exception {
+        db.sql("insert into fir_section (fir_id, act, section) values (?, 'BNS', '109(1)')").param(fir).update();   // not in the table
+        mvc.perform(get("/api/firs/" + fir + "/sections").header("Authorization", io))
+                .andExpect(jsonPath("$.charges[?(@.law == 'BNS 103(1)')].punishment").value(org.hamcrest.Matchers.hasItem("death")))
+                .andExpect(jsonPath("$.charges[?(@.graver == true)]").isEmpty());
+    }
+
+    @Test
     void everyFieldIsChecked() throws Exception {
         add(io, choice("it_personation", "too short")).andExpect(status().isBadRequest());
         add(io, choice("it_personation", "         x")).andExpect(status().isBadRequest())
