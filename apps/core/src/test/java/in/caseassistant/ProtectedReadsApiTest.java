@@ -131,6 +131,11 @@ class ProtectedReadsApiTest {
         mvc.perform(get("/api/complaints/" + c).header("Authorization", as(colleague))).andExpect(jsonPath("$.withheld").value(true));
         mvc.perform(get("/api/complaints").header("Authorization", as(colleague))).andExpect(status().isOk());
         assertThat(log()).hasSize(2);
+        // the station live board asks without names: no informant at all, so no read to log, even for the SHO
+        String board = mvc.perform(get("/api/complaints?open=true&names=false").header("Authorization", as(sho))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2)).andReturn().getResponse().getContentAsString();
+        assertThat(board).doesNotContain("Fictional Informant Name").contains("\"steps_overdue\"");
+        assertThat(log()).hasSize(2);
         // once an FIR is registered from it, the log names the FIR too
         mvc.perform(post("/api/complaints/" + c + "/sign").header("Authorization", as(clerk)).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isNoContent());
         var firBody = Map.of("stationId", station, "firYear", 2026, "firNo", 31, "gdEntryNo", "GD-31", "registeredAt", Instant.now().toString(),

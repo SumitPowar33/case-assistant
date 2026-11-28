@@ -1836,5 +1836,21 @@
  "custody.remandLate": "First remand recorded after the 24 hours",
  "custody.chargesheet": "Chargesheet filed {date}; the custody limit no longer runs",
  "custody.old": "From old records: production not tracked",
- "custody.chipNone": "No clock"
+ "custody.chipNone": "No clock",
+ "nav.live": "Station live board",
+ "live.title": "Station live board",
+ "live.intro": "What is happening at your police station now: who is on duty, the 112 events not yet opened, the accused in custody in your cases and the complaints waiting at the front desk. Read again every minute. No name of a caller, informant or accused is shown here.",
+ "live.read": "Read at {time}",
+ "live.calls": "Open 112 events: {n}",
+ "live.callsNone": "No 112 event is waiting.",
+ "live.notAck": "Not acknowledged",
+ "live.ack": "Acknowledged by {name}",
+ "live.sent": "sent to {n} officer(s)",
+ "live.custody": "In custody in your cases: {n}",
+ "live.desk": "Complaints waiting at the front desk: {n}",
+ "live.deskNone": "No complaint is waiting.",
+ "live.signed": "Signed",
+ "live.notSigned": "Not yet signed",
+ "live.stepsOverdue": "{n} step(s) overdue",
+ "live.enquiryOverdue": "preliminary enquiry overdue"
 }

@@ -31,6 +31,7 @@ export function screensFor(user: User, firId?: string): Screen[] {
       ...s(`#/firs/${firId}`, 'nav.wholeCase', 'about.wholeCase', 'case', ['fir']),
       ...PARTS.flatMap((p) => s(`#/firs/${firId}/${p}`, PART_LABEL[p], PART_ABOUT[p], 'case', PART_KEYS[p])),
     ] : []),
+    ...s('#/live', 'nav.live', 'live.intro', 'station', ['live'], atStation),
     ...s('#/policies', 'nav.policies', 'policies.intro', 'station', ['policies']),
     ...s('#/import', 'nav.import', 'import.intro', 'station', ['import'], !!user.can_import),
     ...s('#/property', 'nav.property', 'prop.intro', 'station', ['prop'], atStation),
