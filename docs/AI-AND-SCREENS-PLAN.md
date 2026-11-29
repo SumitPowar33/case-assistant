@@ -129,7 +129,8 @@ Built on the gateway (feature `case_qa`), the embeddings and index kept on state
 3. **Money hold tracker** (built, session 144, `#/money-holds`): for online fraud, the 1930/NCRP acknowledgement and the bank holds, updated as banks reply.
 4. **Notice reply tracker** (built, session 145, `#/notice-replies`): every BNSS 94 notice past its reply date, by bank or telecom, with one-click follow-up
    (a draft follow-up written by the app, signed and sent on the Notices part); counts of missing items, never the items.
-5. **Court calendar**: hearings and witness summons per officer, clashes with the duty roster.
+5. **Court calendar** (built, session 146, `#/court-calendar`): hearings and witness summons per officer, clashes with the duty roster
+   (the next 30 days of the case team's court dates, the IO's roster entries of each day, counts of witnesses not served, never names).
 6. **Case property movement**: malkhana items out to FSL or court and not yet back.
 7. **District view for the SP**: deadlines at risk across stations, readiness gaps, no names of victims.
 Each is fed by records the app already keeps or by an agreed state interface (ERSS, NCRP, CCTNS, ICJS); none needs
