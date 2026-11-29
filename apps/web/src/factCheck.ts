@@ -27,6 +27,21 @@ export function factPrompt(text: string): string {
 }
 
 const digits = (s: string) => s.replace(/\D/g, '')
+/**
+ * Whether the quote holds the number whole: its digits in order, with the marks a number is written with between them, and
+ * not as part of a longer number (weekly review 28 Nov: "80,000" was taken from "Rs 9,80,000").
+ */
+export function numberIn(quote: string, value: string, phone = false): boolean {
+  // a phone may stand after its country or trunk code: "9800000001" in "+91 98000 00001"
+  const d = digits(value)
+  return d.length > 0 && new RegExp(`(?<!\\d[ .,/()-]?)${phone ? '(?:\\+?91[ -]?|0)?' : ''}${d.split('').join('[ .,/()-]?')}(?![ .,/()-]?\\d)`).test(quote)
+}
+/** Whether the quote's words hold the value's words, whole and in a row ("21 Aug" is in "on 21 Aug 2026", "1 Aug" is not). */
+export function wordsIn(quote: string, value: string): boolean {
+  const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const q = words(quote), v = words(value)
+  return v.length > 0 && q.some((_, i) => v.every((w, j) => q[i + j] === w))
+}
 
 /** Where the quote stands in the text: exactly, or with any run of spaces and line breaks counted as one; -1 when it is not there. */
 export function locate(text: string, quote: string): { at: number; quote: string } | null {
@@ -67,7 +82,7 @@ export function readFacts(draft: string, text: string): Read {
     const located = typeof e.quote === 'string' && e.quote.length <= 500 ? locate(text, e.quote) : null
     const found = located && located.quote.length <= 500 ? located : null
     const ok = (FACT_KINDS as readonly string[]).includes(kind) && value && value.length <= 200 && found
-      && (!NUMBER.has(kind as FactKind) || (digits(value).length > 0 && digits(found.quote).includes(digits(value))))
+      && (!NUMBER.has(kind as FactKind) || numberIn(found.quote, value, kind === 'phone'))
     const key = `${kind}|${value.toLowerCase()}`
     if (!ok || seen.has(key) || facts.length >= MAX_FACTS) { dropped += ok ? 0 : 1; continue }
     seen.add(key)

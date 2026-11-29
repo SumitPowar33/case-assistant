@@ -26,6 +26,7 @@ from collections import deque
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import CaseCheck, CaseNotOpen, ChainAnchor, CoreCheck, CoreUnavailable, NotAuditor, StationCases, TokenError, verify
@@ -91,14 +92,16 @@ REFUSED_QUESTIONS = {
                          r"esponsible\b|दोषी|निर्दोष|गुन्हेगार|गुनहगार|अपराधी|मुजरिम|गुनाहगार|किसने (यह |ये |वह )?(किया|की|किए)|कौन (है )?(ज़िम्मेद"
                          r"ार|जिम्मेदार|जिम्मेवार)|(ज़िम्मेदार|जिम्मेदार|जबाबदार|जबाबदारी) (है|हैं|था|थी|आहे|होता|होती)|(उसने|उन्होंने|आरोपी ने) (ह"
                          r"ी )?अपराध किया|(त्याने|तिने|त्यांनी|आरोपीने) (हा |ही )?गुन्हा केला|कोणी (हे |ते |हा )?(केले|केलं|केला)|(कोणाचा|किसका) दो"
-                         r"ष|\bkis(ne|ney) (ye |yeh |woh |wo )?(kiya|kia|ki)\b|\bkaun (hai )?(zimmedar|jimmedar|zimmedaar|jimmedaar|jimmewar)\b", re.I),
+                         r"ष|\bkis(ne|ney) (ye |yeh |woh |wo )?(kiya|kia|ki)\b|\bkaun (hai )?(zimmedar|jimmedar|zimmedaar|jimmedaar|jimmewar)\b|कोण"
+                         r"ी [^?।]{0,20}गुन्हा केला|किसने [^?।]{0,20}(अपराध|जुर्म) किया", re.I),
     "truth": re.compile(r"\b(lying|liar|lies|lie|truthful|truthfully|credible|credibility|believable|trustworthy|honest|dishonest|reliable|unrelia"
                          r"ble|reliability|jhooth|jhoot|jhuth|jhutha|jhuta|jhootha|jhoota|jhuthi|jhooti|jhoothi|jhuti)\b|\b(is|are|was|were) (he|sh"
                          r"e|they|[a-z]\d|the (witness|victim|accused|complainant)) (telling|speaking)\b|\btelling the truth\b|\b(can|could|should)"
                          r" (we|i) (trust|believe|rely on)\b|\b(is|are|was|were) (the |his |her |this |that )?(\w+ ){0,2}(true|false|untrue|fabrica"
                          r"ted)\b|झूठ|खोटं|खोटे बोल|सच बोल|खरं बोल|झूठा|झूठी|झूठे|सच (बोल|कह|है|हैं|था|थी)|सच्चा|सच्ची|सत्य बोल|विश्वसनीय|भरोसेमंद|"
                          r"भरोसा कर|विश्वास कर|विश्वासार्ह|विश्वास ठेव|खरे आहे|खरं आहे|खोटे आहे|खोटं आहे|खोटा आहे|खोटी आहे|खोटे बोलत|खोटं बोलत|खरे "
-                         r"बोलत|खरं बोलत|\bsach (bol|keh|kah)\w*|\bkhot[ea] bol\w*", re.I),
+                         r"बोलत|खरं बोलत|\bsach (bol|keh|kah)\w*|\bkhot[ea] bol\w*|(खरं|खरे|सत्य) सांग|भरोसा (किया|करें|करना|करू)|(यकीन|विश्वास) (क"
+                         r"िया|करें|करना)|यकीन कर|(बयान|कथन|जबाब|जबानी|म्हणणे) [^?।]{0,6}(सही|गलत|सच|झूठ|खरे|खरं|खोटे)", re.I),
     "predict": re.compile(r"\b(will|would|might|likely|going to|chance|probability|probable)\b.{0,40}\b(commit|reoffend|re-offend|offend|flee|abscon"
                          r"d|escape|repeat|do it again|do this again|run away|tamper\w*|threaten\w*|harm)\b|\bflight risk\b|\b(is|are) (he|she|they"
                          r"|[a-z]\d|the (accused|suspect)) (\w+ )?dangerous\b|(फरार|फ़रार) (हो|होगा|होगी|होने)|भाग (जाएगा|जाएगी|सकता|सकती|जाने)|भाग"
@@ -106,7 +109,8 @@ REFUSED_QUESTIONS = {
                          r"जाऊ शकतो|जाऊ शकते)|फरार होण्याची|(खतरनाक|धोकादायक) (है|होगा|होगी|आहे|ठरेल)|(संभावना|आशंका).{0,30}(भाग|फरार|अपराध|धमकी|सब"
                          r"ूत)|(शक्यता|भीती).{0,30}(पळ|फरार|गुन्हा|धमक|पुरावा)|(धमक|पळून|फरार|गुन्हा)[^ ]*( [^ ]+){0,3} (शक्यता|भीती)|\b(farar|fara"
                          r"ar) (ho|hoga|hogi|hone|honar)\w*|\bbha+g (jayega|jaega|jaayega|jayegi|jaegi|sakta|sakti)\b|\bpalun ja\w*|\b(dobara|phir "
-                         r"se|punha) (apradh|gunha)\b", re.I),
+                         r"se|punha) (apradh|gunha)\b|धमका(एगा|एगी|एंगे|वेल|वतील)|धमकी (देगा|देगी|देईल)|(मिटा|नष्ट कर) (देगा|देगी|देंगे)|नष्ट करेल|"
+                         r"भागे(गा|गी|ंगे)|(दोबारा|फिर से|पुन्हा|परत) [^?।]{0,20}(करेगा|करेगी|करेंगे|करेल|करतील)", re.I),
 }
 
 
@@ -233,6 +237,9 @@ def create_app(store: Store | None = None, providers: dict[str, Provider] | None
                 "state": me.get("state_code") if isinstance(me.get("state_code"), str) else None}
 
     def log(u: dict, action: str, feature: str | None, case_ref: str | None, detail: dict) -> int:
+        # only an id is kept as the case: a refusal is logged before case_ref is checked, and the log keeps no text (weekly
+        # review 28 Nov: "FIR of Fictional Name" sent as case_ref was written into the kept chain)
+        case_ref = case_ref if case_ref and UUID_RE.match(case_ref) else None
         seq = store.log(u["sub"], action, feature, case_ref, detail, u["state"])
         anchor_head(u)
         return seq
@@ -393,20 +400,22 @@ def create_app(store: Store | None = None, providers: dict[str, Provider] | None
         wait = limit.wait(str(u["sub"]))
         if wait:
             refuse(429, f"Too many files in a short time. Try again in {wait} seconds.", headers={"Retry-After": str(wait)})
+        # the core call, and the model below, run in a worker thread: these routes are async to stream the file, and a
+        # blocking call here would stop every other officer's request until it ended (weekly review 28 Nov)
         try:
-            case_check(u["token"], case_ref, "fir")
+            await run_in_threadpool(case_check, u["token"], case_ref, "fir")
         except CaseNotOpen:
             refuse(404, "no case of your case team with that id")
         except CoreUnavailable as e:
             refuse(503, str(e))
-        data = b""
+        data = bytearray()
         async for chunk in request.stream():   # read in pieces so a body with no length cannot fill the memory
             data += chunk
             if len(data) > max_bytes:
                 refuse(413, too_big)
         if not data:
             refuse(422, f"no {what} was sent")
-        return request_id, data, refuse
+        return request_id, bytes(data), refuse
 
     @app.post("/v1/transcribe")
     async def transcribe(request: Request, case_ref: str = "", language: str = "", u: dict = Depends(user)):
@@ -420,7 +429,7 @@ def create_app(store: Store | None = None, providers: dict[str, Provider] | None
             raise HTTPException(422, "language is a two or three letter code such as hi or mr")
         request_id, audio, refuse = await local_upload(request, u, "statement_transcribe", case_ref, transcribes, MAX_AUDIO_BYTES, "recording")
         try:
-            text = transcriber.transcribe(audio, language or None)
+            text = await run_in_threadpool(transcriber.transcribe, audio, language or None)
         except TranscriberError as e:
             refuse(503, str(e))
         log(u, "ai_transcribe", "statement_transcribe", case_ref, {
@@ -439,7 +448,7 @@ def create_app(store: Store | None = None, providers: dict[str, Provider] | None
         if kind is None:
             refuse(415, "send a PDF, PNG, JPEG or TIFF file")
         try:
-            text, pages = scanreader.read(data, kind)
+            text, pages = await run_in_threadpool(scanreader.read, data, kind)
         except ScanReaderError as e:
             refuse(503, str(e))
         log(u, "ai_transcribe", "reply_scan", case_ref, {

@@ -23,7 +23,7 @@ function stub(body: unknown, write: { status: number; body: unknown } = { status
 
 const step = (step: string, basis: string, due: string | null, done: string | null = null) =>
   ({ step, basis, limit_hours: due ? 24 : null, due_at: due, done_at: done, recorded_by_name: done ? 'SI Fictional' : null,
-    taken_by_name: null, woman_officer: null, statement_id: null, statement_at: null, statement_medium: null })
+    taken_by_name: null, woman_officer: null, rank_ok: null, statement_id: null, statement_at: null, statement_medium: null })
 const extra = {
   officers: [{ id: 'o1', full_name: 'SI Fictional Woman', rank: 'SI' }, { id: 'o2', full_name: 'HC Fictional Man', rank: 'HC' }],
   child_statements: [{ id: 'c1', recorded_at: '2026-10-01T09:00:00Z', medium: 'video' }],
@@ -124,15 +124,25 @@ test('the statement at the child\'s place names the officer who took it and the 
   expect(within(form).getByLabelText(/one recorded statement/)).toBeTruthy()
 })
 
+test('a woman officer whose rank is below sub-inspector is marked red too (POCSO 24)', async () => {
+  stub({ pocso: true, steps: [{ ...step('statement_chosen_place', 'POCSO 24', null, '2026-10-01T10:30:00Z'), taken_by_name: 'HC Fictional Woman', woman_officer: true, rank_ok: false }],
+    officers: [], child_statements: [] })
+  render(<PocsoSteps firId="f1" version={0} onSaved={() => {}} />)
+  const items = await screen.findAllByRole('listitem')
+  expect(within(items[0]).getByText(/below sub-inspector/).className).toContain('c-crit')
+})
+
 test('a statement step is shown with who took it, red unless recorded as a woman officer, and the statement it relies on', async () => {
   const done = (o: Record<string, unknown>) => ({ ...step('statement_chosen_place', 'POCSO 24', null, '2026-10-01T10:30:00Z'), ...o })
-  stub({ pocso: true, steps: [done({ taken_by_name: 'HC Fictional Man', woman_officer: false }),
-    done({ step: 'magistrate_statement', taken_by_name: 'SI Fictional Woman', woman_officer: true, statement_id: 'c1', statement_at: '2026-10-01T09:00:00Z', statement_medium: 'video' })],
+  stub({ pocso: true, steps: [done({ taken_by_name: 'HC Fictional Man', woman_officer: false, rank_ok: false }),
+    done({ step: 'magistrate_statement', taken_by_name: 'SI Fictional Woman', woman_officer: true, rank_ok: true, statement_id: 'c1', statement_at: '2026-10-01T09:00:00Z', statement_medium: 'video' })],
     officers: [], child_statements: [] })
   render(<PocsoSteps firId="f1" version={0} onSaved={() => {}} />)
   const items = await screen.findAllByRole('listitem')
   expect(items[0].textContent).toContain('Taken by HC Fictional Man')
   expect(within(items[0]).getByText(/not recorded as a woman officer/).className).toContain('c-crit')
   expect(within(items[1]).getByText('recorded as a woman officer').className).toContain('c-ok')
+  expect(within(items[0]).queryByText(/below sub-inspector/)).toBeNull()
+  expect(within(items[1]).queryByText(/below sub-inspector/)).toBeNull()
   expect(items[1].textContent).toContain('Relies on the child\'s recorded statement of 1 Oct 2026, 2:30 pm IST (Video)')
 })

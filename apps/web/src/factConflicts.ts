@@ -6,7 +6,7 @@
 // two values differ. The AI never says which value is right: the officer confirms with the source (plan section 9, flaw 6).
 // No names are sent: a source is "FIR", "D1", "D2"... with its title, which names people by label only (CaseFileController).
 // Change CONFLICT_PROMPT_VERSION whenever the prompt text changes (the gateway logs it).
-import { FACT_KINDS, jsonList, locate, type FactKind } from './factCheck'
+import { FACT_KINDS, jsonList, locate, numberIn, wordsIn, type FactKind } from './factCheck'
 import { judges } from './chargesheetDraft'
 
 export const CONFLICT_PROMPT_VERSION = 'fact_conflicts/values@1'
@@ -28,10 +28,11 @@ const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 const amount = (s: string) => { const m = /\d[\d,]*(?:\.\d+)?/.exec(s); return m ? String(Number(m[0].replace(/,/g, ''))) : '' }
 // what two values are compared by: an amount's number, the digits of another number, else letters and digits
 const key = (kind: FactKind, s: string) => (kind === 'amount' ? amount(s) : NUMBER.has(kind) ? digits(s) : plain(s))
-// whether the quote holds the value: digits for a number ("Rs 9,80,000" holds 980000), else letters and digits
+// whether the quote holds the value whole: an amount as one of the quote's amounts ("Rs 9,80,000" holds 980000, not 80000),
+// another number as a whole number, else as whole words (weekly review 28 Nov: a part of the quote passed)
 const holds = (kind: FactKind, quote: string, value: string) => {
-  const v = NUMBER.has(kind) ? digits(kind === 'amount' ? amount(value) : value) : plain(value)
-  return v.length > 0 && (NUMBER.has(kind) ? digits(quote) : plain(quote)).includes(v)
+  if (kind === 'amount') { const v = amount(value); return v.length > 0 && [...quote.matchAll(/\d[\d,]*(?:\.\d+)?/g)].some((m) => amount(m[0]) === v) }
+  return NUMBER.has(kind) ? numberIn(quote, value, kind === 'phone') : wordsIn(quote, value)
 }
 
 /**

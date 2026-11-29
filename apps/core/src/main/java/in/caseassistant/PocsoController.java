@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,6 +46,20 @@ class PocsoController {
         this.team = team;
     }
 
+    /**
+     * POCSO 24(1): the statement is taken by "a woman police officer not below the rank of sub-inspector". Ranks are typed
+     * by the admin as free text, so only the known names of sub-inspector and above count (the state names vary: PSI and API
+     * in Maharashtra); anything else, ASI and head constable included, is a readiness gap the officer may accept in writing.
+     */
+    static final Set<String> SUB_INSPECTOR_OR_ABOVE = Set.of("si", "psi", "subinspector", "policesubinspector", "wsi", "wpsi",
+            "api", "assistantpoliceinspector", "assistantinspector", "inspector", "insp", "pi", "policeinspector", "winspector", "wpi",
+            "dsp", "dysp", "deputysp", "acp", "sdpo", "asp", "addlsp", "additionalsp", "sp", "ssp", "dcp", "addlcp", "jtcp", "cp",
+            "dig", "ig", "igp", "addldgp", "adgp", "dgp");
+
+    static boolean notBelowSubInspector(String rank) {
+        return rank != null && SUB_INSPECTOR_OR_ABOVE.contains(rank.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]", ""));
+    }
+
     @GetMapping("/pocso")
     Map<String, Object> pocso(@PathVariable UUID firId) {
         Map<String, Object> fir = db.sql("""
@@ -56,7 +71,7 @@ class PocsoController {
             Map<String, Map<String, Object>> done = new LinkedHashMap<>();
             db.sql("""
                     select p.step, p.done_at, u.full_name as recorded_by_name, t.full_name as taken_by_name,
-                           coalesce(t.gender = 'female', false) as woman_officer,
+                           coalesce(t.gender = 'female', false) as woman_officer, t.rank as taken_by_rank,
                            p.statement_id, w.recorded_at as statement_at, w.medium as statement_medium
                     from pocso_step p join app_user u on u.id = p.recorded_by left join app_user t on t.id = p.taken_by
                     left join witness_statement w on w.id = p.statement_id
@@ -74,6 +89,7 @@ class PocsoController {
                 // who took the statement and whether the record says she is a woman (POCSO 24); the gender itself is not sent
                 row.put("taken_by_name", d == null ? null : d.get("taken_by_name"));
                 row.put("woman_officer", d == null || d.get("taken_by_name") == null ? null : d.get("woman_officer"));
+                row.put("rank_ok", d == null || d.get("taken_by_name") == null ? null : notBelowSubInspector((String) d.get("taken_by_rank")));
                 row.put("statement_id", d == null ? null : d.get("statement_id"));
                 row.put("statement_at", d == null ? null : d.get("statement_at"));
                 row.put("statement_medium", d == null ? null : d.get("statement_medium"));

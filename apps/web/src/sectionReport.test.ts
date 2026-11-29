@@ -32,3 +32,23 @@ test('a section added later but not in this report is not named as a registratio
   expect(d).toContain('registered on 18.08.2026 under BNS 318(4). During')
   expect(d).not.toContain('319(2)')
 })
+
+test('a section of the same number under another act is still a registration section', () => {
+  // mutation run, session 143: no test noticed if the act was left out of the comparison (BNS 66 added would hide IT Act 66)
+  const d = sectionReportDraft({ ...FIR, sections: [{ act: 'IT Act', section: '66' }, { act: 'BNS', section: '66' }] },
+    [{ act: 'BNS', section: '66', added_at: '2026-08-19T19:00:00Z', reason: 'Fictional reason' }], 'Court')
+  expect(d).toContain('registered on 18.08.2026 under IT Act 66. During')
+})
+
+test('the draft is a letter with its address, greeting and closing lines in that order', () => {
+  const d = sectionReportDraft(FIR, [A], 'Court of the Demo Magistrate').split('\n')
+  expect(d.slice(0, 7)).toEqual(['To,', 'The Learned Magistrate,', 'Court of the Demo Magistrate', '', 'Subject: Report of section added in FIR No. 214/2026', '', 'Respected Sir/Madam,'])
+  expect(d.slice(-4)).toEqual(['', 'This report is submitted for information and to be taken on record.', '', 'Investigating Officer'])
+})
+
+test('two registration sections are named with a comma, and each part of the letter stands apart', () => {
+  const d = sectionReportDraft(FIR, [B], 'Court', [B])
+  expect(d).toContain('registered on 18.08.2026 under BNS 318(4), IT Act 66D. During')
+  expect(d).toContain('for the reasons given:\n\n1. BNS 319(2)')
+  expect(d).toContain('He said he was a bank officer\n\nThis report')
+})

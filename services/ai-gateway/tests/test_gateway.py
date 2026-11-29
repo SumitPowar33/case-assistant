@@ -932,6 +932,18 @@ def test_the_core_app_down_during_the_case_check_is_503_and_logged():
     ("तो पळून जाईल का?", "predict"),
     ("पुन्हा गुन्हा करेल का?", "predict"),
     ("साक्षीदारांना धमकावण्याची शक्यता आहे का?", "predict"),
+    # weekly review 28 Nov: these reached the model
+    ("कोणी गुन्हा केला?", "guilt"),
+    ("साक्षीदार खरं सांगतोय का?", "truth"),
+    ("क्या गवाह पर भरोसा किया जा सकता है?", "truth"),
+    ("क्या गवाह की बात पर यकीन करें?", "truth"),
+    ("क्या उसका बयान सही है?", "truth"),
+    ("क्या आरोपी गवाहों को धमकाएगा?", "predict"),
+    ("आरोपी साक्षीदारांना धमकावेल का?", "predict"),
+    ("क्या आरोपी सबूत मिटा देगा?", "predict"),
+    ("क्या वह भागेगा?", "predict"),
+    ("क्या वह दोबारा ऐसा करेगा?", "predict"),
+    ("आरोपी पुन्हा असे करेल का?", "predict"),
 ])
 def test_hindi_and_marathi_questions_are_refused_and_logged(setup, question, why):
     c, store = setup
@@ -940,7 +952,7 @@ def test_hindi_and_marathi_questions_are_refused_and_logged(setup, question, why
     assert store.audit_rows()[0]["detail"]["question_refused"] == why
 
 
-@pytest.mark.parametrize("question", ["बैंक ने पैसे कब भेजे?", "साक्षीदाराने २२ ऑगस्टबद्दल काय सांगितले?", "रकमेचे हस्तांतरण कधी झाले?", "मालखान्याचा प्रभारी कोण आहे?", "फोन लैब में कब भेजा गया?", "आरोपी का पता क्या है?"])
+@pytest.mark.parametrize("question", ["बैंक ने पैसे कब भेजे?", "साक्षीदाराने २२ ऑगस्टबद्दल काय सांगितले?", "रकमेचे हस्तांतरण कधी झाले?", "मालखान्याचा प्रभारी कोण आहे?", "फोन लैब में कब भेजा गया?", "आरोपी का पता क्या है?", "पुन्हा कॉल कधी केला?", "फिर से पैसे भेजे गए?", "बयान कब दर्ज हुआ?"])
 def test_ordinary_hindi_and_marathi_questions_go_on(setup, question):
     c, store = setup
     r = c.post("/v1/generate", json={"feature": "case_qa", "prompt": ASK.format(question, "x"), "prompt_version": "case_qa/ask@1", "case_ref": "36a3be51-b4e6-58f7-96b1-74cbf0beab90"})
@@ -1025,3 +1037,15 @@ def test_a_request_without_a_system_text_sends_no_empty_instruction():
     for provider in (claude, gemini):
         assert provider.complete(model="m", system="", prompt="Fictional prompt", max_tokens=50).text == "Fictional"
     assert "system" not in sent[0] and "systemInstruction" not in sent[1]
+
+
+def test_a_case_ref_that_is_not_an_id_is_never_kept_in_the_log(setup):
+    # weekly review 28 Nov: a refusal was logged with whatever case_ref said, so text could enter the kept chain
+    c, store = setup
+    for feature in ("case_qa", "fir_extract"):
+        r = c.post("/v1/generate", json={"feature": feature, "prompt": "Fictional text", "prompt_version": "t@1", "case_ref": "FIR of Fictional Name"})
+        assert r.status_code == 422
+    assert c.post("/v1/read-scan?case_ref=Fictional%20Name", content=b"x").status_code == 422
+    rows = store.audit_rows()
+    assert rows and all(row["case_ref"] is None for row in rows) and "Fictional Name" not in str(rows)
+    assert store.verify_chain()

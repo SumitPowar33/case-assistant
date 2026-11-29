@@ -86,9 +86,13 @@ class ComplaintController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
     }
 
-    /** The complaints of the user's own station, newest first; "open" = no outcome yet. */
+    /**
+     * The complaints of the user's own station, newest first; "open" = no outcome yet. names=false (the station live board)
+     * sends no informant's name at all, so nothing protected is read and nothing is logged.
+     */
     @GetMapping("/complaints")
-    List<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "false") boolean open) {
+    List<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "false") boolean open,
+            @RequestParam(defaultValue = "true") boolean names) {
         UUID me = CaseTeam.user(jwt);
         UUID station = db.sql("select station_id from app_user where id = ?").param(me).query(UUID.class).optional().orElse(null);
         if (station == null || !team.canRegisterAt(me, station)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only station staff who register FIRs see its complaints.");
@@ -103,7 +107,7 @@ class ComplaintController {
                 .formatted(team.includesSql("c.fir_id")))
                 .params(me, kinds.protectedIds(), me, team.supervisesStation(me, station), kinds.protectedIds(), station, open).query().listOfRows();
         // the informant's name of a protected complaint is shown to those who may read it: logged before it is sent
-        reads.complaints(me, rows.stream().filter(r -> Boolean.TRUE.equals(r.get("protected")) && !Boolean.TRUE.equals(r.get("withheld")))
+        if (names) reads.complaints(me, rows.stream().filter(r -> Boolean.TRUE.equals(r.get("protected")) && !Boolean.TRUE.equals(r.get("withheld")))
                 .map(r -> (UUID) r.get("id")).toList(), "complaint_list");
         var done = new HashMap<UUID, List<Map<String, Object>>>();
         if (!rows.isEmpty())
@@ -114,7 +118,7 @@ class ComplaintController {
             var row = new LinkedHashMap<>(r);
             enquiry(row, r);
             row.remove("protected");
-            if (Boolean.TRUE.equals(r.get("withheld"))) row.put("informant_name", null);
+            if (!names || Boolean.TRUE.equals(r.get("withheld"))) row.put("informant_name", null);
             row.put("steps_overdue", steps(r, done.getOrDefault((UUID) r.get("id"), List.of())).stream().filter(s -> Boolean.TRUE.equals(s.get("overdue"))).count());
             out.add(row);
         }

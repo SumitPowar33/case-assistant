@@ -51,7 +51,9 @@ Every screen has the same five parts, top to bottom (CLAUDE.md "Screens", DESIGN
 On a phone the same order, one column; long screens open one part at a time.
 
 ## 5. Duty schedule per station (new, item 16)
-Not in the app today. Proposed **Station duty roster**: shifts (morning, evening, night), posts (station house, front
+Built: the roster (session 127), and in session 138 the on-duty list on the front desk, the beat and patrol list on the
+112 screen and a court-date warning on the roster screen; in session 139 the same warning on the Dashboard and swaps with
+the SHO's approval. Not built: the state's own rules from its pack, 112 calls sent to the beat officer. **Station duty roster**: shifts (morning, evening, night), posts (station house, front
 desk, beat, patrolling vehicle, court duty, lock-up guard, bandobast), who is on which, leave and weekly off, swaps with
 the SHO's approval. Uses: the front desk sees who the duty officer is; 112 calls go to the officer on beat; the
 dashboard warns when a court date clashes with an officer's duty. Rules come from the state pack (each state's police
@@ -101,7 +103,8 @@ Done: the informant's copy (BNSS 173(2)), the arrest memo (BNSS 36), the seizure
 certificate, the case diary page, the final report, and the FIR copy (session 136). The foot of every page shows
 "page / pages"; the long papers (final report, FIR copy, diary page) repeat the FIR number and station at the head of
 every page.
-To do: the chargesheet's enclosure lists. Each paper uses the state's form layout once a sample form is supplied.
+The chargesheet's enclosure lists (the index of papers and the custody sequence of electronic devices) are done (session 138). Each
+paper uses the state's form layout once a sample form is supplied.
 
 ## 9. Ask the case file (RAG chatbot), and the flaws to avoid (item 17)
 Design (board 19) is right in principle. Flaws found in the board, and the fix:
@@ -120,9 +123,9 @@ Design (board 19) is right in principle. Flaws found in the board, and the fix:
 Built on the gateway (feature `case_qa`), the embeddings and index kept on state servers.
 
 ## 10. More screens that use real-time data (proposals, in value order)
-1. **Station live board**: who is on duty, open 112 events, people in custody with their 24-hour production clock,
-   complaints waiting at the front desk.
-2. **Custody clock**: every arrested person, hours since arrest, production due, remand status, colour by urgency.
+1. **Station live board** (built, session 143, `#/live`): who is on duty, open 112 events, people in custody with their 24-hour production clock,
+   complaints waiting at the front desk; no caller's, informant's or accused person's name.
+2. **Custody clock** (built, session 142, `#/custody`): every arrested person, hours since arrest, production due, remand status, colour by urgency.
 3. **Money hold tracker**: for online fraud, the 1930/NCRP acknowledgement and the bank holds, updated as banks reply.
 4. **Notice reply tracker**: every BNSS 94 notice past its reply date, by bank or telecom, with one-click follow-up.
 5. **Court calendar**: hearings and witness summons per officer, clashes with the duty roster.

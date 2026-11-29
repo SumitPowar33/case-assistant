@@ -124,6 +124,47 @@ class SecurityMatrixTest {
     }
 
     @Test
+    void aStationsListsAndWritesAreRefusedToAnOfficerOfAnotherStation() throws Exception {
+        // weekly test audit 28 Nov: the lists that need a stationId answered 400 above and so were never tried with one, and
+        // the write routes of the 112 events and the duty roster were not walked. Here each is tried with the FIR's station
+        // and with real ids of that station, as an IO of another station.
+        UUID station = db.sql("select station_id from fir where id = ?").param(fir).query(UUID.class).single();
+        UUID desk = db.sql("insert into app_user (station_id, full_name, rank, role) values (?, 'HC Fictional Desk', 'HC', 'front_desk') returning id").param(station).query(UUID.class).single();
+        UUID event = db.sql("""
+                insert into call112_event (station_id, received_at, place, kind, caller_name, details, entered_by)
+                values (?, now() - interval '10 minutes', 'Fictional Chowk', 'woman_in_distress', 'Fictional Caller', 'Fictional words of the call', ?) returning id""")
+                .params(station, desk).query(UUID.class).single();
+        UUID duty = db.sql("insert into duty_assignment (station_id, officer_id, on_date, kind, shift, post, recorded_by) values (?,?,ist_date(now()) + 2,'duty','night','beat',?) returning id")
+                .params(station, desk, desk).query(UUID.class).single();
+        int lists = 0, writes = 0;
+        for (Route r : all()) {
+            if (!r.method().equals("GET") || r.path().contains("{")) continue;
+            if (mvc.perform(get(r.path()).header("Authorization", outsider)).andReturn().getResponse().getStatus() != 400) continue;
+            var res = mvc.perform(get(r.path() + "?stationId=" + station + "&id=" + desk + "&firId=" + fir).header("Authorization", outsider)).andReturn().getResponse();
+            assertThat(res.getStatus()).as(r.key()).isBetween(400, 499);
+            assertThat(res.getContentAsString()).as(r.key()).doesNotContain("Fictional Caller").doesNotContain(fir.toString()).doesNotContain(duty.toString());
+            lists++;
+        }
+        String counts = "select (select count(*) from call112_ack) + (select count(*) from call112_opened) + (select count(*) from call112_sent)"
+                + " + (select count(*) from duty_assignment) + (select count(*) from duty_assignment_cancel) + (select count(*) from duty_swap) + (select count(*) from complaint)";
+        long before = db.sql(counts).query(Long.class).single();
+        for (Route r : all()) {
+            if (r.method().equals("GET") || !(r.path().startsWith("/api/calls-112") || r.path().startsWith("/api/duty-roster"))) continue;
+            String path = r.path().replace("/api/calls-112/{id}", "/api/calls-112/" + event).replace("/api/duty-roster/{id}", "/api/duty-roster/" + duty)
+                    .replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
+            String body = "{\"stationId\":\"" + station + "\",\"officerId\":\"" + desk + "\",\"as\":\"complaint\",\"complaintKind\":\"other\",\"textLanguage\":\"en\","
+                    + "\"reason\":\"Fictional reason of ten\",\"giveId\":\"" + duty + "\",\"takeId\":\"" + duty + "\",\"approve\":true}";
+            int status = mvc.perform(request(HttpMethod.valueOf(r.method()), path).header("Authorization", outsider).contentType("application/json").content(body))
+                    .andReturn().getResponse().getStatus();
+            assertThat(status).as(r.key()).isBetween(400, 499);
+            writes++;
+        }
+        assertThat(lists).isGreaterThanOrEqualTo(5);
+        assertThat(writes).isGreaterThanOrEqualTo(7);
+        assertThat(db.sql(counts).query(Long.class).single()).isEqualTo(before);
+    }
+
+    @Test
     void anEncodedLetterOrAHeadRequestDoesNotGetAnOutsiderPastTheCaseTeamCheck() throws Exception {
         // regression (weekly review 31 Oct): the check read the raw URI, so /api/fir%73/{id}/... skipped it; HEAD was not checked
         int checked = 0;

@@ -85,3 +85,22 @@ test('a record check is exported as the core wrote it', () => {
   const csv = auditCsv({ ...answer, rows: [row('cdr_read', '2026-11-01T10:00:00Z', '2')] }, [], [], '2026-11-26T10:00:00Z')
   expect(csv).toContain('"Call records viewed","2",""')
 })
+
+test('a tab or a line break inside a cell is kept as it is; only one at the start is made plain text', () => {
+  // mutation run, session 143: no test noticed "anywhere" in place of "at the start"
+  for (const fine of ['Fictional\treason', 'two\rlines']) expect(csvCell(fine)).toBe(`"${fine}"`)
+})
+
+test('the notes of a file are its own lines, and an entry that is no accepted gap keeps the words the core wrote', () => {
+  const csv = auditCsv({ ...answer, rows: [row('admin_action', '2026-11-03T10:00:00Z', 'certificate:x')] }, [], [], '2026-11-26T10:00:01Z')
+  const lines = csv.slice(1).split('\r\n')
+  expect(lines.slice(6, 9)).toEqual(['"Note","The AI gateway keeps no question or answer text, so none is here."', '', '"Time","Recorded by","Officer","Rank","Entry","Detail","Reason"'])
+  expect(lines[9]).toContain(',"certificate:x",')                 // not named as a gap: it is not an accepted gap
+  expect(lines[9]).toContain('"Admin change"')
+})
+
+test('each gap about one record keeps its stored key beside the name when the record is gone', () => {
+  for (const key of ['second-link:p9', 'notice-certificate:n1', 'section-report:BNS 66', 'pocso-step:medical'])
+    expect(gapName('en', key, null)).toMatch(new RegExp(`\\(${key}\\)$`))
+  expect(gapName('mr', 'protected_read', null)).toBe('protected_read')
+})

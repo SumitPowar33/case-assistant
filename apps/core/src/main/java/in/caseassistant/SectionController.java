@@ -65,6 +65,9 @@ class SectionController {
         String firTop = null;
         for (String key : inFir) if (Punishments.heavier(punishments.classOf(state, key), firTop)) firTop = punishments.classOf(state, key);
         final String top = firTop;
+        // a section the table does not class may be the gravest of all (weekly review 28 Nov: attempt to murder made a
+        // two-year charge look graver), so then nothing is marked
+        final boolean unknown = inFir.stream().anyMatch(key -> punishments.classOf(state, key) == null);
         var charges = playbooks.forState(state).stream().flatMap(pb -> pb.charges().stream().map(c -> {
             var m = new LinkedHashMap<String, Object>();
             m.put("playbook_id", pb.id());
@@ -76,7 +79,7 @@ class SectionController {
             m.put("in_fir", inFir.contains(c.act() + " " + c.section()));
             String cls = punishments.classOf(state, c.act() + " " + c.section());
             m.put("punishment", cls);
-            m.put("graver", !inFir.contains(c.act() + " " + c.section()) && Punishments.heavier(cls, top));
+            m.put("graver", !unknown && !inFir.contains(c.act() + " " + c.section()) && Punishments.heavier(cls, top));
             return m;
         })).toList();
         var out = new LinkedHashMap<String, Object>();

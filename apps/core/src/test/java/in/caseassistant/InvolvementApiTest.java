@@ -92,6 +92,24 @@ class InvolvementApiTest {
     }
 
     @Test
+    void aMaskedAccusedOrOneOfAProtectedCaseIsFoundButNeverNamed() throws Exception {
+        UUID masked = fir(station, null);
+        UUID hidden = person(masked, "accused", "A1", "Ravi Fictional", "S/o Fictional Father", null);
+        db.sql("update person set identity_masked = true where id = ?").param(hidden).update();
+        UUID protectedCase = fir(station, null);
+        db.sql("update fir set sexual_offence = true where id = ?").param(protectedCase).update();
+        person(protectedCase, "accused", "A1", "Ravi Fictional", null, "9000011111");
+        UUID open = fir(station, null);
+        person(open, "accused", "A2", "Ravi Fictional", null, "9000011111");
+        mvc.perform(get("/api/firs/" + fir + "/people/" + accused + "/involvement").header("Authorization", TestAuth.bearer(tokens, io)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.records.length()").value(3))
+                .andExpect(jsonPath("$.records[?(@.fir_id=='" + masked + "')].name").value(org.hamcrest.Matchers.contains((Object) null)))
+                .andExpect(jsonPath("$.records[?(@.fir_id=='" + protectedCase + "')].name").value(org.hamcrest.Matchers.contains((Object) null)))
+                .andExpect(jsonPath("$.records[?(@.fir_id=='" + open + "')].name").value("Ravi Fictional"));
+    }
+
+    @Test
     void nothingMatchesOnASharedEmptyOrShortPhoneAndTheCheckIsStillLogged() throws Exception {
         db.sql("update person set phone = '100', parentage = null where id = ?").param(accused).update();
         person(fir(station, null), "accused", "A1", "Ravi Fictional", null, "100");

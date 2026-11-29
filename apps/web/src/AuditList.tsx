@@ -4,8 +4,10 @@ import { officers, type AiEvent, type CaseRef } from './auditAiData'
 import { gapName, newestFirst, type Person } from './auditCsv'
 import { fmt } from './formats'
 import { type Key, ScreenLangContext, useT } from './i18n'
+import { PlaybookDraftNote, PlaybookLine } from './PlaybookText'
+import { usePlaybookTexts } from './usePlaybookTexts'
 
-type Entry = { kind: string; at: string; who_name: string; who_rank: string; what: string; reason: string | null; about: string | null; fir_id: string | null; fir_ref: string | null }
+type Entry = { kind: string; at: string; who_name: string; who_rank: string; what: string; reason: string | null; reason_withheld?: boolean; about: string | null; fir_id: string | null; fir_ref: string | null }
 type Filter = { id: string; label: (t: ReturnType<typeof useT>) => string; kinds: string[] | null; ai: boolean }
 
 const PAGE = 100
@@ -37,6 +39,7 @@ type Page = { key: string; app: Entry[]; events: AiEvent[]; people: Person[]; er
 export default function AuditList({ station, cases, version }: { station: string; cases: CaseRef[]; version: number }) {
   const t = useT()
   const lang = useContext(ScreenLangContext)
+  const pb = usePlaybookTexts()   // an accepted gap of an ingredient: the playbook's draft text in the screen language under it (item 3)
   const [filter, setFilter] = useState(FILTERS[0])
   const [result, setResult] = useState('')
   // where each page begins in the two lists; the last one is on the screen
@@ -98,6 +101,7 @@ export default function AuditList({ station, cases, version }: { station: string
       {!shown ? <p>{t('common.loading')}</p> : page.error ? <p role="alert">{page.error}</p> : <>
         {page.aiError && <p role={filter.id === 'ai' ? 'alert' : 'status'}>{t('aiev.noCases', { error: page.aiError })}</p>}
         {joined.rows.length === 0 ? !page.aiError && <p>{filter.id === 'all' ? t('audit.none') : filter.id === 'ai' ? t('aiev.none') : t('audit.noneFiltered')}</p> : (
+          <>{joined.rows.some(({ app: r }) => r?.about && r.what.startsWith('ingredient:') && pb.of(r.about)) && <PlaybookDraftNote texts={pb} />}
           <table className="cards">
             <caption>{t('audit.caption')}</caption>
             <thead><tr>{columns.map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
@@ -105,7 +109,7 @@ export default function AuditList({ station, cases, version }: { station: string
               <tr key={`${r.kind}-${r.at}-${i}`}>
                 <td data-label={when}>{fmt(r.at)}</td>
                 <td data-label={whoCol}>{r.who_name} ({r.who_rank})</td>
-                <td data-label={whatCol}>{what(r)}{r.reason && <><br />{t('audit.colReason')}: {r.reason}</>}</td>
+                <td data-label={whatCol}>{what(r)}{r.about && r.what.startsWith('ingredient:') && <PlaybookLine texts={pb} en={r.about} />}{r.reason && <><br />{t('audit.colReason')}: {r.reason}</>}{r.reason_withheld && <><br />{t('audit.colReason')}: {t('auditx.withheld')}</>}</td>
                 <td data-label={resultCol}><span className={`chip ${CHIPS[r.kind] ?? 'c-neu'}`}>{t.code('audit.kind', r.kind)}</span></td>
                 <td data-label={caseCol}>{r.fir_id && <a href={`#/firs/${r.fir_id}`}>{t('reads.fir', { ref: r.fir_ref ?? '' })}</a>}</td>
               </tr>
@@ -121,7 +125,7 @@ export default function AuditList({ station, cases, version }: { station: string
                 <td data-label={caseCol}>{caseLink(e.case_id)}</td>
               </tr>
             ))}</tbody>
-          </table>
+          </table></>
         )}
         {(trail.length > 1 || more) && <p>
           {trail.length > 1 && <button type="button" onClick={() => setTrail(trail.slice(0, -1))}>{t('reads.newer')}</button>}{' '}

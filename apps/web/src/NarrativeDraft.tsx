@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { ai, get } from './api'
 import { DOCUMENT_KINDS, DRAFT_PROMPT_VERSION, PARTS, appendTo, decisionFor, draftPrompt, fitSources, readDraft, type DraftRead, type Ingredient, type Sentence, type Source } from './chargesheetDraft'
 import { useT } from './i18n'
+import { PlaybookDraftNote, PlaybookLine } from './PlaybookText'
+import { usePlaybookTexts } from './usePlaybookTexts'
 
 type Statement = { id: string; label: string | null; name: string | null; masked: boolean; recorded_at: string; original_text: string; translated_text: string | null }
 type Request = { request_id: string; draft: string; provider: string; model: string }
@@ -25,6 +27,7 @@ export default function NarrativeDraft({ firId, text, victimProtected, sections,
   written: { facts: string; evidence: string }; onTake: (facts: string, evidence: string, requestId: string) => void
 }) {
   const t = useT()
+  const pb = usePlaybookTexts()   // the charge and ingredient in the screen language under the English (item 3)
   const [asked, setAsked] = useState<Asked | null>(null)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -99,10 +102,11 @@ export default function NarrativeDraft({ firId, text, victimProtected, sections,
               {asked.open.length > 0 && <p><small>{t('csd.openIngredients')}: {asked.open.join('; ')}</small></p>}
               {read.dropped > 0 && <p><small>{t('csd.dropped', { n: read.dropped })}</small></p>}
               {read.opinions > 0 && <p><small>{t('csd.opinions', { n: read.opinions })}</small></p>}
+              {read.sentences.some((s) => s.ingredient && (pb.of(s.ingredient.text) || pb.of(s.ingredient.charge))) && <PlaybookDraftNote texts={pb} />}
               {PARTS.filter((part) => read.sentences.some((s) => s.part === part)).map((part) => (
                 <fieldset key={part}><legend>{t(part === 'facts' ? 'fr.facts' : 'fr.evidence')}</legend>
                   <ul className="plain">{read.sentences.map((s, i) => s.part !== part ? null : (
-                    <li key={i}>{s.ingredient && <small>{s.ingredient.charge}, {s.ingredient.text}<br /></small>}<label><input type="checkbox" checked={asked.ticked[i]} disabled={!!asked.logged}
+                    <li key={i}>{s.ingredient && <small>{s.ingredient.charge}, {s.ingredient.text}<PlaybookLine texts={pb} en={s.ingredient.charge} /><PlaybookLine texts={pb} en={s.ingredient.text} /><br /></small>}<label><input type="checkbox" checked={asked.ticked[i]} disabled={!!asked.logged}
                       onChange={(e) => setAsked({ ...asked, ticked: asked.ticked.map((x, j) => (j === i ? e.target.checked : x)) })} /> <span lang={language}>{s.text}</span></label>
                       <br /><small>{t('csd.from', { source: cite(s.source) })} <q><mark className="c-ai">{s.quote}</mark></q></small></li>
                   ))}</ul>

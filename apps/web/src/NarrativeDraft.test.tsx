@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import FinalReport from './FinalReport'
 import NarrativeDraft from './NarrativeDraft'
 import { setSession } from './api'
+import { ScreenLangContext } from './i18n'
 
 // Fictional data only.
 beforeEach(() => setSession({ token: 't', user: { id: 'u1', username: 'si.fictional', full_name: 'SI Fictional', rank: 'SI', role: 'io', station_id: 's1' } }))
@@ -200,4 +201,15 @@ test('documents too long to send are left out and the officer is told how many',
   fireEvent.click(screen.getByRole('button', { name: 'Draft with AI from the file' }))
   expect(await screen.findByText('1 documents of the file were too long to send and were left out.')).toBeTruthy()
   expect(String(calls.find((c) => c.url.endsWith('/v1/generate'))!.body!.prompt)).not.toContain('xxxxxxxxxx')
+})
+
+test('in Marathi the charge and the ingredient of a paragraph carry the playbook\'s draft text under the English (item 3)', async () => {
+  stub([{ part: 'evidence', text: 'The branch manager stated that the statement was printed from the bank server.', source: 'D1', quote: 'printed from the bank server', ingredient: 'I1' }])
+  const inner = globalThis.fetch as unknown as (url: string, init?: RequestInit) => Promise<unknown>
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => url === '/api/playbooks/texts?language=mr'
+    ? { ok: true, status: 200, json: async () => ({ status: 'draft', texts: { 'dishonest inducement': 'अप्रामाणिक प्रलोभन' } }) } : inner(url, init)))
+  render(<ScreenLangContext.Provider value="mr"><NarrativeDraft firId="f1" text={FIR} victimProtected={false} sections="BNS 318(4)" language="en" written={{ facts: '', evidence: '' }} onTake={() => {}} /></ScreenLangContext.Provider>)
+  fireEvent.click(screen.getAllByRole('button')[0])
+  expect((await screen.findByText('अप्रामाणिक प्रलोभन')).getAttribute('lang')).toBe('mr')
+  expect(screen.getAllByRole('note').length).toBeGreaterThan(0)
 })

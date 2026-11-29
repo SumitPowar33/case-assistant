@@ -54,14 +54,17 @@ class InvolvementController {
                   select distinct upper(regexp_replace(t.to_account, '\\s', '', 'g')) as acct from money_transfer t, me
                   where t.fir_id = me.fir_id and t.to_person_id = me.id),
                 other as (
-                  select o.id, o.fir_id, o.role, o.label, o.full_name, f.fir_no, f.fir_year, f.registered_at, s.name as station,
+                  select o.id, o.fir_id, o.role, o.label, o.full_name, o.identity_masked, f.fir_no, f.fir_year, f.registered_at, s.name as station,
                          nullif(right(regexp_replace(coalesce(o.phone, ''), '\\D', '', 'g'), 10), '') as phone10,
                          nullif(lower(regexp_replace(btrim(coalesce(o.full_name, '')), '\\s+', ' ', 'g')), '') as name,
                          nullif(lower(regexp_replace(btrim(coalesce(o.parentage, '')), '\\s+', ' ', 'g')), '') as parentage
                   from person o join fir f on f.id = o.fir_id join police_station s on s.id = f.station_id, me
                   where o.fir_id <> me.fir_id and s.state_code = me.state_code and o.role in ('accused', 'suspect'))
                 select * from (
-                select o.fir_id, o.fir_no, o.fir_year, o.registered_at, o.station, o.role, o.label, o.full_name as name,
+                select o.fir_id, o.fir_no, o.fir_year, o.registered_at, o.station, o.role, o.label,
+                       -- a person masked by hand, or anyone of a case that protects the victim's identity, is never named
+                       -- here: the officer may not open that file, and its people can point at the victim (weekly review 28 Nov)
+                       case when o.identity_masked or identity_protected_case(o.fir_id) then null else o.full_name end as name,
                        array_remove(array[
                          case when length(me.phone10) = 10 and o.phone10 = me.phone10 then 'phone' end,
                          case when me.name is not null and me.parentage is not null and o.name = me.name and o.parentage = me.parentage then 'name_parentage' end,

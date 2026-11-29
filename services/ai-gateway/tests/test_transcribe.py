@@ -156,3 +156,23 @@ def test_the_backend_is_chosen_by_the_environment(monkeypatch):
     monkeypatch.setenv("TRANSCRIBE_BACKEND", "local")
     monkeypatch.setenv("TRANSCRIBE_MODEL", "x/y")
     assert from_env().name == "x/y"
+
+
+def test_the_speech_model_runs_outside_the_event_loop():
+    # weekly review 28 Nov: a long recording held every officer's request until it was written down
+    import asyncio
+
+    seen = []
+
+    class Where(FakeTranscriber):
+        def transcribe(self, audio, language):
+            try:
+                asyncio.get_running_loop()
+                seen.append("loop")
+            except RuntimeError:
+                seen.append("thread")
+            return super().transcribe(audio, language)
+
+    c, _ = client(Where())
+    assert post(c).status_code == 200
+    assert seen == ["thread"]

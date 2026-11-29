@@ -47,8 +47,8 @@ export function letterPrompt(f: Facts, language: string): string {
 
 export type Letter = { kind: 'letter'; text: string; odd: string[] } | { kind: 'refused'; why: 'opinion' | 'promise' } | { kind: 'empty' }
 
-// words that promise an outcome the police cannot promise
-const PROMISE = /\b(will|shall|would) (definitely |certainly |surely |soon |shortly )?(soon |shortly )?(be |get )?(arrest\w*|punish\w*|caught|convict\w*|jail\w*|recover\w*|return\w*|refund\w*)\b|\bget (all )?(your |the )?money back\b|\b(guarantee\w*|assure\w*|promise\w*|certainly|definitely)\b/i
+// words that promise an outcome the police cannot promise; the Hindi and Marathi ones (weekly review 28 Nov) are a draft list
+const PROMISE = /\b(will|shall|would) (definitely |certainly |surely |soon |shortly )?(soon |shortly )?(be |get )?(arrest\w*|punish\w*|caught|convict\w*|jail\w*|recover\w*|return\w*|refund\w*)\b|\bget (all )?(your |the )?money back\b|\b(guarantee\w*|assure\w*|promise\w*|certainly|definitely)\b|गिरफ्तार (किया जाएगा|किए जाएंगे|की जाएगी|होगा|होगी|होंगे|हो जाएगा)|गिरफ़्तार (किया जाएगा|होगा)|(सज़ा|सजा) (मिलेगी|होगी|दी जाएगी)|(पैसा|पैसे|रक़म|रकम|राशि) (वापस|लौटा) [^।.]{0,15}(मिलेगा|मिलेगी|मिलेंगे|मिल जाएगा|मिल जाएंगे|आएगा|आएंगे|दिया जाएगा|दिए जाएंगे)|(पैसे|रक्कम) (परत|वापस) [^।.]{0,15}(मिळतील|मिळेल|मिळणार|दिले जातील|येतील)|अटक (केली जाईल|केले जाईल|होईल|होणार)|शिक्षा (होईल|मिळेल|होणार)|गारंटी|गॅरंटी|हमी देत|वादा करत|वचन देत|आश्वासन देत/i
 
 /** The answer checked: empty, an opinion or a promise (not shown), or the letter with the numbers that are not in the facts. */
 export function readLetter(answer: string, f: Facts): Letter {

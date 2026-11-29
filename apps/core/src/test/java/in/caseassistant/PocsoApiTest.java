@@ -1,5 +1,6 @@
 package in.caseassistant;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -238,6 +239,29 @@ class PocsoApiTest {
                 .content("{\"gapKey\":\"pocso-woman-officer\",\"reason\":\"No woman officer at the station that day; a woman doctor was present\"}"))
                 .andExpect(status().isCreated());
         mvc.perform(get(readiness()).header("Authorization", io)).andExpect(jsonPath("$.gaps[?(@.key == 'pocso-woman-officer')].override.reason").isNotEmpty());
+    }
+
+    @Test
+    void aWomanOfficerBelowSubInspectorDoesNotMeetPocso24() throws Exception {
+        pocsoSection();
+        UUID hc = db.sql("insert into app_user (station_id, full_name, rank, role, gender) values (?,'HC Fictional Woman','HC','io','female') returning id")
+                .param(ioStation).query(UUID.class).single();
+        record(io, "{\"step\":\"statement_chosen_place\",\"doneAt\":\"2026-10-01T18:00:00+05:30\",\"takenBy\":\"" + hc + "\"}").andExpect(status().isCreated());
+        mvc.perform(get("/api/firs/" + fir + "/pocso").header("Authorization", io))
+                .andExpect(jsonPath("$.steps[2].woman_officer").value(true)).andExpect(jsonPath("$.steps[2].rank_ok").value(false))
+                .andExpect(jsonPath("$.steps[2].taken_by_rank").doesNotExist());
+        mvc.perform(get(readiness()).header("Authorization", io)).andExpect(jsonPath("$.gaps[?(@.key == 'pocso-woman-officer')]").isNotEmpty());
+        db.sql("update app_user set rank = 'P.S.I.' where id = ?").param(hc).update();   // Maharashtra's name of a sub-inspector
+        mvc.perform(get(readiness()).header("Authorization", io)).andExpect(jsonPath("$.gaps[?(@.key == 'pocso-woman-officer')]").isEmpty());
+        mvc.perform(get("/api/firs/" + fir + "/pocso").header("Authorization", io)).andExpect(jsonPath("$.steps[2].rank_ok").value(true));
+    }
+
+    @Test
+    void onlyKnownRanksOfSubInspectorOrAboveCount() {
+        for (String r : new String[] {"SI", "Sub-Inspector", "API", "Inspector", "Insp", "DySP", "SP", "Addl. SP", "DCP"})
+            assertThat(PocsoController.notBelowSubInspector(r)).as(r).isTrue();
+        for (String r : new String[] {"ASI", "HC", "PC", "Constable", "Head Constable", "", null})
+            assertThat(PocsoController.notBelowSubInspector(r)).as(String.valueOf(r)).isFalse();
     }
 
     @Test
