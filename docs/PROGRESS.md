@@ -80,9 +80,57 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (b) Dashboard | done 26 Nov 2026 | `ui/design-20261126` (merged) |
 | (c) Forms | done 27 Nov 2026 | `ui/design-20261127` |
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
-| (e) Case screen | **next** | |
-| (f) Sign-in, header, sidebar | to do | |
+| (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
+| (f) Sign-in, header, sidebar | **next** | |
 | (g) Remaining screens | to do | |
+
+### 29 Nov 2026: (e) Case screen
+Branch `ui/design-20261129` from `ui/design-20261128` (areas c and d, their PRs not yet merged into `setup/seed`), with
+`setup/seed` merged in; this PR carries areas c, d and e. Looked at the case's whole file, details, people, arrests,
+deadlines, evidence, readiness and diary (plus notices, statements and money trail) at 1440 and 390 px on the demo case
+(`docs/design/shots/2026-11-29/before-*`, `after-*`).
+
+What was weak:
+1. Head: the section chips floated at the far right, level with the lede, far from the FIR number they belong to; no
+   line between the head and the parts, so the first card seemed to start the page.
+2. Sidebar: the 16 parts of "This case" looked like any other menu lines; the group did not read as one case, and on
+   a 900 px high screen the station and tools groups fell below the fold.
+3. Parts: blocks without a card of their own (the 90-day letter on Deadlines) sat on the ground touching the next card;
+   components with several cards (Statements, Case diary) had no gap between them; card titles were 17 or 15 px
+   depending on the heading level the part used.
+4. The 90-day letter's check boxes ran together on one line ("...recordedMaterial connected...").
+5. Lists (people, deadlines, arrests, checks) were bullet lists; an arrest's five actions were stacked one per line;
+   the reason under an AI button wrapped around the button; a short hash broke over two lines on a phone.
+6. Readiness check: every Link and Add link button was filled blue, so the screen was a column of primary buttons.
+
+What changed (`index.css` "the case screen", phone block, sidebar group; `FirDetail.tsx` adds `case-head` to the head;
+token `--control-sm` 36 px; DESIGN.md "Case screen"):
+- Head: chips under the lede on the left, hairline under the head.
+- Sidebar case group: tinted box with a blue left edge, 36 px lines (44 on a phone), the open part white with a ring.
+- Parts: cards 20 px apart everywhere, bare blocks get a card, titles one size; check boxes one to a line.
+- Lists: ruled lines, no bullets, quiet notes; actions side by side (full-width rows on a phone); AI notes under the
+  button; hashes unbroken.
+- Inline forms in a part: secondary buttons with brand text.
+- Phone: the part picker is a sticky bar with a small-capitals label and a brand-bordered list.
+
+Nothing a screen does or says changed: every label, role and text the tests read is the same.
+
+Tests: `scripts/test-all.sh` all PASS before and after; `test_layout.py` and `test_phone.py` pass; gates unchanged.
+
+Skipped / not checked: the board titles the page with the part ("FIR and facts", crumb "Dashboard / FIR 214/2026 /
+FIR and facts"); the app keeps the FIR number as h1 because the tests and the tour read it (question 1); the deadlines
+list is still text ("by 2027-01-25") and not the dashboard's calendar leaves (a markup change; question 2); parts only
+another role or a later case state shows (chargesheets with a draft, closure, final report signed, CDR with a file)
+were seen only empty; the Money trail part repeats its "Link to each accused" title (a text in the component, left as
+is); English only.
+
+Next: (f) sign-in, header and sidebar.
+
+Questions for Sumit:
+1. The board names the page after the part (h1 "FIR and facts", the FIR number in the breadcrumb). Switch to that, or
+   keep "FIR 1/2026" as the page title with the part as the card title?
+2. Show the case's deadlines as calendar leaves (red within 3 days, amber within 7) as on the dashboard?
+3. The sidebar's case group is now a tinted box with a blue edge. Clear, or too heavy beside the other groups?
 
 ### 28 Nov 2026: (d) Lists and tables
 Branch `ui/design-20261128` from `ui/design-20261127` (area c, its PR not yet merged into `setup/seed`), so this PR
