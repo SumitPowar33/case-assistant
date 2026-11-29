@@ -41,7 +41,8 @@ phone; 20 px between the cards of a screen.
 `--shadow-1` (a card or a button on the ground, barely there), `--shadow-2` (floating: the tour, the sign-in card),
 `--shadow-3` (the side panel). A card inside a card has no shadow.
 
-**Controls**: `--control` 40 px high on a desktop, `--touch` 44 px on a phone (and every tap target there).
+**Controls**: `--control` 40 px high on a desktop, `--touch` 44 px on a phone (and every tap target there); `--control-sm`
+36 px for a line inside a menu group (the case's parts) and the sidebar's language lists on a desktop.
 - Buttons, 8 px radius: secondary (default) white with a `--line-strong` border, hover `--hover`; primary
   (`button[type=submit]`, `.btn-p`) filled `--primary`, hover darker, pressed darkest; disabled at 55 %.
 - Text fields and lists: `--field` border, darker on hover, `--primary` while typing, `--surface-2` when read-only or
@@ -85,6 +86,22 @@ phone; 20 px between the cards of a screen.
   centred on one to three lines and a 32 px close mark; 24 px sides (16 on a phone); the Save button sits in a white
   bar with a hairline above it, always in view at the foot of the panel.
 
+## Case screen (boards 2 to 10, `FirDetail.tsx`, `index.css` "the case screen")
+- Head (`.case-head`): the breadcrumb (All FIRs / part), the FIR number (h1), registered and action on one line, the
+  section chips under it on the left; a hairline closes the head off from the parts.
+- Sidebar "This case" group: a tinted box (`--surface-2`) with a 3 px `--primary` edge on the left, its title in
+  `--primary-dark`, lines 36 px (`--control-sm`; 44 px on a phone); the open part is white with a thin blue ring.
+- Parts: a column of cards 20 px apart; a block a part puts there without a card (the 90-day letter) gets one; a
+  component that brings several cards keeps the same gap. A card's title is 17 px bold whether the part used h2 or h3.
+- Lists of a part (people, deadlines, arrests, checks): ruled lines, no bullets; `small` notes 13 px `--muted`; a
+  short hash in `code` never breaks. A line's actions (show the memo, record a release, correct ...) sit side by side
+  under it, one full-width button to a row on a phone.
+- A button that sends something to the AI gateway: the sentence saying what it sends is a quiet 13 px line under it.
+- Check boxes in a fieldset outside a form: one to a line, the box beside its words.
+- Small inline forms repeated down a list (Link, Add link) use a secondary button with brand text, so the readiness
+  check is not a column of filled blue; the panel's Save stays the one filled button.
+- Phone: the part picker is a sticky bar under the head, its label in small capitals and the list with a brand border.
+
 ## Dashboard (board 1, `Dashboard.tsx`)
 - Page head: the date, "Welcome, ..." (h1) and one sentence with the count due in 7 days.
 - Tiles: label on top, figure at the bottom (figures line up when a label wraps); a figure that asks for action is red
@@ -100,7 +117,7 @@ phone; 20 px between the cards of a screen.
 ## Frame (every signed-in screen)
 - Left sidebar (white, 220–248 px): the "CA" tile, "Case Assistant" and the user's station; the menu in groups; at the
   bottom the officer's name and role, and Sign out. On a phone it folds behind the Menu button.
-- When a FIR is open, the sidebar shows a "CASE FIR n/yyyy" group with the parts of the case as separate pages.
+- When a FIR is open, the sidebar shows a "This case" group (tinted, see "Case screen") with the parts of the case as separate pages.
 - Top strip over the content: the "demo, fictional data" chip and quick links (Type in Marathi, Old to new law).
 - Content column up to 1180 px, 24–32 px padding; each screen opens with a breadcrumb, an h1 and one plain sentence.
 

@@ -44,7 +44,7 @@
   --shadow-3: -8px 0 24px rgb(22 32 42 / .12);                                 /* the side panel */
 
   /* controls: 40 px on a desktop, 44 px to tap on a phone */
-  --control: 40px; --touch: 44px;
+  --control: 40px; --touch: 44px; --control-sm: 36px;  /* a menu line inside a group, a small list */
 }
 
 /* Latin from the system; every Indian script from the app's own fonts (main.tsx), whatever the PC has installed */
@@ -87,8 +87,15 @@ header nav a { display: flex; align-items: center; min-height: var(--control); p
 header nav a:hover { background: var(--hover); color: var(--text); }
 header nav a[aria-current="page"] { background: var(--selected); color: var(--primary-dark); font-weight: var(--fw-semi); }
 .nav-group { font-size: var(--fs-2xs); font-weight: var(--fw-semi); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; padding: var(--sp-3) var(--sp-3) var(--sp-1); }
+/* the open case's parts: one tinted group with a brand edge, lines a little shorter so the 16 parts fit above the fold */
+header nav nav { margin: var(--sp-2) 0; padding: var(--sp-1) var(--sp-1) var(--sp-2); background: var(--surface-2); border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--primary); border-radius: var(--r-md); }
+header nav nav > .nav-group { padding: var(--sp-2) var(--sp-2) var(--sp-1); color: var(--primary-dark); }
+header nav nav a { min-height: var(--control-sm); padding: 0 var(--sp-2); }
+header nav nav a:hover { background: var(--hover); }
+header nav nav a[aria-current="page"] { background: var(--surface); color: var(--primary-dark); box-shadow: inset 0 0 0 1px var(--info-line), var(--shadow-1); }
 .header-menu label { display: grid; gap: var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-semi); color: var(--muted); padding: 0 6px; }
-.header-menu select { min-height: 36px; font-size: var(--fs-sm); width: 100%; }
+.header-menu select { min-height: var(--control-sm); font-size: var(--fs-sm); width: 100%; }
 .who { margin-top: auto; border-top: 1px solid var(--line); padding: 14px 6px 0; font-size: var(--fs-sm); display: grid; gap: 2px; }
 .who strong { font-size: var(--fs-sm); }
 .who span { color: var(--muted); }
@@ -109,7 +116,6 @@ main > * { margin-top: 0; margin-bottom: 0; }
 main section, .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-5) var(--sp-6); box-shadow: var(--shadow-1); }
 main section section { border: 0; padding: 0; border-radius: 0; box-shadow: none; }
 main section > h2:first-child, .card > h2:first-child { margin-top: 0; }
-.fir-part > section + section { margin-top: var(--sp-5); }
 .two-col > .encl { margin-block: var(--sp-5); }  /* the papers list stands apart from the draft above it and the steps below */
 main section > .card + .card { margin-top: var(--sp-4); }
 /* a card inside a card is a quiet box, not a second shadow */
@@ -438,7 +444,38 @@ body { overflow-wrap: break-word; }
 .fir-parts { display: none; }
 /* a part chosen in the sidebar (#/firs/{id}/{part}) shows alone, as its own page (design boards 2 to 10) */
 .fir-body.one-part .fir-part:not(.shown) { display: none; }
-.fir-body { display: flex; flex-direction: column; gap: 20px; }
+.fir-body { display: flex; flex-direction: column; gap: var(--sp-5); }
+
+/* ---- the case screen (FirDetail.tsx; docs/DESIGN.md "Case screen") ---- */
+/* the head: where you are, the FIR, when and what, its sections; a hairline closes it off from the parts */
+.case-head { flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding-bottom: var(--sp-5); border-bottom: 1px solid var(--line); }
+.case-head h1 { margin-top: var(--sp-2); }
+.case-head .lede { margin-top: var(--sp-1); }
+/* each part is a column of cards, 20 px apart; a block a part puts there without a card of its own gets one */
+.fir-part { display: flex; flex-direction: column; gap: var(--sp-5); }
+.fir-part > div:has(section) { display: flex; flex-direction: column; gap: var(--sp-5); }
+.fir-part > div:not(:has(section)) { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: var(--sp-5) var(--sp-6); box-shadow: var(--shadow-1); }
+/* a card's title is the same size whichever heading level the part used */
+.fir-part > section > h3:first-child, .fir-part > div > h3:first-child, .fir-part > section > section:first-child > h3:first-child { margin-top: 0; font-size: var(--fs-lg); font-weight: var(--fw-bold); }
+main section .card > h3:first-child, main section section > h3:first-child { margin-top: 0; }
+/* a list of a part (people, deadlines, arrests): ruled lines, no bullets; the line's own notes quieter */
+.fir-part section > ul:not([class]) { list-style: none; padding: 0; margin: var(--sp-2) 0 var(--sp-4); border-bottom: 1px solid var(--line-soft); }
+.fir-part section > ul:not([class]):last-child { border-bottom: 0; margin-bottom: 0; }
+.fir-part section > ul:not([class]) > li { margin: 0; padding: var(--sp-3) 0; border-top: 1px solid var(--line-soft); }
+.fir-part li small, .fir-part p > small { font-size: var(--fs-sm); color: var(--muted); }
+.fir-part code { white-space: nowrap; font-size: var(--fs-sm); }
+/* the actions of a line (show the memo, record a release, correct ...) sit side by side under it */
+.fir-part ul:not([class]) > li > details, .fir-part ul:not([class]) > li > button, .fir-part li.card > details, .fir-part li.card > button { display: inline-block; vertical-align: top; margin: var(--sp-2) var(--sp-2) 0 0; }
+/* a button and why it sends what it sends: the reason on its own quiet line under the button */
+.fir-part p:has(> button) > small { display: block; margin-top: var(--sp-2); max-width: 720px; line-height: var(--lh-snug); }
+/* check boxes in a group outside a form: one to a line, the box beside its words */
+.fir-part fieldset > label { display: grid; gap: 6px; margin-top: var(--sp-3); font-size: var(--fs-sm); font-weight: var(--fw-semi); color: var(--text-2); }
+.fir-part fieldset > label:has(> input[type=checkbox]) { display: flex; gap: 10px; align-items: flex-start; margin-top: var(--sp-2); font-size: var(--fs-md); font-weight: 400; color: var(--text); cursor: pointer; }
+.fir-part fieldset > label:has(> input[type=checkbox]) > input { margin-top: 2px; }
+.fir-part fieldset > label > select { justify-self: start; min-width: 12rem; }
+/* small forms repeated down a list (link evidence, add a link): secondary buttons, so the list is not a column of filled blue */
+.fir-part form.inline button[type=submit] { background: var(--surface); color: var(--primary); border-color: var(--line-strong); }
+.fir-part form.inline button[type=submit]:hover { background: var(--hover); border-color: var(--field); color: var(--primary-dark); }
 
 @media (max-width: 40rem) {
   #root { display: block; background: none; }
@@ -517,8 +554,14 @@ body { overflow-wrap: break-word; }
 
   /* the FIR screen: one part at a time (FirDetail.tsx), chosen in the list at the top, which stays in reach */
   details:has(> .record-form) > summary, details:has(> form) > summary { min-height: var(--touch); }
-  .fir-parts { display: grid; gap: .25rem; position: sticky; top: 0; z-index: 1; background: var(--ground); padding: .5rem 0; font-weight: 600; }
-  .fir-parts select { width: 100%; }
+  .fir-parts { display: grid; gap: var(--sp-1); position: sticky; top: 0; z-index: 1; background: var(--ground); padding: var(--sp-2) 0; margin-top: calc(-1 * var(--sp-2));
+    font-size: var(--fs-2xs); font-weight: var(--fw-semi); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .fir-parts select { width: 100%; border-color: var(--primary); font-weight: var(--fw-semi); color: var(--text); text-transform: none; letter-spacing: 0; }
+  .case-head { gap: var(--sp-2); padding-bottom: 0; border-bottom: 0; }
+  .fir-part > div:not(:has(section)) { padding: 14px; }
+  .fir-part ul:not([class]) > li > details, .fir-part ul:not([class]) > li > button, .fir-part li.card > details, .fir-part li.card > button { display: block; width: 100%; margin-right: 0; }
+  .fir-part ul:not([class]) > li > details > summary, .fir-part li.card > details > summary { box-sizing: border-box; width: 100%; margin: 0; justify-content: center; }
+  header nav nav a { min-height: var(--touch); }
   .fir-part:not(.shown) { display: none; }
   /* the small forms inside a line (link evidence, accept a gap, withdraw) take their own full-width line */
   form.inline { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: end; margin: var(--sp-2) 0; }
