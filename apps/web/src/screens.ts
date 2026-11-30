@@ -35,6 +35,7 @@ export function screensFor(user: User, firId?: string): Screen[] {
     ...s('#/policies', 'nav.policies', 'policies.intro', 'station', ['policies']),
     ...s('#/import', 'nav.import', 'import.intro', 'station', ['import'], !!user.can_import),
     ...s('#/property', 'nav.property', 'prop.intro', 'station', ['prop'], atStation),
+    ...s('#/property-out', 'nav.propOut', 'pmove.intro', 'station', ['pmove'], atStation),
     ...s('#/expert', 'nav.expert', 'exp.intro', 'station', ['exp'], atStation),
     ...s('#/court', 'nav.court', 'court.intro', 'station', ['court'], atStation),
     ...s('#/custody', 'nav.custody', 'custody.intro', 'station', ['custody'], atStation),

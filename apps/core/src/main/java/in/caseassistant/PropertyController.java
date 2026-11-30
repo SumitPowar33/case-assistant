@@ -64,6 +64,50 @@ class PropertyController {
         return out;
     }
 
+    /**
+     * Case property movement (plan section 10, screen 6): the seized physical items sent to a lab or a court and not yet
+     * handed back to the malkhana or to the owner, the longest out first. An item is out from its first hand-over to a lab
+     * or a court after it was last back; a later hand-over elsewhere, or with no place written, does not bring it back.
+     * For the case team and the station's malkhana only (those who read a case's evidence). On a protected case, or with
+     * a person masked by hand, no description and none of the hand-over's own words are sent. "report_on" is the day a
+     * lab's or hospital's report on the item came in during this trip, so an item left behind after its report shows.
+     */
+    @GetMapping("/out")
+    Map<String, Object> out(@AuthenticationPrincipal Jwt jwt) {
+        UUID me = CaseTeam.user(jwt);
+        var rows = db.sql("""
+                select x.id, x.label, x.fir_id, x.fir_no, x.fir_year, x.station, x.sent_to, x.out_since, x.moved_at, x.place, x.seal_broken,
+                       x.report_on, ist_date(now()) - ist_date(x.out_since) as days_out, ist_date(now()) - x.report_on as report_days, x.withheld,
+                       case when x.withheld then null else x.description end as description,
+                       case when x.withheld then null else x.received_by end as received_by,
+                       case when x.withheld then null else x.location end as location,
+                       case when x.withheld then null else x.purpose end as purpose
+                from (
+                  select e.id, e.label, e.description, e.fir_id, fir.fir_no, fir.fir_year, s.name as station, a.sent_to, a.since as out_since,
+                    n.at as moved_at, n.place, n.received_by, n.location, n.purpose,
+                    exists (select 1 from custody_event b where b.item_id = e.id and not b.seal_intact and b.at >= a.since) as seal_broken,
+                    case when a.sent_to = 'lab' then (
+                      select max(t.on_date) from expert_request r
+                      join lateral (select status, on_date from expert_request_step where request_id = r.id and status <> 'reminder_sent'
+                                    order by recorded_at desc, id desc limit 1) t on t.status = 'report_received'
+                      where r.fir_id = e.fir_id and r.evidence_item_id = e.id and t.on_date >= ist_date(a.since)) end as report_on,
+                    identity_protected_case(fir.id) or exists (select 1 from person p where p.fir_id = fir.id and p.identity_masked) as withheld
+                  from evidence_item e
+                  join fir on fir.id = e.fir_id
+                  join police_station s on s.id = fir.station_id
+                  join lateral (
+                    select min(c.at) as since, (array_agg(c.place order by c.at desc, c.id desc))[1] as sent_to
+                    from custody_event c where c.item_id = e.id and c.place in ('lab', 'court')
+                      and not exists (select 1 from custody_event b where b.item_id = e.id and b.place in ('malkhana', 'owner') and (b.at, b.id) > (c.at, c.id))
+                  ) a on a.since is not null
+                  join lateral (select * from custody_event where item_id = e.id order by at desc, id desc limit 1) n on true
+                  where e.kind = 'physical' and (""" + team.includesSql("fir.id") + " or " + team.custodianSql() + """
+                  )
+                ) x order by x.out_since, x.label, x.id limit ?""").params(me, me, LIMIT + 1).query().listOfRows();
+        boolean truncated = rows.size() > LIMIT;
+        return Map.of("items", truncated ? rows.subList(0, LIMIT) : rows, "truncated", truncated);
+    }
+
     /** Where the item is by its newest hand-over: no hand-over logged, or a hand-over with no place stated, are told apart from "other". */
     static String status(String place, boolean handedOver) {
         if (!handedOver) return "not_logged";
