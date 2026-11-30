@@ -42,7 +42,9 @@ class ReadAccess implements HandlerInterceptor, WebMvcConfigurer {
         if (!route.matches("/api/firs/\\{[^}]+}/.+")) return true;
         String id = vars == null ? null : vars.getOrDefault("firId", vars.get("id"));
         if (id == null) return true;
-        UUID me = SecurityContextHolder.getContext().getAuthentication().getPrincipal() instanceof Jwt jwt ? CaseTeam.user(jwt) : null;
+        // no sign-in at all is refused like a stranger (404), never a server error, should the security rules ever let one through
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        UUID me = auth != null && auth.getPrincipal() instanceof Jwt jwt ? CaseTeam.user(jwt) : null;
         UUID fir;
         try {
             fir = UUID.fromString(id);
