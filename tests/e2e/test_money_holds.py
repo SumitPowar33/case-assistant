@@ -40,10 +40,11 @@ def test_the_io_tracks_the_1930_report_the_holds_and_the_freeze_of_each_online_f
         assert status == 201, fir
         firs.append(fir["id"])
     first = firs[0]
+    # the notice is sent "now": sent an hour earlier, a run just after midnight in India made its report to the Magistrate due today (red)
     for path, body in (("/money-trail/transfers", {"from": "FICTVICTIM01", "to": "FICT 0000 4471", "amount": 9800, "date": now.date().isoformat()}),
                        ("/money-trail/holds", {"account": "FICT00004471", "amount": 6200, "date": now.date().isoformat()}),
                        ("/notices", {"kind": "BNSS_106", "addressee": "Nodal Officer, Fictional Bank", "itemsRequested": ["FICT 0000 4471"],
-                                     "body": "Debit-freeze the account listed.", "status": "sent", "issuedAt": (now - dt.timedelta(hours=1)).isoformat()})):
+                                     "body": "Debit-freeze the account listed.", "status": "sent", "issuedAt": now.isoformat()})):
         status, out = api.call("POST", f"/api/firs/{first}{path}", body, io)
         assert status == 201, (path, out)
 
