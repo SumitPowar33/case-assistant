@@ -133,7 +133,8 @@ Built on the gateway (feature `case_qa`), the embeddings and index kept on state
    (the next 30 days of the case team's court dates, the IO's roster entries of each day, counts of witnesses not served, never names).
 6. **Case property movement** (built, session 147, `#/property-out`): malkhana items out to FSL or court and not yet back, the ones to ask
    about first (a seal recorded broken, a lab report in with the item not back, long at a lab); for the case team and the malkhana.
-7. **District view for the SP**: deadlines at risk across stations, readiness gaps, no names of victims.
+7. **District view for the SP** (built, session 147, `#/district`): deadlines at risk across stations, cases without an investigating officer,
+   readiness gaps of the cases at risk, no person's name.
 Each is fed by records the app already keeps or by an agreed state interface (ERSS, NCRP, CCTNS, ICJS); none needs
 personal data beyond the case team's rights.
 

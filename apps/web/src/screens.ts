@@ -44,6 +44,7 @@ export function screensFor(user: User, firId?: string): Screen[] {
     ...s('#/court-calendar', 'nav.calendar', 'cal.intro', 'station', ['cal'], atStation),
     ...s('#/calls-112', 'nav.calls', 'calls.intro', 'station', ['calls'], atStation),
     ...s('#/roster', 'nav.roster', 'roster.intro', 'station', ['roster'], atStation),
+    ...s('#/district', 'nav.district', 'dist.intro', 'station', ['dist'], has('district.view')),
     ...s('#/supervisor', 'nav.supervisor', 'sup.intro', 'station', ['sup'], has('chargesheet.approve')),
     ...s('#/reads', 'nav.reads', 'reads.intro', 'station', ['reads'], has('audit.read_protected')),
     ...s('#/audit', 'nav.audit', 'audit.intro', 'station', ['audit'], has('audit.read_protected')),

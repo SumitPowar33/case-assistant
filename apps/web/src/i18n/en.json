@@ -1950,5 +1950,22 @@
  "pmove.reason.report": "Report in {n} day(s) ago, item not back",
  "pmove.reason.lab": "{n} days at a lab, no report written down",
  "pmove.reason.court": "{n} days in court",
- "pmove.openRegister": "Open the case property register to write a hand-over"
+ "pmove.openRegister": "Open the case property register to write a hand-over",
+ "nav.district": "District view",
+ "dist.title": "District view",
+ "dist.intro": "For each police station in your reach: open cases by their nearest deadline, cases with no investigating officer at the station, and the open readiness gaps of the cases listed below (overdue or due within 21 days). Numbers, FIR numbers and station names only, no person's name. Read again every five minutes. The counts rank no officer and no station.",
+ "dist.empty": "No open case in your reach.",
+ "dist.stations": "Stations",
+ "dist.cases": "Cases overdue or due within 21 days",
+ "dist.noCases": "No open case is overdue or due within 21 days.",
+ "dist.colStation": "Police station",
+ "dist.colOpen": "Open cases",
+ "dist.colOverdue": "Overdue",
+ "dist.colWeek": "Due within 7 days",
+ "dist.colLater": "Due in 8 to 21 days",
+ "dist.colNoIo": "No investigating officer there",
+ "dist.colGaps": "Readiness gaps in the listed cases",
+ "dist.gaps": "{gaps} gap(s) in {cases} case(s)",
+ "dist.noticeReply": "Reply to a notice",
+ "dist.truncated": "Only the 100 cases with the earliest deadlines are listed, and the gap counts cover only them."
 }
