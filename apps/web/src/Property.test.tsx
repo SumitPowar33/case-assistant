@@ -80,7 +80,7 @@ test('picking an item shows its hand-overs, oldest first, and a link to its case
   const table = await screen.findByRole('table', { name: 'Hand-overs of 7/P-01' })
   const rows = within(table).getAllByRole('row')
   expect(rows).toHaveLength(3)
-  expect(rows[1].textContent).toContain('2026-10-03 11:00')
+  expect(rows[1].textContent).toContain('2026-10-03 16:30 IST')
   expect(rows[1].textContent).toContain('SI Fictional')
   expect(rows[1].textContent).toContain('deposit')
   expect(rows[2].textContent).toContain('Seal not intact')
@@ -177,4 +177,18 @@ test('the seizure memo of an item with no description recorded shows a dash', as
   fireEvent.click(await screen.findByRole('button', { name: '7/P-01' }))
   fireEvent.click(await screen.findByRole('button', { name: 'Show the seizure memo as paper' }))
   expect(within(screen.getByLabelText('Seizure memo, paper copy')).getByText('Description: —.')).toBeTruthy()
+})
+
+test('hand-over days and times are India time, not the server\'s UTC', async () => {
+  // 20:30 UTC on 3 October is 02:00 on 4 October in India: the register and the log showed the 3rd (found 30 Nov 2026)
+  const at = '2026-10-03T20:30:00.000+00:00'
+  stub({ ...register, items: [item({ moved_at: at })] }, [{ ...moves[0], at }])
+  render(<Property />)
+  const row = within(await screen.findByRole('table', { name: 'Seized items' })).getAllByRole('row')[1]
+  expect(row.textContent).toContain('2026-10-04')
+  expect(row.textContent).not.toContain('2026-10-03')
+  fireEvent.click(screen.getByRole('button', { name: '7/P-01' }))
+  const logged = within(await screen.findByRole('table', { name: 'Hand-overs of 7/P-01' })).getAllByRole('row')[1]
+  expect(logged.textContent).toContain('2026-10-04 02:00')
+  expect(logged.textContent).toContain('IST')
 })

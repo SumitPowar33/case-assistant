@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { send } from './api'
+import { istMinute, istToday } from './formats'
 import { useLoad } from './useLoad'
 import { useT } from './i18n'
 
@@ -70,7 +71,7 @@ function Movements({ item, onSaved }: { item: Item; onSaved: () => void }) {
           <thead><tr>{(['When', 'From', 'To', 'Where', 'Why', 'Seal'] as const).map((c) => <th key={c} scope="col">{t(`prop.col${c}`)}</th>)}</tr></thead>
           <tbody>{moves.map((m, i) => (
             <tr key={i}>
-              <td data-label={t('prop.colWhen')}>{m.at.slice(0, 16).replace('T', ' ')}</td><td data-label={t('prop.colFrom')}>{m.handed_by}</td><td data-label={t('prop.colTo')}>{m.received_by}</td>
+              <td data-label={t('prop.colWhen')}>{istMinute(m.at)} IST</td><td data-label={t('prop.colFrom')}>{m.handed_by}</td><td data-label={t('prop.colTo')}>{m.received_by}</td>
               <td data-label={t('prop.colWhere')}>{m.location}{m.place ? <div className="sub">{t.code('propPlace', m.place)}</div> : null}</td><td data-label={t('prop.colWhy')}>{m.purpose}</td>
               <td data-label={t('prop.colSeal')}>{m.seal_intact ? t('prop.sealOk') : <span className="chip c-crit">{t('prop.sealBroken')}</span>}</td>
             </tr>
@@ -127,7 +128,7 @@ export default function Property() {
               <td data-label={t('prop.colItem')}><button type="button" className="btn" aria-pressed={i.id === picked} onClick={() => setPicked(i.id)}>{i.label}</button>
                 <div className="sub">{i.withheld ? t('common.withheld') : i.description}</div></td>
               <td data-label={t('prop.colCase')}>{t('fir.title', { no: i.fir_no, year: i.fir_year })}<div className="sub">{i.station}</div></td>
-              <td data-label={t('prop.colPlace')}>{i.moved_at ? <>{i.location}<div className="sub">{i.moved_at.slice(0, 10)}</div></> : '—'}
+              <td data-label={t('prop.colPlace')}>{i.moved_at ? <>{i.location}<div className="sub">{istToday(Date.parse(i.moved_at))}</div></> : '—'}
                 {i.seal_intact === false && <div><span className="chip c-crit">{t('prop.sealBroken')}</span></div>}</td>
               <td data-label={t('prop.colStatus')}><span className={`chip ${STATUS_CHIP[i.status] ?? 'c-neu'}`}>{t.code('propStatus', i.status)}</span></td>
             </tr>
