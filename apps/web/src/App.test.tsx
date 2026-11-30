@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import App from './App'
 import { setSession, type Session } from './api'
+import { screensFor } from './screens'
+import { translate } from './i18n'
 
 const io: Session = { token: 'tok-io', user: { id: 'u1', username: 'si.fictional', full_name: 'SI Fictional Rao', rank: 'SI', role: 'io', station_id: 's1', permissions: ['fir.register', 'case.lead'], case_scope: 'none' } }
 
@@ -436,4 +438,42 @@ test('without browser storage the tour is only offered, never forced', async () 
   fireEvent.click(screen.getAllByRole('button', { name: 'Take the tour' })[0])
   fireEvent.click(screen.getByRole('button', { name: 'End the tour' }))
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+// A screen added to the menu (screens.ts) but not routed in App.tsx would silently show the dashboard.
+test('every screen in the menu opens its own page, none the dashboard in its place', async () => {
+  const all: Session = { token: 'tok-all', user: { ...io.user, can_import: true,
+    permissions: ['district.view', 'chargesheet.approve', 'audit.read_protected', 'pack.propose', 'acting.grant', 'admin.manage'] } }
+  setSession(all)
+  mockApi()
+  const menu = screensFor(all.user)
+  window.location.hash = '#/'
+  render(<App />)
+  // what a screen shows (a screen with no data yet may show only the server's refusal, which names what it asked for)
+  const shown = () => document.querySelector('main')!.textContent ?? ''
+  const welcome = 'Welcome, SI Fictional Rao'
+  await waitFor(() => expect(shown()).toContain(welcome))
+  const seen = new Set([shown()])
+  for (const s of menu.filter((m) => m.href !== '#/')) {
+    act(() => { window.location.hash = s.href; window.dispatchEvent(new HashChangeEvent('hashchange')) })
+    await waitFor(() => expect(shown() !== '' && !shown().includes(welcome) && !seen.has(shown()), `${s.href} (${translate('en', s.label)}) shows “${shown()}”`).toBe(true))
+    seen.add(shown())
+  }
+  expect(seen.size).toBe(menu.length)
+})
+
+test('the Help button opens and closes the chat, and the chat starts the tour', async () => {
+  mockApi()
+  render(<App />)
+  await screen.findByRole('heading', { name: 'Welcome, SI Fictional Rao' })
+  fireEvent.click(screen.queryByRole('button', { name: 'End the tour' }) ?? document.body)   // a first visit starts with the tour
+  const help = screen.getByRole('button', { name: 'Help' })
+  fireEvent.click(help)
+  expect(help.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(help)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  fireEvent.click(help)
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Take the tour' }))
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Next' })).toBeTruthy()
+  expect(help.getAttribute('aria-expanded')).toBe('false')
 })

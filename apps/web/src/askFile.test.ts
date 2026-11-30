@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ASK_PROMPT_VERSION, NOT_IN_FILE, askPrompt, checkAnswer, chunks, foldQuestion, pieces, refusal, retrieve, words, type Passage } from './askFile'
+import { ASK_PROMPT_VERSION, NOT_IN_FILE, askPrompt, candidates, checkAnswer, chunks, foldQuestion, pieces, refusal, retrieve, words, type Passage } from './askFile'
 
 const P: Passage[] = [
   { id: 'P1', kind: 'complaint', title: 'FIR complaint', text: 'Fictional complaint. A transfer of Rs 9,80,000 was made on 21 August 2026 to account XXXX4471. The caller said he was a bank officer.' },
@@ -180,4 +180,12 @@ describe('refusal of questions written to slip past the words', () => {
   it.each(['What did the cashier say about the farm?', 'sach number of the vehicle?', 'When was the bhaag transfer made?', 'कौन सा बैंक है?'])(
     '%s may go on', (q) => expect(refusal(q)).toBeNull())
   it('the fold keeps ordinary text as it is', () => expect(foldQuestion('खरं बोलतो का? When was A1 arrested?')).toBe('खरं बोलतो का? When was A1 arrested?'))
+})
+
+it('never compares vectors of different lengths (another embedding model): only the word match is left', () => {
+  const passages: Passage[] = [{ id: 'p1', kind: 'complaint', title: 'FIR', text: 'A fictional wallet was taken at the bus stand.' }]
+  const vectors = (stored: number[]) => ({ query: [1, 0], byHash: new Map([[candidates(passages)[0].hash, stored]]), minSimilarity: 0.5 })
+  expect(retrieve('बटवा', passages, 6, vectors([1, 0]))).toHaveLength(1)        // same length: found by meaning
+  expect(retrieve('बटवा', passages, 6, vectors([1, 0, 0]))).toHaveLength(0)     // other length: not a match
+  expect(retrieve('wallet', passages, 6, vectors([1, 0, 0]))).toHaveLength(1)
 })
