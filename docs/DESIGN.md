@@ -114,12 +114,28 @@ phone; 20 px between the cards of a screen.
   with the card's edges. On a phone the card goes and its rows are the usual row cards.
 - Empty lists say so in one muted, centred line (`.empty`).
 
-## Frame (every signed-in screen)
-- Left sidebar (white, 220–248 px): the "CA" tile, "Case Assistant" and the user's station; the menu in groups; at the
-  bottom the officer's name and role, and Sign out. On a phone it folds behind the Menu button.
+## Frame (every signed-in screen; `index.css` "the frame", "signed out", phone block)
+- Left sidebar (white, 248 px): the brand head ("CA" tile, "Case Assistant", the user's station) closed off by a hairline;
+  the menu in groups (11 px capitals, 16 px above each group); the foot: the screen and typing languages, then the
+  officer's name and rank with Sign out beside them (a 36 px secondary button).
+- Menu lines are 36 px on a desktop (`--control-sm`; the board draws 40), 44 px on a phone; the open screen is filled
+  `--selected` with `--primary-dark` semibold text.
+- On a desktop window at least 600 px high the menu scrolls on its own between the brand and the foot, so the languages
+  and Sign out are always in view; a shorter window scrolls the whole sidebar.
 - When a FIR is open, the sidebar shows a "This case" group (tinted, see "Case screen") with the parts of the case as separate pages.
-- Top strip over the content: the "demo, fictional data" chip and quick links (Type in Marathi, Old to new law).
+- Top strip over the content: the "demo, fictional data" chip on the left; "Take the tour" and "Help" on the right as
+  quiet buttons with brand text and no border (Help, while open, filled `--selected`), so they do not compete with the
+  screen's own buttons.
+- Phone (up to 640 px): the brand and a secondary "Menu" button with three bars (brand-tinted while open); the open
+  menu takes the whole width under the brand, with a hairline above it; Sign out sits on the officer's line.
 - Content column up to 1180 px, 24–32 px padding; each screen opens with a breadcrumb, an h1 and one plain sentence.
+
+## Sign-in (`LoginPage.tsx`, `.signed-out`)
+- Centred column, 420 px at most: the 56 px brand tile and name, then one card. The card has a 4 px `--primary` line
+  along its top; the form (Sign in h1 22 px, username, password, a full-width 44 px Sign in button); its foot, tinted
+  `--surface-2` behind a hairline, holds the screen language and the typing language, one to a row, so an officer
+  chooses the language before signing in, on a phone too. The demo chip sits under the card.
+- An error is the usual red message box inside the card, above the button.
 
 ## Boards and screens
 
@@ -155,6 +171,7 @@ shared field, button, note and chip classes, and the dashboard shows a sent even
 ## Differences on purpose
 - A form opened from its button is a panel from the right (one field to a row), not a box inside the page; the board draws forms inline.
 - Fonts: Noto, not Plex (above).
+- Sidebar menu lines are 36 px on a desktop, not the board's 40, and the menu scrolls inside the sidebar, so the languages and Sign out stay in view (the board has no languages there and a "Synced" line the app does not have).
 - Text-field borders are darker than the board's `#C3CCD6` (`--field` `#808C99`), and the keyboard ring is blue, not amber: the board's values are under 3:1 on white (WCAG 1.4.11). Secondary buttons keep `#C3CCD6`.
 - The board's numbers and names are examples; the app shows only what the case file holds. A board panel whose data the
   app does not have yet is left out rather than faked.
