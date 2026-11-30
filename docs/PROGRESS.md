@@ -86,11 +86,11 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (c) Forms | done 27 Nov 2026 | `ui/design-20261127` |
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
-| (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130` |
+| (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
 | (g) Remaining screens | **next** | |
 
 ### 30 Nov 2026: (f) Sign-in, header and sidebar
-Branch `ui/design-20261130` from `ui/design-20261129` (areas c, d and e, their PRs not yet merged into `setup/seed`), with
+Branch `ui/design-20261130b` (a first push as `ui/design-20261130` went wrong; that branch can be deleted) from `ui/design-20261129` (areas c, d and e, their PRs not yet merged into `setup/seed`), with
 `setup/seed` merged in; this PR carries areas c, d, e and f. Looked at sign-in (empty and refused), the dashboard frame as
 IO and as SHO, the case screen's sidebar and the phone menu (closed and open, on the dashboard and on a case) at 1440
 and 390 px on the demo case (`docs/design/shots/2026-11-30/before-*`, `after-*`).
