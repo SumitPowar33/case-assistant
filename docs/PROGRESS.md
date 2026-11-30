@@ -79,6 +79,7 @@ Working branch: `setup/seed` (open a PR to `master` when ready: https://github.c
 61. **A hand-over more than 5 minutes in the future, or before the minute the item was seized, is refused** (session 148). The log is never changed, so a wrong time could not be taken back. If the seizure time itself was typed wrong (later than the truth), the earlier hand-over cannot be written. Reverse it by telling the next session (two lines in `CaseController.handOver`).
 
 Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and Sunday 21:05.
+62. **The general diary is a list under the 112 events, not a screen of its own** (session 149, item 15). Everyone posted at the station reads it, like the events (decision 26): the newest 100 entries, as written in English, each with who wrote it and when. An entry never carries the caller or what was said. New entries write the kind of call in words ("woman in distress", was "woman_in_distress"); entries already written are unchanged. Reverse it by naming who should read it, or ask for a screen of its own when other things are entered in the diary.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
@@ -233,9 +234,8 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
-In progress: item 15 left-over, the general diary list (session 149, started 02:06 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
-1. DONE (session 133, V70, `#/calls-112`; the diary entries have no list screen yet, see its entry). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
+1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
 3. Then continue with the earlier lists.
 UI design and layout (colours, spacing, typography, the look of forms and the dashboard) belong to the nightly UI design session (19:05 IST, branches ui/design-*); build sessions make new screens with the existing shared classes and do not restyle existing screens, so the two do not collide.
@@ -261,6 +261,7 @@ Done in session 129 (24 Nov, scheduled run, Sumit away): item 18, second paper: 
 Done in session 128 (24 Nov, 02:05 IST scheduled run, last of the night, Sumit away): item 18, first paper: the arrest memo printed in the court format (no migration, web only).
 Done in session 134 (26 Nov, scheduled run, last of the night, Sumit away): item 15 left-overs: officer gender (admin-set), the woman-officer check and the child's one recorded statement reused (V71).
 Done in session 148 (30 Nov to 1 Dec, 23:35 IST scheduled run, Sumit away): item 14 (plan section 3): the on-premises model provider `local` and a hand-run scoring of a real model on the Ask the case file set; item 13b: the chain of custody of every item on the case's Evidence part (decisions 59 to 61).
+Done in session 149 (1 Dec, 02:05 IST scheduled run, last of the night, Sumit away): item 15 left-over: the station's general diary entries listed on the 112 screen (decision 62); tests for older code and the first mutation run on the database rules of V64 to V76; a small fault of the account unlock fixed.
 Done in session 147 (30 Nov, 21:05 IST scheduled run, Sumit away): "Property out" (`#/property-out`, real-time screen 6, V77, decision 57) and the district view for the SP (`#/district`, screen 7, decision 58), the last two of the planned real-time screens; the property register's times fixed from UTC to India time; tests for older code.
 Done in session 146 (30 Nov, 02:05 IST weekend run, last of the night, Sumit away): the court calendar, the fifth real-time screen (`#/court-calendar`, no migration, decision 56); `ReadAccess` tested directly and a missing sign-in made a 404, not a server error.
 Done in session 145 (29 to 30 Nov, Sunday 23:35 IST weekend run, Sumit away): the notice reply tracker, the fourth real-time screen (`#/notice-replies`, no migration, decision 55); a date-dependent browser test fixed.
@@ -433,12 +434,39 @@ Questions for Sumit:
 - `scripts/test-all.sh` at the end of session 144: all 8 suites PASS; coverage core 99.08 / 97.73, web 99.98 / 97.72 / 99.00, gateway 99; gates unchanged.
 - Open questions: session 146's 1 and 2 below, session 145's 1 and 2, session 144's 1 and 2, session 143's 1 and 2, session 142's 1 and 2, session 141's 1 and 2, and the earlier ones.
 
-## Tonight in short (30 Nov to 1 Dec: sessions 147 and 148)
+## Tonight in short (30 Nov to 1 Dec: sessions 147, 148 and 149)
+- Session 149 (02:05, last of the night): the station's general diary entries are listed under the 112 events (decision 62). Tests added where older rules had none (call records and earlier-record checks had no database test); the first mutation run on the database rules of V64 to V76: 173 changes, 168 noticed at first, all 173 after the new tests. An account with no sign-in name now answers "not locked" to an unlock, not "no such account".
 - Session 148 (23:35): a unit that keeps case text on state servers can now use the AI drafts with a model on the state's own server (provider `local`); hand-overs of seized phones and disks can be written on the case's Evidence part (decisions 59 to 61).
 - Session 147 (21:05): "Property out" and the district view for the SP, the last two real-time screens.
-- `scripts/test-all.sh` at the end of session 148: all 8 suites PASS.
-- Blocked: real embedding, speech and language models (no model download from the build container), SMS (needs a state gateway), Marathi review (needs a named reviewer), states' own forms and shift hours.
-- Open questions: session 148's 1 to 3 below, session 147's 2 and 3, session 146's 1 and 2, session 145's 1 and 2, and the earlier ones.
+- `scripts/test-all.sh` at the end of session 149: all 8 suites PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser). Coverage: core 99.11% lines / 98.16% branches (gates 98 / 96), web 99.99% statements / 98.04% branches / 99.45% functions (gates 99 / 96 / 97), AI gateway 99% (gate 98). Gates unchanged.
+- Your priority list of 16 Nov is finished except the blocked parts.
+- Blocked: real embedding, speech and language models (no model download from the build container), SMS (needs a state gateway), the state's 112 feed, state shift hours and form layouts, Marathi review and more Maharashtra playbooks (need a named reviewer).
+- Open questions: session 149's 1 and 2 below, session 148's 1 to 3, session 147's 2 and 3, session 146's 1 and 2, session 145's 1 and 2, and the earlier ones.
+
+## 1 Dec 2026, session 149 (02:05 IST scheduled run, last of the night, Sumit away)
+Started from `setup/seed` (8ea24dc, session 148's notes). `add_repo` is not offered in this container; the repository was already there and `git fetch` and `git push` worked. PostgreSQL started, role `caseapp` and both databases made, packages installed. Baseline `scripts/test-all.sh` on a clean copy of the branch: all 8 suites PASS. Priorities 1 to 7 of 16 Nov are done except blocked parts, and so are item 16 and the real-time screens. The first unblocked left-over in the order was item 15's: the general diary entries made from 112 calls had no list.
+
+**General diary list (decision 62).** `GET /api/calls-112` also answers `diary`: the station's newest 100 entries with number, text, time and writer, for the same readers as the events (another station: 403, as before; no new route, no migration). The 112 screen shows them under the events as a table (cards on a phone). 6 new texts in 11 languages (10 unreviewed drafts). New entries write the kind of call in words.
+
+**Tests for older code.** Database: new `test_cdr.py` and `test_involvement_search.py` (V67 and V68 had no database test). API: five wrong passwords spread over more than 15 minutes do not lock; the Supervisor review offers no decision on a report the reader submitted; a golden-hour step stops being overdue once the complaint is closed; a duty swap is not approved once the asker's own duty was taken back; an account without a sign-in name is listed as not locked.
+
+**Mutation run, database rules of V64 to V76** (not run on them before). 173 changes, each tried against the database test files that cover its migration: 168 noticed at first. Gaps, each now tested: a release of one account freeze was allowed when only another freeze had been reported; an 18-year-old counted as a child victim; an added section of the same or another case made a registration section reportable; a report naming no section could be deleted. All 173 noticed after. The runner for this was a throwaway script (it picks the test files by migration, minutes instead of hours); the legal-number mutation (`mutate_legal_sql.py`) was not rerun.
+
+**Fault fixed (older code):** unlocking an account with no sign-in name answered "No such account." (the test was written first and failed). No screen offers it, as such an account is never locked.
+
+`scripts/test-all.sh` at the end: all 8 suites PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser). The diary list was committed after its own full run (all 8 PASS). Coverage: core 99.11% lines / 98.16% branches (gates 98 / 96), web 99.99% statements / 98.04% branches / 99.45% functions (gates 99 / 96 / 97), AI gateway 99% (gate 98). No figure rose 2 points, so no gate was raised.
+
+Skipped / not checked: no design board shows the general diary (the shared table classes are used; screenshots at 1280 and 390 px looked at); the diary has no search, print or older pages; the monthly web (Stryker) and Java (PIT) mutation runs.
+
+Seen, not changed: on the 112 screen the "Write down a 112 call" form runs its labels and fields into each other on desktop and phone. It was so before this session; restyling belongs to the UI design session (area g).
+
+**Next:** unblocked left-overs: indexed copies of the final report for the accused (item 18), A9's briefing of the whole queue, A3's statement translation into languages other than English, QR labels for case property; tests for older code; `mutate_legal_sql.py` on the newer legal numbers.
+
+Decisions taken for Sumit: 62 above.
+
+**Questions for Sumit**
+1. Your priority list is finished except the blocked parts. Which comes next: AI left-overs (a Supervisor briefing of the whole queue; statement translation into other languages), the accused's indexed copies of the final report, or QR labels for case property? Default now: the AI left-overs first.
+2. Can you name a state server or a download route for the three models (search, speech, language), and a Marathi-speaking prosecutor to review the draft texts? Without them these stay untested on real models and marked as drafts.
 
 ## 1 Dec 2026, session 148 (30 Nov, 23:35 IST scheduled run, Sumit away)
 Started from `setup/seed` (330a86b, session 147's notes). `add_repo` is not offered in this container; the repository was already there and `git fetch` and `git push` worked. PostgreSQL started, role `caseapp` and both databases made, packages installed. Baseline `scripts/test-all.sh` on a clean copy of the branch: all 8 suites PASS. Sumit's 16 Nov priorities 1 to 7, the 25 Nov list and priority 8's real-time screens are done except the blocked parts, so this session took two unblocked gaps: first the AI one, then one noted by session 147. The model host (huggingface.co) is still refused by the container's proxy.
