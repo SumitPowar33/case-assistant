@@ -127,9 +127,14 @@ class CaseController {
     @PostMapping("/evidence/{itemId}/custody")
     ResponseEntity<Void> handOver(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID itemId, @Valid @RequestBody Custody c) {
         team.requireCustodian(CaseTeam.user(jwt), firId);
-        boolean exists = db.sql("select exists (select 1 from evidence_item where id = ? and fir_id = ?)")
-                .params(itemId, firId).query(Boolean.class).single();
-        if (!exists) return ResponseEntity.notFound().build();
+        // the log only grows, so an impossible time is refused here (a five-minute allowance for the officer's clock; the
+        // seizure time is compared to the minute, as it is typed)
+        var tooEarly = db.sql("select ? < date_trunc('minute', seized_at) from evidence_item where id = ? and fir_id = ?")
+                .params(c.at, itemId, firId).query(Boolean.class).optional();
+        if (tooEarly.isEmpty()) return ResponseEntity.notFound().build();
+        if (c.at.isAfter(OffsetDateTime.now().plusMinutes(5)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The time of a hand-over cannot be in the future.");
+        if (tooEarly.get()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A hand-over cannot be before the item was seized.");
         db.sql("insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact, place) "
                         + "values (?,?,?,?,?,?,?,?)")
                 .params(itemId, c.at, c.handedBy, c.receivedBy, c.location, c.purpose, c.sealIntact, c.place).update();

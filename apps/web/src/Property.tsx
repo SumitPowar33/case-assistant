@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { send } from './api'
-import { istMinute, istToday } from './formats'
+import CustodyLog from './CustodyLog'
+import { istToday } from './formats'
 import { useLoad } from './useLoad'
 import { useT } from './i18n'
 
@@ -9,10 +9,8 @@ type Item = {
   moved_at: string | null; location: string | null; place: string | null; seal_intact: boolean | null; status: string
 }
 type Register = { items: Item[]; counts: Record<string, number>; truncated: boolean }
-type Move = { at: string; handed_by: string; received_by: string; location: string; purpose: string; seal_intact: boolean; place: string | null }
 
 const STATUS_CHIP: Record<string, string> = { in_malkhana: 'c-ok', out: 'c-info', released: 'c-neu', other: 'c-neu', not_stated: 'c-warn', not_logged: 'c-warn' }
-const PLACES = ['malkhana', 'lab', 'court', 'owner', 'other'] as const
 
 /**
  * The seizure memo as paper (BNSS 106, court format of docs/DESIGN.md "Printed papers"): numbered paragraphs from the register
@@ -36,28 +34,9 @@ function SeizurePaper({ item }: { item: Item }) {
   )
 }
 
-/** The hand-overs of one item, oldest first, and the form that adds the next one (the log only grows, V1 and V43). */
+/** The picked item: its case, the seizure memo as paper, and its hand-over log with the form for the next one. */
 function Movements({ item, onSaved }: { item: Item; onSaved: () => void }) {
   const t = useT()
-  const [version, setVersion] = useState(0)
-  const [error, setError] = useState('')
-  const { data, error: loadError } = useLoad<Move[]>(`/firs/${item.fir_id}/evidence/${item.id}/custody`, version)
-  async function save(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    setError('')
-    const form = e.currentTarget, f = new FormData(form)
-    const v = (k: string) => String(f.get(k) ?? '').trim()
-    try {
-      await send(`/firs/${item.fir_id}/evidence/${item.id}/custody`, 'POST', {
-        at: new Date().toISOString(), handedBy: v('handedBy'), receivedBy: v('receivedBy'), location: v('location'), purpose: v('purpose'),
-        sealIntact: f.get('sealIntact') === 'on', place: v('place'),
-      })
-      form.reset()
-      setVersion((n) => n + 1)
-      onSaved()
-    } catch (err) { setError((err as Error).message) }
-  }
-  const moves = Array.isArray(data) ? data : []
   const [paper, setPaper] = useState(false)
   return (
     <section aria-labelledby="prop-moves">
@@ -65,32 +44,7 @@ function Movements({ item, onSaved }: { item: Item; onSaved: () => void }) {
       <p><a href={`#/firs/${item.fir_id}/evidence`}>{t('prop.openCase', { no: item.fir_no, year: item.fir_year })}</a></p>
       <p><button type="button" onClick={() => setPaper(true)}>{t('seize.show')}</button></p>
       {paper && <SeizurePaper item={item} />}
-      {loadError ? <p role="alert">{loadError}</p> : moves.length === 0 ? <p>{t('common.noneYet')}</p> : (
-        <div className="table-scroll"><table className="cards">
-          <caption>{t('prop.moves', { label: item.label })}</caption>
-          <thead><tr>{(['When', 'From', 'To', 'Where', 'Why', 'Seal'] as const).map((c) => <th key={c} scope="col">{t(`prop.col${c}`)}</th>)}</tr></thead>
-          <tbody>{moves.map((m, i) => (
-            <tr key={i}>
-              <td data-label={t('prop.colWhen')}>{istMinute(m.at)} IST</td><td data-label={t('prop.colFrom')}>{m.handed_by}</td><td data-label={t('prop.colTo')}>{m.received_by}</td>
-              <td data-label={t('prop.colWhere')}>{m.location}{m.place ? <div className="sub">{t.code('propPlace', m.place)}</div> : null}</td><td data-label={t('prop.colWhy')}>{m.purpose}</td>
-              <td data-label={t('prop.colSeal')}>{m.seal_intact ? t('prop.sealOk') : <span className="chip c-crit">{t('prop.sealBroken')}</span>}</td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      )}
-      {error && <p role="alert">{error}</p>}
-      <form className="record-form" onSubmit={(e) => void save(e)}>
-        <h3>{t('prop.record')}</h3>
-        <label>{t('prop.colFrom')} <input name="handedBy" required maxLength={120} /></label>
-        <label>{t('prop.colTo')} <input name="receivedBy" required maxLength={120} /></label>
-        <label>{t('prop.colWhere')} <input name="location" required maxLength={200} /></label>
-        <label>{t('prop.place')} <select name="place" defaultValue="malkhana">
-          {PLACES.map((p) => <option key={p} value={p}>{t.code('propPlace', p)}</option>)}
-        </select></label>
-        <label>{t('prop.colWhy')} <input name="purpose" required maxLength={200} /></label>
-        <label><input name="sealIntact" type="checkbox" defaultChecked /> {t('prop.sealOk')}</label>
-        <button type="submit">{t('prop.save')}</button>
-      </form>
+      <CustodyLog firId={item.fir_id} itemId={item.id} label={item.label} onSaved={onSaved} />
     </section>
   )
 }
