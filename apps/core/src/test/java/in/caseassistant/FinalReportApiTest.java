@@ -310,7 +310,7 @@ class FinalReportApiTest {
                 .andExpect(jsonPath("$.custody[0].label").value("E1")).andExpect(jsonPath("$.custody[0].received_by").value("Fictional Keeper"))
                 .andExpect(jsonPath("$.custody[1].place").value("lab")).andExpect(jsonPath("$.custody[1].seal_intact").value(false))
                 .andExpect(jsonPath("$.custody[2].label").value("E2")).andExpect(jsonPath("$.custody[2].at").value((Object) null));
-        db.sql("insert into search_forward (search_id, fir_id, forwarded_on, forwarded_to, recorded_by) values (?,?,current_date,'Fictional Magistrate',?)").params(search, fir, ioId).update();
+        db.sql("insert into search_forward (search_id, fir_id, forwarded_on, forwarded_to, recorded_by) values (?,?,ist_date(now()),'Fictional Magistrate',?)").params(search, fir, ioId).update();
         call(get(url("")), io, null).andExpect(jsonPath("$.enclosures[?(@.kind=='search_memo')].state").value("ok"))
                 .andExpect(jsonPath("$.enclosures[?(@.kind=='search_memo')].on_date").exists());
     }
