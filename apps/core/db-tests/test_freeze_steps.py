@@ -42,6 +42,8 @@ def test_a_release_follows_a_report_each_once_with_its_reason_and_both_are_kept(
     n = notice(db, fir, io)
     assert one(db, "SELECT count(*) FROM case_deadline WHERE fir_id = %s AND kind = 'freeze_report'", fir)[0] == 1
     refused(db, "report to the Magistrate before the release", n, "released", 0, "Order 12/2026", WHY, io)
+    one(db, STEP, notice(db, fir, io), "reported", 0, "Court of JMFC", None, io)
+    refused(db, "report to the Magistrate before the release", n, "released", 0, "Order 12/2026", WHY, io)   # another freeze's report is not this one's
     reported = one(db, STEP, n, "reported", 0, "Court of JMFC", None, io)[0]
     assert one(db, "SELECT count(*) FROM case_deadline WHERE fir_id = %s AND kind = 'freeze_report'", fir)[0] == 0
     with pytest.raises(psycopg.errors.UniqueViolation):

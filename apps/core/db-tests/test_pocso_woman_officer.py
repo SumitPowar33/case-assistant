@@ -9,8 +9,12 @@ INS = "INSERT INTO pocso_step(fir_id,step,done_at,recorded_by,taken_by,statement
 
 
 def child_statement(db, fir, io, age=12, role="victim"):
-    p = one(db, "INSERT INTO person(fir_id,role,label,full_name,identity_known,age_years) VALUES (%s,%s,'V1',%s,%s,%s) RETURNING id",
-            fir, role, None if role == "victim" else "Fictional Child", role != "victim", age)[0]
+    return child_statement_as(db, fir, io, "V1", age, role)
+
+
+def child_statement_as(db, fir, io, label, age, role="victim"):
+    p = one(db, "INSERT INTO person(fir_id,role,label,full_name,identity_known,age_years) VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+            fir, role, label, None if role == "victim" else "Fictional Child", role != "victim", age)[0]
     return one(db, "INSERT INTO witness_statement(fir_id,person_id,recorded_by,language,medium,original_text) "
                    "VALUES (%s,%s,%s,'mr','video','Fictional words of the child') RETURNING id", fir, p, io)[0]
 
@@ -62,6 +66,9 @@ def test_the_statement_must_be_a_child_victims_of_this_fir(db):
         db.execute(INS, (fir, "magistrate_statement", io, None, child_statement(db, fir, io, age=30)))   # an adult victim
     with pytest.raises(psycopg.errors.CheckViolation, match="child victim"):
         db.execute(INS, (fir, "magistrate_statement", io, None, child_statement(db, fir, io, age=10, role="witness")))
+    with pytest.raises(psycopg.errors.CheckViolation, match="child victim"):
+        db.execute(INS, (fir, "magistrate_statement", io, None, child_statement_as(db, fir, io, "V2", 18)))      # 18 is no longer a child
+    db.execute(INS, (fir, "magistrate_statement", io, None, child_statement_as(db, fir, io, "V3", 17)))
     st2, io2, fir2 = other_fir(db, st, io)
     add_section(db, fir2, "POCSO Act", "4")
     with pytest.raises(psycopg.errors.CheckViolation, match="child victim"):
