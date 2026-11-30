@@ -86,8 +86,55 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (c) Forms | done 27 Nov 2026 | `ui/design-20261127` |
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
-| (f) Sign-in, header, sidebar | **next** | |
-| (g) Remaining screens | to do | |
+| (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130` |
+| (g) Remaining screens | **next** | |
+
+### 30 Nov 2026: (f) Sign-in, header and sidebar
+Branch `ui/design-20261130` from `ui/design-20261129` (areas c, d and e, their PRs not yet merged into `setup/seed`), with
+`setup/seed` merged in; this PR carries areas c, d, e and f. Looked at sign-in (empty and refused), the dashboard frame as
+IO and as SHO, the case screen's sidebar and the phone menu (closed and open, on the dashboard and on a case) at 1440
+and 390 px on the demo case (`docs/design/shots/2026-11-30/before-*`, `after-*`).
+
+What was weak:
+1. Phone, menu open: broken. The menu sat in a 90 px column beside the brand (`flex: 1` gave it a zero basis, so its
+   `width: 100%` never wrapped it under the brand): menu words broke one to a line ("Forensic / and / medical"), the
+   language lists were cut to "Englis", Sign out broke over two lines.
+2. Phone, sign-in: the screen and typing languages were hidden (the phone rule folding the menu hid them too), so an
+   officer on a phone could not pick Marathi before signing in.
+3. Desktop sidebar: on a 900 px high screen the languages, the officer's name and Sign out were below the fold for
+   every role (the whole sidebar scrolled as one); the brand had nothing closing it off from the menu.
+4. Top strip: "Take the tour" and "Help" were full bordered buttons, as heavy as the screen's own actions.
+5. Sign-in: the language lists floated loose under the card, not part of anything; the card had no brand accent.
+6. Phone header: the "Menu" button was filled blue, the loudest thing on every screen.
+
+What changed (`index.css` "the frame", "signed out" and the phone block; DESIGN.md "Frame" and new "Sign-in"; no
+markup, text or token changed):
+- Sidebar: brand head with a hairline; menu lines 36 px (`--control-sm`) and 16 px above each group; on a desktop at
+  least 600 px high the menu scrolls by itself and the foot (languages, then name and rank with Sign out beside them)
+  stays in view.
+- Top strip: Tour and Help are quiet brand-text buttons; Help is tinted while its chat is open.
+- Sign-in: one card with a 4 px brand line on top and the two languages in its tinted foot, one to a row; shown on a
+  phone too.
+- Phone: the open menu takes the whole width under the brand with a hairline above; "Menu" is a secondary button with
+  three bars, tinted while open; Sign out on the officer's line.
+
+Tests: `scripts/test-all.sh` all PASS before (the gateway suite first failed only because FastAPI was not installed in
+this session's Python; installed, it passes at 99.9 %) and after; `test_layout.py` and `test_phone.py` pass (the phone
+test now also checks the two sign-in language lists, now shown: 44 px, 16 px text); gates unchanged.
+
+Skipped / not checked: the open case part is not scrolled into view inside the sidebar's menu when it is far down the
+list (it needs a line of script; it was below the fold before too); the board's "Synced 2 min ago" line is not built
+(nothing to say it); the sign-in page has no line saying what the app is for (a new text in 11 languages); English only,
+the Indian-script menus not looked at by eye.
+
+Next: (g) the remaining screens one by one (start with the front desk complaint page and the live board).
+
+Questions for Sumit:
+1. Menu lines are now 36 px on a desktop (the board says 40) so more of the menu fits. Keep 36, or back to 40 and let
+   the menu scroll sooner?
+2. The sign-in page could carry one line under "Case Assistant" (for example "For police officers of <state>, FIR to
+   court"). Want it? It needs the words in every screen language.
+3. Should the sidebar scroll to the open part of a case by itself (e.g. "Ask the case file" at the bottom)?
 
 ### 29 Nov 2026: (e) Case screen
 Branch `ui/design-20261129` from `ui/design-20261128` (areas c and d, their PRs not yet merged into `setup/seed`), with
