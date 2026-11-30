@@ -346,6 +346,20 @@ class DutyRosterApiTest {
     }
 
     @Test
+    void aRequestIsNotApprovedOnceADutyWasTakenBackOrAnOfficerWasPostedElsewhere() throws Exception {
+        String mine = made(io1, today.plusDays(2), "duty", "night", "patrol"), theirs = made(io2, today.plusDays(3), "duty", "morning", "beat");
+        String id = asked(io, mine, theirs);
+        db.sql("update app_user set station_id = ? where id = ?").params(far, io2).update();
+        decide(sho, id, true, null).andExpect(status().isConflict()).andExpect(status().reason(org.hamcrest.Matchers.containsString("no longer posted")));
+        db.sql("update app_user set station_id = ? where id = ?").params(station, io2).update();
+        call(post("/api/duty-roster/" + theirs + "/cancel"), sho, "{\"reason\":\"Beat not needed that day\"}").andExpect(status().isNoContent());   // the duty asked for
+        decide(sho, id, true, null).andExpect(status().isConflict()).andExpect(status().reason(org.hamcrest.Matchers.containsString("have not passed")));
+        assertThat(db.sql("select count(*) from duty_swap_decision").query(Integer.class).single()).isZero();
+        decide(sho, id, false, "   ").andExpect(status().isBadRequest());   // a note of spaces says nothing
+        assertThat(standing()).hasSize(1);
+    }
+
+    @Test
     void aSwapThatWouldDoubleAShiftOrPutADutyOnADayOffIsRefusedWhenAskedAndWhenApproved() throws Exception {
         String mine = made(io1, today.plusDays(2), "duty", "night", "patrol"), theirs = made(io2, today.plusDays(3), "duty", "morning", "beat");
         String leave = made(io1, today.plusDays(3), "leave", null, null);   // the asker is on leave the day they would take

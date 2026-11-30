@@ -311,6 +311,15 @@ class AdminApiTest {
                 .andExpect(status().isBadRequest());
         for (String action : new String[] {"disable", "enable", "unlock"})
             post(inAdmin, "/api/users/" + mhIo + "/" + action, REASON).andExpect(status().isNotFound());
+        // an admin account with no station is the platform admin: a state admin can neither make one nor turn an account into one
+        post(inAdmin, "/api/users", ("{\"username\":\"admin.wide\",\"password\":\"fictional-admin-pass-3\",\"fullName\":\"Admin Fictional Wide\","
+                + "\"rank\":\"Admin\",\"role\":\"state_admin\",\"stationId\":null}"))
+                .andExpect(status().isBadRequest()).andExpect(status().reason(Matchers.startsWith("Choose a police station of the admin's state")));
+        UUID inIo = db.sql("select id from app_user where username = 'io.in'").query(UUID.class).single();
+        put(inAdmin, "/api/users/" + inIo, "{\"role\":\"state_admin\",\"rank\":\"Admin\",\"stationId\":null,\"reason\":\"Fictional posting order 9\"}")
+                .andExpect(status().isBadRequest()).andExpect(status().reason(Matchers.startsWith("Choose a police station of the admin's state")));
+        assertThat(db.sql("select count(*) from app_user where username = 'admin.wide' or (id = ? and (role <> 'io' or station_id is null))").param(inIo)
+                .query(Long.class).single()).isZero();
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/users/" + mhIo).header("Authorization", inAdmin)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"role\":\"io\",\"rank\":\"PSI\",\"stationId\":\"%s\",\"reason\":\"Fictional promotion order\"}".formatted(station)))
