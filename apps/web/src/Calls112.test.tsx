@@ -184,3 +184,26 @@ test('an officer reads that an event was sent to them, and a reader who does not
   expect(screen.queryByRole('button', { name: 'Send to this officer' })).toBeNull()
   expect(calls.filter((c) => c.url.startsWith('/api/duty-roster'))).toHaveLength(1)   // the beat list of the screen itself
 })
+
+test('the general diary lists the entries made from calls as written, with who wrote each and when', async () => {
+  stub({ can_handle: false, rows: [], diary: [
+    { entry_no: 2, entry_text: '112 call received 25 Nov 2026 09:00 at Fictional Chowk (woman in distress). Caller and details: see the 112 event.', recorded_at: '2026-11-25T09:10:00+05:30', recorded_by_name: 'Sho One' },
+    { entry_no: 1, entry_text: '112 call received 24 Nov 2026 22:00 at Fictional Road (accident). Caller and details: see the 112 event.', recorded_at: '2026-11-24T22:05:00+05:30', recorded_by_name: 'Desk One' },
+  ] })
+  render(<Calls112 />)
+  const diary = (await screen.findByRole('heading', { name: 'General diary of this station' })).closest('section')!
+  const rows = within(diary).getAllByRole('row').slice(1)
+  expect(rows.map((r) => r.querySelector('td')!.textContent)).toEqual(['2', '1'])
+  expect(rows[0].textContent).toContain('(woman in distress)')
+  expect(rows[0].textContent).toContain('25 Nov 2026, 9:10 am IST')
+  expect(rows[0].textContent).toContain('Sho One')
+  expect(within(rows[0]).getByText(/Caller and details: see the 112 event/).getAttribute('lang')).toBe('en')
+  expect(within(diary).queryByText('No general diary entries yet.')).toBeNull()
+})
+
+test('a station with no diary entry says so', async () => {
+  stub({ can_handle: false, rows: [], diary: [] })
+  render(<Calls112 />)
+  expect(await screen.findByText('No general diary entries yet.')).toBeTruthy()
+  expect(screen.queryByRole('table')).toBeNull()
+})

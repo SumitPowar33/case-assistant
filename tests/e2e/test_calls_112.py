@@ -67,6 +67,13 @@ def test_a_call_is_written_acknowledged_and_opened_and_a_sensitive_one_is_withhe
     woman.get_by_role("button", name="Acknowledge").click()
     woman.get_by_role("button", name="Enter in the general diary").click()
     expect(woman).to_contain_text("Entered as general diary entry no. 1")
+    # the entry is read in the station's general diary below the events, without the caller or what was said
+    diary = page.get_by_role("heading", name="General diary of this station").locator("xpath=ancestor::section[1]")
+    entry = diary.get_by_role("row").filter(has_text="woman in distress")
+    expect(entry).to_contain_text("Fictional Chowk, North Road")
+    expect(entry).to_contain_text("Fictional FRONT_DESK")
+    expect(diary).not_to_contain_text("asks for help")
+    expect(diary).not_to_contain_text("Fictional Caller")
     # the call is sent to the officer on the beat now (item 16)
     to = woman.get_by_label("Officer on beat or patrol")
     expect(woman.get_by_role("button", name="Send to this officer")).to_be_disabled()
@@ -98,5 +105,6 @@ def test_a_call_is_written_acknowledged_and_opened_and_a_sensitive_one_is_withhe
     expect(woman).to_contain_text("Caller and details are shown only to the officer who wrote this event")
     expect(page.get_by_text("asks for help")).to_have_count(0)
     expect(page.get_by_text("Fictional dispute over a parked cart.")).to_be_visible()   # an ordinary call is read by the station
+    expect(page.get_by_role("row").filter(has_text="woman in distress")).to_be_visible()   # and so is the general diary
     expect(page.get_by_role("button", name="Acknowledge")).to_have_count(0)
     expect(page.get_by_role("heading", name="Write down a 112 call")).to_have_count(0)
