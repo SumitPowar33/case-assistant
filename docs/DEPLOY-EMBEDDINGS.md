@@ -29,7 +29,8 @@ container cannot reach huggingface.co), so the real model has **not** been run y
    choosing the lowest value that still sends nothing for the three questions the file has no words for. Until it is
    tuned, a question may send a piece that is only vaguely related; the answer's "NOT IN THE FILE" rule and its source check still apply.
 6. Score the real model's answers on the set (the same questions, a real provider instead of the stand-in) before the
-   feature is switched on for a state: the monthly evaluation of plan section 9.
+   feature is switched on for a state: the monthly evaluation of plan section 9. The command is in
+   `docs/DEPLOY-LOCAL-MODEL.md`, "Scoring a model on the evaluation set".
 
 `EMBED_BACKEND=fake` selects the offline stand-in (demos and tests only: it finds shared words and word starts, not meaning).
 

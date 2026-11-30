@@ -2,11 +2,12 @@
 // pieces that hold their answers. It checks retrieval, the part the app does itself: the piece with the answer must be among
 // the first three sent to the AI; when two pieces disagree both must be sent (flaw 6); a question the file has no words for
 // sends nothing, so the screen says "not in the file" without an AI call (flaw 4). A change to the ranking that loses an
-// answer fails here. The AI's own answers are not judged here (that needs a provider; see PROGRESS.md). Fictional data only.
+// answer fails here. The answers are scored with a stand-in provider; a real model is scored by the last test, run by hand
+// against an installation (docs/DEPLOY-LOCAL-MODEL.md). Fictional data only.
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error the web app has no Node type definitions; vitest runs on Node, which has this module
 import { createHash } from 'node:crypto'
-import { askPrompt, candidates, checkAnswer, NOT_IN_FILE, refusal, retrieve, type Passage, type Vectors } from './askFile'
+import { ASK_PROMPT_VERSION, askPrompt, candidates, checkAnswer, NOT_IN_FILE, refusal, retrieve, type Passage, type Vectors } from './askFile'
 
 const FILE: Passage[] = [
   { id: 'P1', kind: 'complaint', title: 'FIR complaint', text: [
@@ -144,7 +145,7 @@ describe('questions in Marathi and Hindi', () => {
 
 // The answers scored: the pipeline (retrieve, prompt, a provider's answer, the check of the answer against its sources) with a
 // stand-in provider that follows the prompt's rules (the gateway's own fake provider only echoes the prompt, so it cannot answer).
-// The same scoring is the one to run with a real model at deployment (docs/DEPLOY-EMBEDDINGS.md).
+// The same scoring runs with a real model at deployment (the last test, docs/DEPLOY-LOCAL-MODEL.md).
 // Weekly review 21 Nov 2026: the scoring now reads which piece the answer cites (it must be an expected one) and gives the
 // absent questions the pieces really found, so a provider that answers them from a piece scores below 1.
 const standIn = (prompt: string) => (/\[S1\]/.test(prompt) ? 'The pieces answer it [S1] [S2] [S3].' : NOT_IN_FILE)
@@ -170,7 +171,7 @@ describe('the answers scored on the set', () => {
     expect(s.rows.filter((r) => !r.ok).map((r) => r.q)).toEqual([])
     expect(s.found).toBe(1)
     // "issued" shares a word with the case diary, so a piece is sent: only a real model can say "not in the file"
-    // there (scored at deployment, docs/DEPLOY-EMBEDDINGS.md); the stand-in answers from the piece and loses that point
+    // there (scored at deployment, docs/DEPLOY-LOCAL-MODEL.md); the stand-in answers from the piece and loses that point
     expect(s.absentRows.filter((r) => !r.ok).map((r) => r.q)).toEqual(['Was a lookout circular issued?'])
   })
 
@@ -194,6 +195,35 @@ describe('the answers scored on the set', () => {
     expect(score(() => 'It was 21 August [S9].').found).toBe(0)
   })
 })
+
+// ---- the same set answered by the model an installation chose, run by hand (never in the suite: no environment there) ----
+// @ts-expect-error see above: vitest runs on Node
+const env: Record<string, string | undefined> = process.env
+
+it.runIf(env.ASK_EVAL_URL)('the real model scored on the set', async () => {
+  // the questions the set would give a provider are collected first, answered by the gateway, then scored as above
+  const prompts: string[] = []
+  score((prompt) => { prompts.push(prompt); return NOT_IN_FILE })
+  const answers = new Map<string, string>()
+  let model = ''
+  for (const prompt of prompts) {
+    for (;;) {
+      const res = await fetch(`${env.ASK_EVAL_URL}/v1/generate`, { method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${env.ASK_EVAL_TOKEN}` },
+        body: JSON.stringify({ feature: 'case_qa', prompt_version: ASK_PROMPT_VERSION, prompt, max_tokens: 700, case_ref: env.ASK_EVAL_CASE }) })
+      if (res.status === 429) { await new Promise((done) => setTimeout(done, 1000 * Number(res.headers.get('retry-after') ?? 60))); continue }
+      const body = await res.json() as { draft: string; provider: string; model: string; detail?: string }
+      if (!res.ok) throw new Error(`the gateway answered ${res.status}: ${body.detail}`)
+      answers.set(prompt, body.draft)
+      model = `${body.provider} / ${body.model}`
+      break
+    }
+  }
+  const s = score((prompt) => answers.get(prompt)!)
+  const failed = [...s.rows, ...s.absentRows].filter((r) => !r.ok).map((r) => r.q)
+  console.log(`Ask the case file, ${model}: ${s.rows.filter((r) => r.ok).length} of ${s.rows.length} answered from an expected piece; `
+    + `${s.absentRows.filter((r) => r.ok).length} of ${s.absentRows.length} absent questions "not in the file". Failed: ${failed.join(' | ') || 'none'}`)
+}, 60 * 60 * 1000)
 
 // the same text gives the same vector here and in the gateway (tests/test_embed.py has the same numbers)
 it('the stand-in embedder here equals the gateway\'s FakeEmbedder', () => {
