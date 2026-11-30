@@ -1,11 +1,15 @@
 """AI providers behind one interface. Every provider takes plain text in and returns plain text out.
 
 Claude (Anthropic Messages API) and Gemini (Google Generative Language API) are real network providers.
+`local` is a language model on the state's own server (docs/DEPLOY-LOCAL-MODEL.md): no text leaves the installation.
 `fake` is an offline provider for tests and for demos without API keys.
 """
 from __future__ import annotations
 
+import ipaddress
 import os
+import socket
+import ssl
 from dataclasses import dataclass
 
 import httpx
@@ -90,6 +94,55 @@ class GeminiProvider(Provider):
             raise ProviderError("Gemini's answer was cut off at the token limit; raise GEMINI_THINKING_TOKENS")
         usage = data.get("usageMetadata", {})
         return Completion(text, self.name, model, usage.get("promptTokenCount"), usage.get("candidatesTokenCount"))
+
+
+class LocalProvider(Provider):
+    """A model server of the installation that speaks the OpenAI chat route (vLLM, llama.cpp's server and Ollama do). Its
+    address comes only from the installation (LOCAL_AI_URL), never from a request or a settings screen. A unit that keeps
+    case text on the state's servers may use it, so every call first checks that the address is not a public one."""
+    name = "local"
+    cloud = False
+
+    def __init__(self, url: str | None = None, client: httpx.Client | None = None, resolve=socket.getaddrinfo):
+        self.url = (url if url is not None else os.environ.get("LOCAL_AI_URL", "")).rstrip("/")
+        # trust_env=False: never through the machine's outbound proxy. The default SSL context reads the system's certificate
+        # store, where a state's own authority is installed. A slow model on a CPU may take minutes.
+        self.client = client or httpx.Client(timeout=240, trust_env=False, verify=ssl.create_default_context())
+        self.resolve = resolve
+
+    def _check_own_server(self):
+        if not self.url:
+            raise ProviderError("LOCAL_AI_URL is not set: this installation has no model server of its own")
+        url = httpx.URL(self.url)
+        if url.scheme not in ("http", "https") or not url.host:
+            raise ProviderError("LOCAL_AI_URL must be the http or https address of the model server")
+        try:
+            found = [ipaddress.ip_address(a[4][0]) for a in self.resolve(url.host, url.port, type=socket.SOCK_STREAM)]
+        except OSError:
+            raise ProviderError("the model server named in LOCAL_AI_URL cannot be found")
+        if not found or any((getattr(ip, "ipv4_mapped", None) or ip).is_global for ip in found):
+            raise ProviderError("LOCAL_AI_URL is not a server of this installation (it has a public address), so no text was sent")
+
+    def complete(self, *, model, system, prompt, max_tokens):
+        self._check_own_server()
+        messages = [{"role": "system", "content": system}] if system else []
+        messages.append({"role": "user", "content": prompt})
+        r = self.client.post(f"{self.url}/chat/completions",
+                             json={"model": model, "max_tokens": max_tokens, "stream": False, "messages": messages})
+        if r.status_code != 200:
+            # the status only: a model server's error body may repeat the prompt, and the error is written to the AI log
+            raise ProviderError(f"the local model server returned HTTP {r.status_code}")
+        data = r.json()
+        choice = (data.get("choices") or [{}])[0]
+        if choice.get("finish_reason") == "length":
+            raise ProviderError("the local model's answer was cut off at the token limit; if it reasons before it answers, "
+                                "switch that off on the model server")
+        # a reasoning model may put its thinking in the answer: it is not part of the draft
+        text = (choice.get("message", {}).get("content") or "").rsplit("</think>", 1)[-1].strip()
+        if not text or text.startswith("<think>"):
+            raise ProviderError("the local model returned no text")
+        usage = data.get("usage") or {}
+        return Completion(text, self.name, data.get("model", model), usage.get("prompt_tokens"), usage.get("completion_tokens"))
 
 
 class FakeProvider(Provider):

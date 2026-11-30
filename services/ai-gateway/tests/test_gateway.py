@@ -1,9 +1,11 @@
 import base64
 import hashlib
 import hmac
+import http.server
 import json
 import os
 import pathlib
+import threading
 import time
 
 os.environ["AI_GATEWAY_AUTOSTART"] = "0"
@@ -461,6 +463,141 @@ def test_gemini_thinking_room_comes_from_the_environment_and_a_cut_off_answer_is
     cut = {"candidates": [{"content": {"parts": [{"text": "[{\"kind\": \"ti"}]}, "finishReason": "MAX_TOKENS"}]}
     with pytest.raises(ProviderError, match="cut off.*GEMINI_THINKING_TOKENS"):
         call(GeminiProvider("k", mock_client(lambda r: httpx.Response(200, json=cut)), thinking_tokens=0))
+
+
+# ---- the model on the state's own server (provider "local", fictional prompts only) ----
+from app.providers import LocalProvider
+
+
+def address(*ips):
+    """Stands in for socket.getaddrinfo: the name resolves to these addresses."""
+    return lambda host, port, **kw: [(None, None, None, "", (ip, port)) for ip in ips]
+
+
+def local_ok(text="Fictional local answer", finish="stop"):
+    return lambda r: httpx.Response(200, json={"model": "state-model-1", "choices": [{"message": {"content": text}, "finish_reason": finish}],
+                                               "usage": {"prompt_tokens": 7, "completion_tokens": 4}})
+
+
+def local(handler, url="http://models.state.internal:8000/v1/", ips=("10.20.0.5",)):
+    return LocalProvider(url, mock_client(handler), resolve=address(*ips))
+
+
+def test_the_local_model_is_asked_on_the_installations_own_address_with_the_safety_rules():
+    seen = []
+    done = call(local(lambda r: seen.append(r) or local_ok()(r)))
+    assert (done.text, done.provider, done.model, done.input_tokens, done.output_tokens) == ("Fictional local answer", "local", "state-model-1", 7, 4)
+    assert str(seen[0].url) == "http://models.state.internal:8000/v1/chat/completions"
+    assert json.loads(seen[0].content) == {"model": "m", "max_tokens": 50, "stream": False, "messages": [
+        {"role": "system", "content": "be brief"}, {"role": "user", "content": "Fictional prompt"}]}
+    assert "authorization" not in seen[0].headers
+    assert LocalProvider.cloud is False
+    # without a system text only the officer's text is sent
+    local(lambda r: seen.append(r) or local_ok()(r)).complete(model="m", system="", prompt="Fictional prompt", max_tokens=5)
+    assert [m["role"] for m in json.loads(seen[1].content)["messages"]] == ["user"]
+
+
+def test_the_local_model_needs_its_address_and_never_reaches_a_public_one(monkeypatch):
+    """"local" is allowed where the unit keeps case text on the state's servers, so a public address (a cloud service
+    written into LOCAL_AI_URL, or a name that also resolves to one) is refused before anything is sent."""
+    monkeypatch.delenv("LOCAL_AI_URL", raising=False)
+    with pytest.raises(ProviderError, match="LOCAL_AI_URL is not set"):
+        call(LocalProvider())
+    sent = []
+    spy = lambda r: sent.append(r) or local_ok()(r)
+    for ips in (("93.184.216.34",), ("10.0.0.1", "93.184.216.34"), ("2606:2800:220:1::1",), ("::ffff:93.184.216.34",), ()):
+        with pytest.raises(ProviderError, match="not a server of this installation"):
+            call(local(spy, ips=ips))
+    for url in ("ftp://10.0.0.1/v1", "models.state.internal/v1", "http:///v1"):
+        with pytest.raises(ProviderError, match="http or https address"):
+            call(local(spy, url=url))
+
+    def unknown(host, port, **kw):
+        raise OSError("no such name")
+    with pytest.raises(ProviderError, match="cannot be found"):
+        call(LocalProvider("http://nowhere.invalid/v1", mock_client(spy), resolve=unknown))
+    assert sent == []
+    for ip in ("127.0.0.1", "::1", "192.168.4.9", "172.16.0.2", "fd00::5", "::ffff:10.0.0.1"):
+        assert call(local(local_ok(), ips=(ip,))).text == "Fictional local answer"
+    monkeypatch.setenv("LOCAL_AI_URL", "http://127.0.0.1:11434/v1")
+    assert call(LocalProvider(client=mock_client(local_ok()))).text == "Fictional local answer"
+
+
+def test_the_local_models_errors_never_carry_the_text_back_and_odd_answers_are_errors():
+    """A local server's error body may repeat the prompt (it would then be written into the AI log): only the status is told."""
+    with pytest.raises(ProviderError) as e:
+        call(local(lambda r: httpx.Response(400, text="bad request: Fictional prompt")))
+    assert "HTTP 400" in str(e.value) and "Fictional prompt" not in str(e.value)
+    with pytest.raises(ProviderError, match="HTTP 302"):   # a redirect is never followed
+        call(local(lambda r: httpx.Response(302, headers={"location": "https://example.com/v1"})))
+    for body in ({}, {"choices": []}, {"choices": [{"message": {"content": None}}]}, {"choices": [{"message": {"content": "  "}}]}):
+        with pytest.raises(ProviderError, match="no text"):
+            call(local(lambda r, b=body: httpx.Response(200, json=b)))
+    with pytest.raises(ProviderError, match="cut off"):
+        call(local(local_ok('[{"kind": "ti', finish="length")))
+    no_usage = call(local(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": "Fictional"}}]})))
+    assert (no_usage.model, no_usage.input_tokens, no_usage.output_tokens) == ("m", None, None)
+
+
+def test_a_local_models_reasoning_is_never_part_of_the_draft():
+    for raw in ("<think>weighing who did it</think>\nFictional answer", "weighing who did it</think>Fictional answer"):
+        assert call(local(local_ok(raw))).text == "Fictional answer"
+    for raw in ("<think>weighing who did it", "<think>weighing</think>  "):
+        with pytest.raises(ProviderError, match="no text"):
+            call(local(local_ok(raw)))
+
+
+def test_the_local_model_is_reached_over_real_http_and_never_through_a_proxy(monkeypatch):
+    asked = []
+
+    class Model(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            asked.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            body = json.dumps({"model": "state-model-1", "choices": [{"message": {"content": "Fictional answer"}, "finish_reason": "stop"}]}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        for var in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+            monkeypatch.setenv(var, "http://127.0.0.1:1")   # nothing listens there: a client that used it would fail
+        monkeypatch.delenv("NO_PROXY", raising=False)
+        monkeypatch.delenv("no_proxy", raising=False)
+        assert call(LocalProvider(f"http://127.0.0.1:{server.server_port}/v1")).text == "Fictional answer"
+        assert asked[0][0] == "/v1/chat/completions"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_a_unit_without_cloud_ai_drafts_with_the_states_own_model_once_the_admin_chooses_it():
+    store = Store(":memory:")
+    sent = []
+    providers = {"claude": ClaudeProvider("k", mock_client(lambda r: sent.append(r) or claude_ok(r))),
+                 "local": local(lambda r: sent.append(r) or local_ok()(r))}
+    no_cloud = lambda tok, sub: {**core_says_active(tok, sub), "ai_cloud_allowed": False}
+    admin = TestClient(create_app(store, providers, SECRET, no_cloud), headers={"Authorization": "Bearer " + token("user-admin")})
+    listed = admin.get("/v1/features").json()
+    assert "local" in listed["providers"] and listed["default_models"]["local"] == "local-model"
+    ask = {"feature": "notice_draft", "prompt": "Draft a notice", "prompt_version": "test@1", "case_ref": CASE}
+    assert admin.post("/v1/generate", json=ask).status_code == 403 and sent == []
+    saved = admin.put("/v1/settings/notice_draft", json={"provider": "local", "officer_may_switch": False})
+    assert saved.status_code == 200 and saved.json()["model"] == "local-model"
+    r = admin.post("/v1/generate", json=ask)
+    assert r.status_code == 200, r.text
+    assert (r.json()["draft"], r.json()["provider"]) == ("Fictional local answer", "local")
+    assert [s.url.host for s in sent] == ["models.state.internal"]
+    assert "never guess" in json.loads(sent[0].content)["messages"][0]["content"]
+    row = store.audit_rows()[0]
+    assert row["action"] == "ai_request" and row["detail"]["provider"] == "local" and row["detail"]["model"] == "state-model-1"
+    assert "Draft a notice" not in json.dumps(row)
 
 
 def test_admin_settings_follow_the_permission_from_the_core_never_the_role_name():

@@ -536,7 +536,7 @@
  "settings.intro": "Choose the AI provider and model for each feature. Every change is written to the audit log.",
  "settings.chainOk": "Audit log check: intact.",
  "settings.chainBroken": "Audit log check: broken. Report this to the state admin.",
- "settings.onlyAdmin": "Only the state admin can save changes. \"fake\" gives offline demo drafts.",
+ "settings.onlyAdmin": "Only the state admin can save changes. \"local\" is a model on the state's own server: no text leaves it. \"fake\" gives offline demo drafts.",
  "settings.saved": "Saved: {feature} now uses {provider} / {model}.",
  "aiFeature.fir_extract": "Pull facts out of an FIR or complaint",
  "aiFeature.section_suggest": "Suggest sections from the playbooks",

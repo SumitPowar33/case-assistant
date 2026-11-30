@@ -33,7 +33,7 @@ from .auth import CaseCheck, CaseNotOpen, ChainAnchor, CoreCheck, CoreUnavailabl
 from .embedder import EmbedderError, from_env as embedder_from_env
 from .transcriber import TranscriberError, from_env as transcriber_from_env
 from .scanreader import ScanReaderError, from_env as scanreader_from_env, kind_of
-from .providers import ClaudeProvider, FakeProvider, GeminiProvider, Provider, ProviderError
+from .providers import ClaudeProvider, FakeProvider, GeminiProvider, LocalProvider, Provider, ProviderError
 from .store import DEFAULT_MODELS, EVENT_RESULTS, FEATURES, PROVIDERS, Store
 
 # Change SAFETY_VERSION whenever SAFETY_SYSTEM changes, so the audit log shows which rules a draft was made under.
@@ -206,7 +206,7 @@ def create_app(store: Store | None = None, providers: dict[str, Provider] | None
     # the chain head is also kept in the core app's database (auth.ChainAnchor)
     anchor = anchor or ChainAnchor(os.environ.get("CORE_URL", "http://localhost:8080"), secret)
     store = store or Store(os.environ.get("AI_GATEWAY_DB", "ai-gateway.sqlite3"), os.environ.get("AI_AUDIT_KEY") or None)
-    providers = providers or {"claude": ClaudeProvider(), "gemini": GeminiProvider(), "fake": FakeProvider()}
+    providers = providers or {"claude": ClaudeProvider(), "gemini": GeminiProvider(), "local": LocalProvider(), "fake": FakeProvider()}
     # no published API description: it answered anyone without sign-in (pentest round 2)
     app = FastAPI(title="Case Assistant AI gateway", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
     drafts = DraftLimit(DRAFTS_PER_WINDOW, DRAFT_WINDOW_SECONDS)
