@@ -72,21 +72,25 @@ select, input, textarea { max-width: 100%; box-sizing: border-box; }
   background: linear-gradient(to right, var(--surface) 247px, var(--line) 247px 248px, transparent 248px); }
 header {
   grid-row: 1 / span 2; position: sticky; top: 0; height: 100vh; overflow-y: auto; box-sizing: border-box;
-  border-right: 1px solid var(--line); padding: var(--sp-5) 14px;
-  display: flex; flex-direction: column; gap: 18px;
+  border-right: 1px solid var(--line); padding: var(--sp-4) 14px 0;
+  display: flex; flex-direction: column; gap: var(--sp-3);
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 6px; text-decoration: none; color: var(--text); }
+/* signed in: the brand is the sidebar's head, closed off by a hairline across the whole sidebar */
+body:not(.signed-out) header > .brand { margin: 0 -14px; padding: var(--sp-1) var(--sp-5) var(--sp-4); border-bottom: 1px solid var(--line-soft); }
+.brand:hover { color: var(--text); }
 .brand-tile { width: 36px; height: 36px; border-radius: 9px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; justify-content: center; font-weight: var(--fw-bold); font-size: var(--fs-body); flex: none; }
-.brand strong { display: block; font-size: var(--fs-body); }
-.brand small { display: block; font-size: var(--fs-xs); color: var(--muted); }
+.brand strong { display: block; font-size: var(--fs-body); line-height: var(--lh-tight); }
+.brand small { display: block; font-size: var(--fs-xs); color: var(--muted); margin-top: 2px; }
 /* A playbook text in the screen language, on its own line under the English. */
 .pb-text { display: block; color: var(--muted); }
-.header-menu { display: flex; flex-direction: column; gap: 18px; flex: 1; }
+.header-menu { display: flex; flex-direction: column; gap: var(--sp-3); flex: 1; }
 nav { display: flex; flex-direction: column; gap: 1px; }
-header nav a { display: flex; align-items: center; min-height: var(--control); padding: 0 var(--sp-3); border-radius: var(--r-md); color: var(--text-2); text-decoration: none; font-size: var(--fs-md); }
+/* menu lines 36 px on a desktop (44 on a phone), so the station's screens fit above the fold */
+header nav a { display: flex; align-items: center; min-height: var(--control-sm); padding: 0 var(--sp-3); border-radius: var(--r-md); color: var(--text-2); text-decoration: none; font-size: var(--fs-md); line-height: var(--lh-tight); }
 header nav a:hover { background: var(--hover); color: var(--text); }
 header nav a[aria-current="page"] { background: var(--selected); color: var(--primary-dark); font-weight: var(--fw-semi); }
-.nav-group { font-size: var(--fs-2xs); font-weight: var(--fw-semi); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; padding: var(--sp-3) var(--sp-3) var(--sp-1); }
+.nav-group { font-size: var(--fs-2xs); font-weight: var(--fw-semi); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; padding: var(--sp-4) var(--sp-3) var(--sp-1); }
 /* the open case's parts: one tinted group with a brand edge, lines a little shorter so the 16 parts fit above the fold */
 header nav nav { margin: var(--sp-2) 0; padding: var(--sp-1) var(--sp-1) var(--sp-2); background: var(--surface-2); border: 1px solid var(--line-soft);
   border-left: 3px solid var(--primary); border-radius: var(--r-md); }
@@ -94,17 +98,32 @@ header nav nav > .nav-group { padding: var(--sp-2) var(--sp-2) var(--sp-1); colo
 header nav nav a { min-height: var(--control-sm); padding: 0 var(--sp-2); }
 header nav nav a:hover { background: var(--hover); }
 header nav nav a[aria-current="page"] { background: var(--surface); color: var(--primary-dark); box-shadow: inset 0 0 0 1px var(--info-line), var(--shadow-1); }
+/* the sidebar's foot: the two languages, then who is signed in; a hairline parts it from the menu */
 .header-menu label { display: grid; gap: var(--sp-1); font-size: var(--fs-xs); font-weight: var(--fw-semi); color: var(--muted); padding: 0 6px; }
+.header-menu > nav + label { border-top: 1px solid var(--line-soft); padding-top: var(--sp-3); }
 .header-menu select { min-height: var(--control-sm); font-size: var(--fs-sm); width: 100%; }
-.who { margin-top: auto; border-top: 1px solid var(--line); padding: 14px 6px 0; font-size: var(--fs-sm); display: grid; gap: 2px; }
-.who strong { font-size: var(--fs-sm); }
-.who span { color: var(--muted); }
-.who button { justify-self: start; margin-top: var(--sp-2); }
+.who { margin: auto -14px 0; border-top: 1px solid var(--line); padding: var(--sp-3) var(--sp-5) var(--sp-4); font-size: var(--fs-sm); line-height: var(--lh-snug);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-2); align-items: center; }
+.who strong { font-size: var(--fs-sm); grid-column: 1; }
+.who span { color: var(--muted); grid-column: 1; }
+.who button { grid-column: 2; grid-row: 1 / span 2; min-height: var(--control-sm); padding: 0 var(--sp-3); box-shadow: none; }
 .menu-toggle { display: none; }
+/* a desktop tall enough: the menu scrolls on its own between the brand and the foot, so the languages and Sign out
+   stay in view whatever is open (a short window scrolls the whole sidebar as before) */
+@media (min-width: 40.0625rem) and (min-height: 37.5rem) {
+  header:has(nav) { overflow: hidden; }
+  header:has(nav) .header-menu { min-height: 0; }
+  .header-menu > nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; margin: 0 -6px; padding: 0 6px var(--sp-2); }
+}
 
+/* the strip over the content: the demo chip on the left, the tour and help as quiet brand-text buttons on the right */
 .topstrip { background: var(--surface); border-bottom: 1px solid var(--line); padding: var(--sp-1) var(--sp-8); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) var(--sp-4); min-height: var(--touch); }
 .topstrip a { display: inline-flex; align-items: center; min-height: var(--touch); padding: 0 var(--sp-3); border-radius: var(--r-md); text-decoration: none; font-size: var(--fs-md); font-weight: var(--fw-semi); }
 .topstrip a:hover { background: var(--hover); }
+.topstrip .guide-actions { gap: var(--sp-1); }
+.topstrip .guide-actions button { background: transparent; border-color: transparent; box-shadow: none; color: var(--primary); padding: 0 var(--sp-3); }
+.topstrip .guide-actions button:hover { background: var(--hover); border-color: transparent; color: var(--primary-dark); }
+.topstrip .guide-actions button[aria-expanded=true] { background: var(--selected); color: var(--primary-dark); }
 main { width: 100%; max-width: 1180px; margin: 0; padding: var(--sp-6) var(--sp-8) var(--sp-12); box-sizing: border-box; display: flex; flex-direction: column; gap: var(--sp-5); }
 main > * { margin-top: 0; margin-bottom: 0; }
 .crumb { font-size: var(--fs-sm); color: var(--muted); }
@@ -400,18 +419,22 @@ details[open] > .record-form > button[type=submit]:last-of-type { position: stic
 .read-back { font-size: 1.25rem; line-height: 1.6; white-space: pre-wrap; border-left: 4px solid currentColor; padding-left: 1rem; }
 
 /* ---- signed out: brand, the sign-in card, then the language choices, centred on desktop and tablet; full width on a phone ---- */
-.signed-out #root { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 32px 16px; box-sizing: border-box; background: var(--ground); }
+.signed-out #root { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-5); padding: var(--sp-8) var(--sp-4); box-sizing: border-box; background: var(--ground); }
 .signed-out header { display: contents; }
-.signed-out .brand { order: 0; flex-direction: column; text-align: center; gap: 8px; }
-.signed-out .brand-tile { width: 56px; height: 56px; border-radius: 14px; font-size: 22px; }
-.signed-out .brand strong { font-size: 22px; }
+.signed-out .brand { order: 0; flex-direction: column; text-align: center; gap: var(--sp-3); }
+.signed-out .brand-tile { width: 56px; height: 56px; border-radius: 14px; font-size: 22px; box-shadow: var(--shadow-2); }
+.signed-out .brand strong { font-size: 22px; letter-spacing: -.01em; }
 .signed-out main { order: 1; width: 100%; max-width: 420px; padding: 0; margin: 0; }
-.signed-out .login { max-width: none; padding: 32px; box-shadow: var(--shadow-2); }
-.signed-out .login h1 { font-size: 22px; margin: 0 0 4px; }
-.signed-out .login button { min-height: 44px; width: 100%; }
-.signed-out .header-menu { order: 2; flex: none; flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 12px; width: 100%; max-width: 420px; }
-.signed-out .header-menu label { flex: 1 1 180px; }
-.signed-out .topstrip { order: 3; background: none; border: 0; justify-content: center; }
+/* one card: the form, a brand line along its top, and the two languages as its tinted foot (the header's menu, joined on) */
+.signed-out .login { max-width: none; padding: var(--sp-8); gap: var(--sp-4); border-bottom: 0; border-radius: var(--r-lg) var(--r-lg) 0 0; box-shadow: inset 0 4px 0 var(--primary); }
+.signed-out .login h1 { font-size: 22px; margin: 0; }
+.signed-out .login button { min-height: var(--touch); width: 100%; margin-top: var(--sp-1); }
+.signed-out .header-menu { order: 2; display: flex; flex: none; flex-direction: row; flex-wrap: wrap; gap: var(--sp-3) var(--sp-4); width: 100%; max-width: 420px; box-sizing: border-box;
+  margin-top: calc(-1 * var(--sp-5)); padding: var(--sp-4) var(--sp-8) var(--sp-5); background: var(--surface-2); border: 1px solid var(--line); border-top-color: var(--line-soft);
+  border-radius: 0 0 var(--r-lg) var(--r-lg); box-shadow: var(--shadow-2); }
+.signed-out .header-menu label { flex: 1 1 100%; padding: 0; }
+.signed-out .header-menu select { min-height: var(--control); background-color: var(--surface); }
+.signed-out .topstrip { order: 3; background: none; border: 0; justify-content: center; min-height: 0; }
 .signed-out .menu-toggle { display: none; }
 
 /* The informant's copy (BNSS 173(2)) is the only thing printed from a complaint. */
@@ -486,13 +509,23 @@ main section .card > h3:first-child, main section section > h3:first-child { mar
   /* phones in the field (Sumit, 1 Nov 2026; tests/e2e/test_phone.py): the menu folds away behind one button,
      everything to tap is at least 44 px high, text fields use 16 px so the phone does not zoom in */
   header { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: .5rem 1rem; gap: .5rem; border-right: 0; border-bottom: 1px solid var(--line); }
-  .menu-toggle { display: inline-flex; margin-left: auto; background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
-  .header-menu { display: none; width: 100%; padding: .5rem 0; }
+  /* Menu: a quiet button with three bars; brand-tinted while the menu is open */
+  .menu-toggle { display: inline-flex; margin-left: auto; color: var(--primary-dark); }
+  .menu-toggle::before { content: ""; width: 16px; height: 12px; flex: none;
+    background: linear-gradient(currentColor 0 0) top / 100% 2px no-repeat, linear-gradient(currentColor 0 0) center / 100% 2px no-repeat, linear-gradient(currentColor 0 0) bottom / 100% 2px no-repeat; }
+  .menu-toggle[aria-expanded=true] { background: var(--selected); border-color: var(--info-line); }
+  /* the open menu takes the whole width under the brand (flex-basis, not only width: flex 1 kept it beside the brand) */
+  .header-menu { display: none; flex: 1 1 100%; width: 100%; padding: var(--sp-2) 0 var(--sp-1); border-top: 1px solid var(--line-soft); }
   .header-menu.open { display: flex; }
   header nav a { min-height: var(--touch); }
   .header-menu select { width: 100%; }
-  .who { margin-top: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
-  .topstrip { padding: 4px 16px; }
+  .who { margin: 0; padding: var(--sp-3) 6px 0; }
+  .who button { min-height: var(--touch); }
+  .topstrip { padding: var(--sp-1) var(--sp-4); }
+  .signed-out .login { padding: var(--sp-6); }
+  .signed-out .header-menu { padding: var(--sp-4) var(--sp-6) var(--sp-5); }
+  .signed-out .header-menu select { min-height: var(--touch); }
+  body:not(.signed-out) header > .brand { margin: 0; padding: 0; border: 0; }
   .guide { left: 16px; right: 16px; bottom: 16px; width: auto; max-height: 70vh; }
   main { padding: 16px 16px 40px; }
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
