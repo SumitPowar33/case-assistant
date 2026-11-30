@@ -360,6 +360,16 @@ class DutyRosterApiTest {
     }
 
     @Test
+    void aRequestIsNotApprovedOnceTheAskersOwnDutyWasTakenBack() throws Exception {
+        String mine = made(io1, today.plusDays(2), "duty", "night", "patrol"), theirs = made(io2, today.plusDays(3), "duty", "morning", "beat");
+        String id = asked(io, mine, theirs);
+        call(post("/api/duty-roster/" + mine + "/cancel"), sho, "{\"reason\":\"Patrol not needed that night\"}").andExpect(status().isNoContent());
+        decide(sho, id, true, null).andExpect(status().isConflict()).andExpect(status().reason(org.hamcrest.Matchers.containsString("have not passed")));
+        assertThat(db.sql("select count(*) from duty_swap_decision").query(Integer.class).single()).isZero();
+        assertThat(standing()).containsExactly("Fictional Bela " + today.plusDays(3) + " morning beat");
+    }
+
+    @Test
     void aSwapThatWouldDoubleAShiftOrPutADutyOnADayOffIsRefusedWhenAskedAndWhenApproved() throws Exception {
         String mine = made(io1, today.plusDays(2), "duty", "night", "patrol"), theirs = made(io2, today.plusDays(3), "duty", "morning", "beat");
         String leave = made(io1, today.plusDays(3), "leave", null, null);   // the asker is on leave the day they would take

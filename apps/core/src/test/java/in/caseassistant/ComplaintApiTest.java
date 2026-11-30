@@ -132,6 +132,16 @@ class ComplaintApiTest {
         mvc.perform(get("/api/complaints").header("Authorization", clerk)).andExpect(jsonPath("$[0].outcome").value("ncr"));
     }
 
+    @Test
+    void aGoldenHourStepLeftUndoneStopsBeingOverdueOnceTheComplaintIsClosed() throws Exception {
+        UUID c = take("written", "cyber_financial_fraud", Instant.now().minus(1, ChronoUnit.DAYS));
+        mvc.perform(get("/api/complaints/" + c).header("Authorization", clerk)).andExpect(jsonPath("$.steps[0].overdue").value(true));
+        send(clerk, "POST", "/api/complaints/" + c + "/sign", Map.of()).andExpect(status().isNoContent());
+        send(clerk, "POST", "/api/complaints/" + c + "/outcome", Map.of("outcome", "ncr", "reason", "Fictional: non-cognizable, entered in the NCR register")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/complaints/" + c).header("Authorization", clerk)).andExpect(jsonPath("$.steps[0].done_at").value((Object) null))
+                .andExpect(jsonPath("$.steps[0].overdue").value(false));
+    }
+
     /** BNSS 173(3): a preliminary enquiry is a step with a DSP's permission; its 14 days run from receipt; it ends in an FIR or an outcome. */
     @Test
     void aPreliminaryEnquiryNeedsPermissionRunsFourteenDaysFromReceiptAndEndsInAnFirOrAnOutcome() throws Exception {
