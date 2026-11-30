@@ -199,6 +199,16 @@ class AdminApiTest {
     }
 
     @Test
+    void anAccountWithoutASignInNameIsListedAsNotLockedAndCannotBeUnlocked() throws Exception {
+        UUID noName = db.sql("insert into app_user (station_id, full_name, rank, role) values (?, 'SI Fictional Nameless', 'SI', 'io') returning id")
+                .param(station).query(UUID.class).single();
+        mvc.perform(get("/api/users").header("Authorization", admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.full_name=='SI Fictional Nameless')].locked_until").value(Matchers.contains(Matchers.nullValue())));
+        post(admin, "/api/users/" + noName + "/unlock", REASON).andExpect(status().isConflict());
+        post(admin, "/api/users/" + UUID.randomUUID() + "/unlock", REASON).andExpect(status().isNotFound());
+    }
+
+    @Test
     void unlockEndsALockOnlyWhenThereIsOne() throws Exception {
         UUID io = createIo();
         post(admin, "/api/users/" + io + "/unlock", REASON).andExpect(status().isConflict());
