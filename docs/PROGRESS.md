@@ -128,7 +128,8 @@ label, role or behaviour changed):
 - Live board: two columns from 1024 px; each card's link at its top right; ruled rows with a quiet second line; 44 px
   tap areas for the links on a phone without making the lines taller.
 
-Tests: see the PR (baseline and after).
+Tests: `scripts/test-all.sh` all PASS before (baseline) and after; `test_layout.py`, `test_phone.py`, `test_front_desk.py`,
+`test_live_board.py` and `test_demo_case.py` pass; coverage gates unchanged; no test changed.
 
 Skipped / not checked: the 112 events screen and custody clock keep their old look apart from the shared "On duty now"
 card (next); the closed complaint's outcome line is still a plain sentence; English only, the Indian-script screens not
