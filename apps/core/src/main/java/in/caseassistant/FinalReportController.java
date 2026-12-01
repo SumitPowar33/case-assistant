@@ -76,7 +76,7 @@ class FinalReportController {
         out.put("readinessChecked", checked);
         out.put("openGaps", readiness.openGaps(firId));
         out.put("canApprove", team.canAt(me, APPROVE, stationOf(firId)));
-        out.put("enclosures", enclosures(firId, namesWithheld(firId)));
+        out.put("enclosures", enclosures(firId, namesWithheld(firId), null));
         out.put("particulars", db.sql("""
                 select (select coalesce(string_agg(act || ' ' || section, ', ' order by act, section), '') from fir_section where fir_id = :f) as sections,
                        (select count(*) from person where fir_id = :f and role = 'accused') as accused,
@@ -126,14 +126,14 @@ class FinalReportController {
                 select label, kind, description, seized_at, seal_no, sha256 from evidence_item where fir_id = ? order by seized_at, label""")
                 .param(firId).query().listOfRows());
         boolean withheld = namesWithheld(firId);
-        out.put("enclosures", enclosures(firId, withheld));
+        out.put("enclosures", enclosures(firId, withheld, null));
         out.put("custody", custody(firId, withheld));
         out.put("namesWithheld", withheld);
         return out;
     }
 
     /** On a protected case, or with a person masked by hand, the lists that go with the report carry no free text that could name them. */
-    private boolean namesWithheld(UUID firId) {
+    boolean namesWithheld(UUID firId) {
         return db.sql("select identity_protected_case(:f) or exists (select 1 from person where fir_id = :f and identity_masked)")
                 .param("f", firId).query(Boolean.class).single();
     }
@@ -144,8 +144,11 @@ class FinalReportController {
      * is on file ({@code ok}), still expected ({@code wait}) or not on file ({@code missing}), and why. People are named
      * by label only. For BNSS 193(3)(i)(h) (CrPC 173(2)(h) for an IPC FIR) a line says so when no medical report is on
      * file in an investigation of those sections; the app does not know whose examination a medical report is of.
+     * A standing request to leave part of a statement out of the accused's copies (193(7)) is a line too. With
+     * {@code forCopiesUntil} (when the report was signed) the list is the one of an accused's copy: no line of that
+     * request, and no statement recorded later.
      */
-    private java.util.List<Map<String, Object>> enclosures(UUID firId, boolean withheld) {
+    java.util.List<Map<String, Object>> enclosures(UUID firId, boolean withheld, Object forCopiesUntil) {
         return db.sql("""
                 select kind, ref, detail, on_date, state, note from (
                   select 1 as grp, 'fir' as kind, fir_no || '/' || fir_year as ref, cast(null as text) as detail, ist_date(registered_at) as on_date,
@@ -155,7 +158,8 @@ class FinalReportController {
                   select 2, 'complaint', null, null, ist_date(signed_at), 'ok', null, signed_at from complaint where fir_id = :f and signed_at is not null
                   union all
                   select 3, 'statement', p.label, null, ist_date(s.recorded_at), 'ok', null, s.recorded_at
-                  from witness_statement s join person p on p.id = s.person_id where s.fir_id = :f
+                  from witness_statement s join person p on p.id = s.person_id
+                  where s.fir_id = :f and (cast(:until as timestamptz) is null or s.recorded_at <= cast(:until as timestamptz))
                   union all
                   select 4, 'arrest_memo', p.label, null, ist_date(a.arrested_at), 'ok', null, a.arrested_at
                   from arrest_current a join person p on p.id = a.person_id where p.fir_id = :f
@@ -192,8 +196,14 @@ class FinalReportController {
                                 and ((act = 'BNS' and section_no(section) in (64, 65, 66, 67, 68, 70, 71)) or (act = 'IPC' and section_no(section) = 376)))
                     and not exists (select 1 from expert_request r join expert_request_step s on s.request_id = r.id
                                     where r.fir_id = :f and r.kind = 'medical' and s.status = 'report_received')
+                  union all
+                  select 10, 'exclusion_note', p.label, null, ist_date(max(e.recorded_at)), 'ok', null, max(e.recorded_at)
+                  from statement_exclusion e join witness_statement s on s.id = e.statement_id join person p on p.id = s.person_id
+                  where e.fir_id = :f and cast(:until as timestamptz) is null
+                    and not exists (select 1 from statement_exclusion_withdrawal w where w.exclusion_id = e.id)
+                  group by p.id
                 ) x order by grp, at, ref""")
-                .param("f", firId).param("withheld", withheld).query().listOfRows();
+                .param("f", firId).param("withheld", withheld).param("until", forCopiesUntil).query().listOfRows();
     }
 
     /** BNSS 193(3)(i)(i): the sequence of custody of each electronic device, from its seizure through every hand-over recorded. */

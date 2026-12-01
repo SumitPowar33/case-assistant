@@ -308,12 +308,21 @@ details[open] > .record-form > button[type=submit]:last-of-type { position: stic
 .audit-paper td:last-child { overflow-wrap: anywhere; }
 .audit-paper td span { white-space: nowrap; }
 @media print { .court-paper th, .court-paper td { border-color: #000; font-size: 12pt; } .court-paper { border: 0; padding: 0; overflow: visible; } }
+/* each paper of an accused's copy begins on its own page (AccusedCopies.tsx) */
+.paper-next { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line); }
+@media print { .paper-next { break-before: page; border-top: 0; margin: 0; padding: 0; } }
 /* a long paper with its FIR number on every page: a browser repeats a table's head on each printed page (PaperPages.tsx) */
 .court-paper table.paper-running { display: table; width: 100%; font-size: inherit; margin: 0; }
 .court-paper .paper-running > thead > tr > td, .court-paper .paper-running > tbody > tr > td { border: 0; padding: 0; }
 .court-paper .paper-running > thead > tr > td { text-align: right; padding-bottom: 8px; color: var(--text-2); }
 @media print { .court-paper .paper-running > thead > tr > td, .court-paper .paper-running > tbody > tr > td { font-size: inherit; }
   .court-paper .paper-running > thead > tr > td { font-size: 10pt; color: #000; } }
+/* on a phone the lay-out table gives way, so the words wrap and only a wide table inside the paper scrolls */
+@media screen and (max-width: 40rem) {
+  .court-paper table.paper-running, .court-paper .paper-running > thead, .court-paper .paper-running > tbody,
+  .court-paper .paper-running > * > tr, .court-paper .paper-running > * > tr > td { display: block; overflow: visible; }
+  .paper-items { grid-template-columns: minmax(0, 1fr); }
+}
 
 .ai-draft { border: 1px solid var(--ai-line); border-radius: 10px; padding: var(--sp-3) 14px; background: var(--ai-soft); }
 .ai-draft pre { white-space: pre-wrap; font: inherit; }

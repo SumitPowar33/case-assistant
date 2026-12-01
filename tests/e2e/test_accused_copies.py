@@ -1,0 +1,150 @@
+"""The accused's copies of the final report and the parts of statements the court is asked to leave out of them
+(item 18, BNSS 193(7) and (8), 230, V78) in a real browser against the real core, on a fresh case at the demo station. A
+witness's statement holds a sentence about a neighbour, which the report's facts repeat. The IO selects it in the statement
+and asks for it to be left out, sees the note to the Magistrate, and prepares A1's copy from the signed report: neither the
+paper nor the printed pages hold the sentence or the officer's reason. A front desk officer is refused. Fits a desktop and a
+phone. Fictional data only."""
+import datetime as dt
+import shutil
+import subprocess
+import sys
+
+from playwright.sync_api import expect, sync_playwright
+
+from conftest import ROOT, no_tour, running_core, serving_web
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from demo_case import load_demo  # noqa: E402
+from test_load_data import sign_in  # noqa: E402
+
+DB = "caseapp_e2e_accused_copies"
+PART = "A fictional neighbour, Mrs Quill, saw nothing that evening."
+SAID = f"I saw the fictional informant at the demo shop. {PART} I then went home."
+REASON = "Fictional reason: the neighbour has nothing to do with the matter."
+
+
+def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp_path):
+    shots = ROOT / "apps/core/target"
+    with running_core(DB) as (api, admin, password):
+        demo = load_demo(api.base, admin, password, tag="copies")
+        tok = {u: api.token(u, p) for u, p in demo["accounts"].items()}
+        io, sho, desk = tok["io.copies"], tok["sho.copies"], tok["front_desk.copies"]
+        status, me = api.call("GET", "/api/me", token=io)
+        assert status == 200, me
+        now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        # a fresh case with no section, so the readiness check has no gap to accept before the report is sent
+        status, fir = api.call("POST", "/api/firs", {
+            "stationId": me["station_id"], "firYear": now.year, "firNo": 71, "gdEntryNo": "GD-71", "registeredAt": now.isoformat(),
+            "informationReceivedAt": now.isoformat(), "contentsOriginal": "A fictional caller asked for a code at a fictional shop.",
+            "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, desk)
+        assert status == 201, fir
+        case = f"/api/firs/{fir['id']}"
+
+        def call(method, path, body, token, want):
+            status, answer = api.call(method, case + path, body, token)
+            assert status == want, (path, status, answer)
+            return answer
+
+        def person(role, label, name):
+            return call("POST", "/people", {"role": role, "label": label, "identityKnown": True, "fullName": name}, io, 201)["id"]
+
+        person("accused", "A1", "Fictional Account Holder Demo")
+        witness = call("POST", "/people", {"role": "witness", "label": "W1", "identityKnown": True, "fullName": "Fictional Shop Keeper Demo"}, io, 201)["id"]
+        call("POST", "/statements", {"personId": witness, "language": "en", "medium": "written", "text": SAID}, io, 201)
+        call("PUT", "/playbook", {"playbookId": "cyber-fraud"}, io, 204)
+        call("PUT", "/final-report", {"language": "en", "facts": f"The fictional money left the account. {PART}",
+                                      "evidence": "The bank statement E1 (fictional)."}, io, 200)
+        call("POST", "/final-report/submit", None, io, 200)
+        call("POST", "/final-report/decision", {"decision": "approve"}, sho, 200)
+        call("POST", "/final-report/sign", None, io, 200)
+        accused = next(a for a in call("GET", "/final-report/exclusions", None, io, 200)["accused"] if a["label"] == "A1")
+        assert api.call("GET", f"{case}/final-report/exclusions", token=desk)[0] == 404
+        assert api.call("GET", f"{case}/final-report/copies/{accused['id']}", token=desk)[0] == 404
+
+        with serving_web(api.base) as web, sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = no_tour(browser.new_page(viewport={"width": 1280, "height": 900}))
+            page.set_default_timeout(15000)
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(web)
+            sign_in(page, "io.copies", demo["accounts"]["io.copies"])
+            page.locator("header select").first.select_option("en")
+            page.evaluate(f"location.hash = '#/firs/{fir['id']}/finalReport'")
+            card = page.get_by_role("region", name="Copies for the accused")
+            card.get_by_role("button", name="Open the copies and the parts left out").click()
+            card.get_by_role("button", name="Ask to leave out a part").click()
+            card.locator("form select").first.select_option(index=1)
+            kept = card.get_by_label("The statement as kept (select the words)")
+            expect(kept).to_have_value(SAID)
+            kept.evaluate("(box, part) => { box.focus(); box.setSelectionRange(box.value.indexOf(part), box.value.indexOf(part) + part.length) }", PART)
+            card.get_by_role("button", name="Use the selected words").click()
+            expect(card.get_by_label("Words to leave out", exact=False)).to_have_value(PART)
+            card.get_by_label("Reasons for the Magistrate").fill(REASON)
+            card.get_by_role("button", name="Keep this request").click()
+            expect(card.get_by_text("Left out of the copies", exact=True)).to_be_visible()
+            # the report's own index now lists the note that goes to the court
+            expect(page.get_by_role("region", name="Papers that go with the report").get_by_text("Requests to leave out part of a statement")).to_be_visible()
+            card.screenshot(path=shots / "accused-copies-1280.png")
+
+            card.get_by_role("button", name="Show the note to the Magistrate").click()
+            note = page.get_by_role("article", name="Note to the Magistrate, paper")
+            expect(note).to_contain_text(PART)
+            expect(note).to_contain_text(REASON)
+            note.screenshot(path=shots / "accused-copies-note-1280.png")
+
+            card.get_by_role("button", name="Prepare the copy for A1 Fictional Account Holder Demo").click()
+            paper = page.get_by_role("article", name="Copy for the accused, paper")
+            expect(paper).to_contain_text("Accused: A1 Fictional Account Holder Demo")
+            expect(paper).to_contain_text("[withheld]")
+            expect(paper).to_contain_text("I saw the fictional informant at the demo shop.")
+            expect(paper).not_to_contain_text("Mrs Quill")
+            expect(paper).not_to_contain_text(REASON)
+            expect(note).to_have_count(0)   # one paper at a time
+            expect(card.get_by_role("alert")).to_contain_text("the report")
+            paper.screenshot(path=shots / "accused-copy-1280.png")
+
+            page.emulate_media(media="print")
+            expect(page.locator("header")).to_be_hidden()
+            expect(card.get_by_role("alert")).to_be_hidden()
+            pdf = tmp_path / "copy.pdf"
+            page.pdf(path=pdf, prefer_css_page_size=True)
+            (shots / "accused-copy.pdf").write_bytes(pdf.read_bytes())
+            if shutil.which("pdftotext"):
+                text = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
+                pages = [t for t in text.split("\f") if t.strip()]
+                assert all("Copy for accused A1" in one for one in pages), [one[:200] for one in pages]
+                flat = " ".join(text.split())
+                assert "[withheld]" in flat and "statements of witnesses" in flat.lower() and "I then went home." in flat   # headings are in capitals
+                for never in ("Quill", "nothing to do with the matter", "Read the copy against the file", "Words asked to be left out also stand",
+                              "Sign out", "Prepare a copy", "Print this paper"):
+                    assert never.lower() not in flat.lower(), never
+            page.emulate_media(media="screen")
+
+            # the court's own paper, opened after, takes the copy off the page
+            page.get_by_role("button", name="Print for the court").click()
+            expect(page.get_by_role("article", name="Final report (charge-sheet)")).to_be_visible()
+            expect(paper).to_have_count(0)
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            card.get_by_role("button", name="Prepare the copy for A1 Fictional Account Holder Demo").click()
+            expect(paper).to_contain_text("[withheld]")
+            assert page.evaluate("document.documentElement.scrollWidth") <= 390
+            # the words of the paper wrap on a phone; only a wide table scrolls inside it
+            assert paper.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+            card.screenshot(path=shots / "accused-copies-390.png")
+            expect(page.get_by_role("article", name="Final report (charge-sheet)")).to_have_count(0)
+
+            # taken back with a reason: the paper goes, and the request stays on the list
+            card.get_by_role("group").filter(has_text="Take back this request").locator("summary").click()
+            card.get_by_label("Why it is taken back").fill("Fictional: the sentence may be given after all.")
+            card.get_by_role("button", name="Take back this request").click()
+            expect(card.get_by_text("Taken back", exact=True)).to_be_visible()
+            expect(paper).to_have_count(0)
+            card.get_by_role("button", name="Prepare the copy for A1 Fictional Account Holder Demo").click()
+            expect(paper).to_contain_text("Mrs Quill")
+            expect(paper).not_to_contain_text("[withheld]")
+            page.screenshot(path=shots / "accused-copies-page-390.png", full_page=True)
+            assert page.evaluate("document.documentElement.scrollWidth") <= 390
+            browser.close()
+        assert not errors, f"errors in the page: {errors}"
