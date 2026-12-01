@@ -327,6 +327,9 @@ class AccusedCopyApiTest {
         assertThat(read("/exclusions", io).get("head").get("law").asText()).isEqualTo("crpc");
         sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
         assertThat(read("/copies/" + accused, io).get("head").get("law").asText()).isEqualTo("crpc");
+        // one minute later it is 1 July in India: the BNSS
+        db.sql("update fir set registered_at = '2024-06-30T18:30:00Z' where id = ?").param(fir).update();
+        assertThat(read("/copies/" + accused, io).get("head").get("law").asText()).isEqualTo("bnss");
     }
 
     @Test
@@ -358,5 +361,179 @@ class AccusedCopyApiTest {
                 .isEqualTo("ते म्हणाले:  [withheld]");
         assertThat(AccusedCopyController.cut("nothing here", parts)).isEqualTo("nothing here");
         assertThat(AccusedCopyController.cut("", parts)).isEmpty();
+    }
+
+    @Test
+    void hiddenCharactersOtherUnicodeFormsAndCurledPunctuationDoNotCarryAPartIntoACopy() throws Exception {
+        // as the statement keeps them: an eyelash ra with its joiner, a precomposed nukta letter, a straight apostrophe, plain digits
+        String joiner = "‍", precomposed = "क़";
+        String marathi = "शेजार्" + joiner + "या घरात कोणी नव्हते";
+        String nukta = precomposed + "ादर साहेब गावी गेले होते";
+        String plain = "the neighbour's son took 5000 rupees - in cash";
+        UUID s = statement(fir, witness, "मी सांगतो: " + marathi + ". " + nukta + ". Also " + plain + ".");
+        // as another hand types the same words: no joiner, the two-part letter, a curled apostrophe, other digits and dash,
+        // and a soft hyphen, a zero-width space and a direction mark inside words
+        sign("अहवाल: शेजार्या घर‌ात कोणी नव्हते. क़ादर साहेब गावी गेले होते.",
+                "Fictional evidence: the neigh­bour’s s​on took ५००० rup‎ees – in ca⁠sh.");
+        for (String part : new String[] {marathi, nukta, plain}) asked(s, part);
+        var head = read("/copies/" + accused, io).get("report").get("head");
+        assertThat(head.get("facts_text").asText()).isEqualTo("अहवाल: [withheld]. [withheld].");
+        assertThat(head.get("evidence_text").asText()).isEqualTo("Fictional evidence: [withheld].");
+        assertThat(read("/copies/" + accused, io).get("statements").get(0).get("text").asText()).isEqualTo("मी सांगतो: [withheld]. [withheld]. Also [withheld].");
+    }
+
+    @Test
+    void theMarkCoversTheWholeLetterAndTheTextAroundItStaysAsWritten() {
+        var parts = List.of(AccusedCopyController.anySpacing("red van near the ga"));
+        // the last matched letter carries a vowel sign or a joiner: nothing of it is left behind, nothing else changes
+        assertThat(AccusedCopyController.cut("“A” red van near the gáte – ５ stood.", List.of(AccusedCopyController.anySpacing("red van near the"))))
+                .isEqualTo("“A” [withheld] gáte – ５ stood.");
+        assertThat(AccusedCopyController.cut("x red van near the gate", parts)).isEqualTo("x [withheld]te");
+        assertThat(AccusedCopyController.cut("​red​ van near the gate​!", List.of(AccusedCopyController.anySpacing("red van near the gate"))))
+                .isEqualTo("​[withheld]​!");
+        // a part that is nothing but hidden characters takes nothing out
+        assertThat(AccusedCopyController.cut("any words", List.of(AccusedCopyController.anySpacing("‍‍")))).isEqualTo("any words");
+    }
+
+    @Test
+    void everyKindOfInvisibleCharacterAndCurledDoubleQuotesAreReadThrough() {
+        // a grapheme joiner, a variation selector, a supplementary selector, an enclosing mark, curled double quotes
+        String typed = "re\u034Fd va\uFE0Fn ne\uDB40\uDD00ar \u201Cthe\u201D gate\u20DD";
+        var parts = List.of(AccusedCopyController.anySpacing("red van near \"the\" gate"));
+        // characters above those ranges are characters like any other and stay
+        assertThat(AccusedCopyController.cut("\uFF01 " + typed + " \uDB80\uDC00", parts)).isEqualTo("\uFF01 [withheld] \uDB80\uDC00");
+    }
+
+    @Test
+    void aPartIsCountedAsAPersonReadsItAndAReasonOfBlanksIsNoReason() throws Exception {
+        String faces = "😀".repeat(5), blanks = " ".repeat(12), hidden = "van‍‍‍‍‍‍‍";
+        UUID s = statement(fir, witness, faces + " " + hidden + " stood there that evening.");
+        for (String thin : new String[] {faces, hidden})
+            ask(io, s, thin).andExpect(status().isBadRequest()).andExpect(status().reason("Copy at least 10 characters of the statement."));
+        for (String reason : new String[] {blanks, faces})
+            call(post(url("/exclusions")), io, Map.of("statementId", s, "passage", "stood there that evening", "ground", "not_relevant", "reason", reason))
+                    .andExpect(status().isBadRequest()).andExpect(status().reason("Give a reason of at least 10 characters."));
+        String id = asked(s, "stood there that evening");
+        takeBack(io, id, blanks).andExpect(status().isBadRequest()).andExpect(status().reason("Give a reason of at least 10 characters."));
+        assertThat(db.sql("select count(*) from statement_exclusion_withdrawal").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void theOfficerIsToldWhenAStatementWithItsOwnPartAlsoHeldAnothers() throws Exception {
+        String other = "The fictional lamp was already broken.";
+        UUID first = statement(fir, witness, SAID + " " + other);
+        UUID second = statement(fir, person(fir, "witness", "W2", "Fictional Witness Two", false), other + " Nothing else.");
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        asked(first, PART);
+        assertThat(read("/copies/" + accused, io).get("alsoWithheldIn")).isEmpty();
+        asked(second, other);
+        var copy = read("/copies/" + accused, io);
+        assertThat(copy.get("alsoWithheldIn").toString()).isEqualTo("[\"W1\"]");
+        assertThat(copy.get("statements").toString()).doesNotContain("lamp").doesNotContain("Quill");
+    }
+
+    @Test
+    void whatIsRecordedAfterTheSignatureIsNotInACopyOfThatReport() throws Exception {
+        UUID second = person(fir, "accused", "A2", "Fictional Accused Two", false);
+        statement(fir, witness, SAID);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        // a section given at registration and one added before the signature: both are the report's
+        db.sql("insert into fir_section (fir_id, act, section) values (?,'IT Act','66D')").param(fir).update();
+        db.sql("insert into fir_section (fir_id, act, section, added_at, reason, chosen_by) values (?,'IT Act','66E', '2026-10-02T10:00:00Z', 'Fictional earlier reason.', ?)")
+                .params(fir, ioId).update();
+        var before = read("/copies/" + accused, io);
+
+        // further investigation: all of it goes with a further report (BNSS 193(9)), not into the copy of this one
+        db.sql("insert into fir_section (fir_id, act, section, added_at, reason, chosen_by) values (?,'IT Act','66C', clock_timestamp(), 'Fictional later reason.', ?)")
+                .params(fir, ioId).update();
+        statement(fir, person(fir, "witness", "W9", "Fictional Later Witness", false), "A fictional statement recorded after the report was signed.");
+        UUID item = db.sql("""
+                insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo, sha256)
+                values (?,'1/E-LATE','Fictional later phone','electronic', clock_timestamp(),'Fictional memo',?) returning id""")
+                .params(fir, "a".repeat(64)).query(UUID.class).single();
+        db.sql("insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact) values (?, clock_timestamp(), 'Fictional A', 'Fictional B', 'Fictional later shelf', 'Fictional', true)")
+                .param(item).update();
+        db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,'BNSS_94','Fictional Later Bank', array['Fictional item'], 'Fictional demand.', 'sent', ?, clock_timestamp())""")
+                .params(fir, ioId).update();
+        db.sql("insert into expert_request (fir_id, kind, subject, sent_to, sent_on, recorded_by) values (?,'forensic','Fictional later subject','Fictional Later Lab', current_date, ?)")
+                .params(fir, ioId).update();
+        db.sql("""
+                insert into arrest (person_id, arrested_at, place, grounds, informed_name, arresting_officer, max_punishment)
+                values (?, clock_timestamp(), 'Fictional later place', array['Fictional ground'], 'Fictional relative', ?, 'less_than_10_years')""")
+                .params(second, ioId).update();
+
+        var copy = read("/copies/" + accused, io);
+        assertThat(copy.get("report").get("head").get("sections").asText()).isEqualTo("IT Act 66D, IT Act 66E");
+        assertThat(copy.get("fir").get("head").get("later_sections").asInt()).isEqualTo(1);
+        assertThat(copy.get("enclosures")).isEqualTo(before.get("enclosures"));
+        assertThat(copy.get("report").get("property")).isEmpty();
+        assertThat(copy.get("report").get("custody")).isEmpty();
+        // the witness added later is still a person of the case (no time is kept for that), with no statement in this report
+        for (var p : copy.get("report").get("people")) {
+            assertThat(p.get("arrested_at").isNull()).isTrue();
+            if (p.get("label").asText().equals("W9")) assertThat(p.get("has_statement").asBoolean()).isFalse();
+        }
+        assertThat(copy.get("statements")).hasSize(1);
+        assertThat(copy.toString()).doesNotContain("recorded after").doesNotContain("Later Bank").doesNotContain("later shelf").doesNotContain("later place")
+                .doesNotContain("later phone").doesNotContain("66C").doesNotContain("1/E-LATE");
+        // the paper for the court shows the case as it stands
+        assertThat(read("/print", io).toString()).contains("66C", "1/E-LATE", "Fictional Later Bank");
+    }
+
+    @Test
+    void theMissingMedicalReportLineIsAlsoAsAtTheSignature() throws Exception {
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        String added = "insert into fir_section (fir_id, act, section, added_at, reason, chosen_by) values (?,'BNS','64', ?::timestamptz, 'Fictional reason.', ?)";
+        // a section added after the signature does not put a line about it into the copy of this report
+        db.sql(added).params(fir, "2099-01-01T00:00:00Z", ioId).update();
+        assertThat(texts(read("/copies/" + accused, io).get("enclosures"), "kind")).doesNotContain("medical_report");
+        // a section of the report with no medical report then: still said so, though one came in after the signature
+        db.sql(added.replace("'64'", "'65'")).params(fir, "2026-10-02T10:00:00Z", ioId).update();
+        UUID request = db.sql("insert into expert_request (fir_id, kind, subject, sent_to, sent_on, recorded_by, recorded_at) values (?,'medical','Fictional examination','Fictional Hospital', '2026-10-02', ?, '2026-10-02T11:00:00Z') returning id")
+                .params(fir, ioId).query(UUID.class).single();
+        db.sql("insert into expert_request_step (request_id, fir_id, status, on_date, recorded_by) values (?,?,'report_received', current_date, ?)")
+                .params(request, fir, ioId).update();
+        assertThat(texts(read("/copies/" + accused, io).get("enclosures"), "kind")).contains("medical_report", "expert_medical");
+        var line = StreamSupport.stream(read("/copies/" + accused, io).get("enclosures").spliterator(), false)
+                .filter(e -> e.get("kind").asText().equals("expert_medical")).findFirst().orElseThrow();
+        assertThat(line.get("state").asText()).isEqualTo("wait");
+        assertThat(texts(read("/print", io).get("enclosures"), "kind")).doesNotContain("medical_report");
+    }
+
+    @Test
+    void whatWasOnRecordWhenTheReportWasSignedIsInTheCopy() throws Exception {
+        statement(fir, witness, SAID);
+        UUID item = db.sql("""
+                insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo, sha256)
+                values (?,'1/E-01','Fictional phone','electronic','2026-10-02T10:00:00Z','Fictional memo',?) returning id""")
+                .params(fir, "a".repeat(64)).query(UUID.class).single();
+        db.sql("insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact) values (?, '2026-10-03T10:00:00Z', 'Fictional A', 'Fictional B', 'Fictional shelf', 'Fictional', true)")
+                .param(item).update();
+        db.sql("""
+                insert into arrest (person_id, arrested_at, place, grounds, informed_name, arresting_officer, max_punishment, first_remand_on, remand_recorded_by, remand_recorded_at)
+                values (?, '2026-10-02T10:00:00Z', 'Fictional place', array['Fictional ground'], 'Fictional relative', ?, 'less_than_10_years', '2026-10-03', ?, '2026-10-03T10:00:00Z')""")
+                .params(accused, ioId, ioId).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        // a hand-over after the signature: the item stays in the copy, that move does not
+        db.sql("insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact) values (?, clock_timestamp(), 'Fictional B', 'Fictional C', 'Fictional court room', 'Fictional', true)")
+                .param(item).update();
+        var paper = read("/copies/" + accused, io).get("report");
+        assertThat(texts(paper.get("property"), "label")).containsExactly("1/E-01");
+        assertThat(texts(paper.get("custody"), "location")).containsExactly("Fictional shelf");
+        var a1 = StreamSupport.stream(paper.get("people").spliterator(), false).filter(p -> p.get("label").asText().equals("A1")).findFirst().orElseThrow();
+        assertThat(a1.get("arrested_at").isNull()).isFalse();
+        assertThat(a1.get("first_remand_on").asText()).startsWith("2026-10-03");
+    }
+
+    @Test
+    void aTransferredInvestigatingOfficerNoLongerReadsOrWritesTheParts() throws Exception {
+        UUID s = statement(fir, witness, SAID);
+        String id = asked(s, PART);
+        db.sql("update app_user set station_id = (select id from police_station where name = 'Fictional South PS') where id = ?").param(ioId).update();
+        for (String tail : new String[] {"/exclusions", "/copies/" + accused}) call(get(url(tail)), io, null).andExpect(status().isNotFound());
+        ask(io, s, "I then went home.").andExpect(status().isForbidden());
+        takeBack(io, id, WHY).andExpect(status().isForbidden());
     }
 }

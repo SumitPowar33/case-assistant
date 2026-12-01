@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -29,11 +30,12 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>A part is words of one statement exactly as kept; the statement is never changed. A request is kept as written and
  * taken back only with a reason. While it stands, the server takes those words out of every text of every accused's copy
- * (the statements, the report and the FIR, also where they are repeated in other spacing or letter case), so neither the
- * words nor the officer's reasons ever reach a copy. The Magistrate decides (BNSS 230, first proviso).
+ * (the statements, the report and the FIR, also where they are repeated in other spacing, letter case, Unicode form,
+ * digits, quote marks or dashes, or with hidden characters inside), so neither the words nor the officer's reasons reach
+ * a copy. The Magistrate decides (BNSS 230, first proviso).
  *
- * <p>A copy is prepared only from a signed report, and holds the statements recorded up to its signing (later ones go
- * with a further report, BNSS 193(9)). On a case that protects the victim's identity, or with a person masked by hand,
+ * <p>A copy is prepared only from a signed report, and holds the case as it stood at its signing: what is recorded later
+ * goes with a further report (BNSS 193(9)). On a case that protects the victim's identity, or with a person masked by hand,
  * a copy holds the index only: no statement, report, FIR text or name (BNS 72, POCSO 23); the officer prepares the copies
  * under the court's direction.
  */
@@ -100,10 +102,9 @@ class AccusedCopyController {
         team.requireTeam(me, firId);
         String said = db.sql("select original_text from witness_statement where id = ? and fir_id = ?").params(x.statementId, firId)
                 .query(String.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var words = WORDS.matcher(x.passage);
-        String passage = words.find() ? words.group() : "", reason = reason(x.reason);
-        // counted as it is searched for: a run of spaces is one space
-        if (SPACES.matcher(passage).replaceAll(" ").length() < SHORTEST_PART)
+        String passage = trimmed(x.passage), reason = reason(x.reason);
+        // counted as it is read and as it is searched for: a run of spaces is one space, a hidden character none
+        if (Math.min(length(passage), length(trimmed(fold(passage).text()))) < SHORTEST_PART)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Copy at least 10 characters of the statement.");
         // a text box may send other line ends than the ones kept
         if (!said.contains(passage)) passage = passage.replace("\r\n", "\n");
@@ -136,9 +137,21 @@ class AccusedCopyController {
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", exclusionId));
     }
 
+    /** From the first to the last character that is no space of any kind. */
+    private static String trimmed(String text) {
+        var words = WORDS.matcher(text);
+        return words.find() ? words.group() : "";
+    }
+
+    /** Characters as the database counts them (an emoji is one), a run of spaces as one. */
+    private static int length(String text) {
+        String one = SPACES.matcher(text).replaceAll(" ");
+        return one.codePointCount(0, one.length());
+    }
+
     private static String reason(String written) {
-        String reason = written.strip();
-        if (reason.length() < 10) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give a reason of at least 10 characters.");
+        String reason = trimmed(written);
+        if (length(reason) < 10) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give a reason of at least 10 characters.");
         return reason;
     }
 
@@ -154,8 +167,11 @@ class AccusedCopyController {
         if (!"signed".equals(head.get("status")))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The copies for the accused are prepared from the signed final report.");
         Object signedAt = head.get("signed_at");
+        paper = report.paper(firId, signedAt);
         var fir = firCopy.copy(jwt, firId);
         @SuppressWarnings("unchecked") var firHead = (Map<String, Object>) fir.get("head");
+        firHead.put("later_sections", db.sql("select count(*) from fir_section where fir_id = ? and added_at <= ?").params(firId, signedAt)
+                .query(Long.class).single());
         boolean withheld = (Boolean) paper.get("namesWithheld");
         var statements = db.sql("""
                 select s.id, p.label, p.role, p.full_name as name, s.recorded_at, u.full_name as recorded_by_name, s.language, s.medium, s.original_text as text
@@ -167,7 +183,7 @@ class AccusedCopyController {
                 select e.statement_id, e.passage from statement_exclusion e
                 where e.fir_id = ? and not exists (select 1 from statement_exclusion_withdrawal w where w.exclusion_id = e.id)""")
                 .param(firId).query().listOfRows();
-        var enclosures = report.enclosures(firId, withheld, signedAt);
+        var enclosures = paper.get("enclosures");
 
         var out = new LinkedHashMap<String, Object>();
         var also = new TreeSet<String>();
@@ -181,8 +197,6 @@ class AccusedCopyController {
             out.put("enclosures", enclosures);   // with no free text: the report's own rule
         } else {
             var parts = standing.stream().map(e -> anySpacing((String) e.get("passage"))).toList();
-            var marked = standing.stream().map(e -> e.get("statement_id")).collect(Collectors.toSet());
-            paper.put("enclosures", enclosures);
             var cleanReport = without(paper, parts);
             var cleanFir = without(fir, parts);
             if (!cleanReport.equals(without(paper, List.of()))) also.add("report");
@@ -191,9 +205,12 @@ class AccusedCopyController {
             out.put("fir", cleanFir);
             out.put("enclosures", without(enclosures, parts));   // an addressee or a detail of the index may repeat a part
             for (var s : statements) {
-                Object said = s.get("text");
+                // told when words marked in another statement stood here too, beyond this statement's own parts
+                var own = standing.stream().filter(e -> e.get("statement_id").equals(s.get("id")))
+                        .map(e -> anySpacing((String) e.get("passage"))).toList();
+                Object marked = without(s.get("text"), own);
                 s.replaceAll((key, value) -> without(value, parts));
-                if (!marked.contains(s.get("id")) && !said.equals(s.get("text"))) also.add((String) s.get("label"));
+                if (!marked.equals(s.get("text"))) also.add((String) s.get("label"));
             }
             accused.replaceAll((key, value) -> without(value, parts));
         }
@@ -212,9 +229,63 @@ class AccusedCopyController {
     /** From the first to the last character that is no space of any kind (a no-break space too). */
     private static final java.util.regex.Pattern WORDS = java.util.regex.Pattern.compile("(?s)\\S(.*\\S)?", java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
 
+    /** A text as it is compared, and for each of its characters the place in the text as written that it came from. */
+    record Folded(String text, int[] from, int[] to) {}
+
+    /** Joiners, soft hyphens, direction marks and the like: they change nothing a reader sees as a different word. */
+    private static boolean hidden(int c) {
+        return Character.getType(c) == Character.FORMAT || c == 0x034F || (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0xE0100 && c <= 0xE01EF);
+    }
+
+    private static boolean mark(int c) {
+        int type = Character.getType(c);
+        return type == Character.NON_SPACING_MARK || type == Character.COMBINING_SPACING_MARK || type == Character.ENCLOSING_MARK;
+    }
+
+    /**
+     * No hidden characters, one Unicode form (NFKD, a letter with its marks at a time), plain digits, quote marks and
+     * dashes: the same words typed on another keyboard compare as the same. Decomposed, never composed, so words copied
+     * out of a text are still found in it.
+     */
+    static Folded fold(String text) {
+        var out = new StringBuilder();
+        var from = new ArrayList<Integer>();
+        var to = new ArrayList<Integer>();
+        for (int i = 0; i < text.length(); ) {
+            int start = i, c = text.codePointAt(i);
+            i += Character.charCount(c);
+            if (hidden(c)) continue;
+            var letter = new StringBuilder().appendCodePoint(c);
+            int end = i;
+            while (i < text.length()) {
+                int next = text.codePointAt(i);
+                if (!hidden(next) && !mark(next)) break;
+                i += Character.charCount(next);
+                if (!hidden(next)) {
+                    letter.appendCodePoint(next);
+                    end = i;
+                }
+            }
+            for (char each : Normalizer.normalize(letter, Normalizer.Form.NFKD).toCharArray()) {
+                out.append(plain(each));
+                from.add(start);
+                to.add(end);
+            }
+        }
+        return new Folded(out.toString(), from.stream().mapToInt(Integer::intValue).toArray(), to.stream().mapToInt(Integer::intValue).toArray());
+    }
+
+    private static char plain(char c) {
+        if (Character.isDigit(c)) return (char) ('0' + Character.digit(c, 10));
+        if ("\u2018\u2019\u201A\u201B\u02BC\u2032".indexOf(c) >= 0) return '\'';
+        if ("\u201C\u201D\u201E\u201F\u2033".indexOf(c) >= 0) return '"';
+        if ("\u2010\u2011\u2012\u2013\u2014\u2015\u2212".indexOf(c) >= 0) return '-';
+        return c;
+    }
+
     /** The words of a part, wherever they stand: any run of spaces or line ends between them, in either letter case. */
     static java.util.regex.Pattern anySpacing(String passage) {
-        String words = Arrays.stream(SPACES.split(passage.strip())).map(java.util.regex.Pattern::quote).collect(Collectors.joining("\\s+"));
+        String words = Arrays.stream(SPACES.split(trimmed(fold(passage).text()))).map(java.util.regex.Pattern::quote).collect(Collectors.joining("\\s+"));
         return java.util.regex.Pattern.compile(words, java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE
                 | java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
     }
@@ -233,11 +304,14 @@ class AccusedCopyController {
 
     /** The text with every place any part matches replaced; places that overlap or touch become one mark. */
     static String cut(String text, List<java.util.regex.Pattern> parts) {
+        if (parts.isEmpty()) return text;
         var found = new ArrayList<int[]>();
+        var read = fold(text);
         for (var part : parts) {
-            var m = part.matcher(text);
+            var m = part.matcher(read.text());
             // start again one character on, so a part that overlaps its own last place leaves no tail behind
-            for (int from = 0; from < text.length() && m.find(from); from = m.start() + 1) found.add(new int[] {m.start(), m.end()});
+            for (int from = 0; from < read.text().length() && m.find(from); from = m.start() + 1)
+                if (m.end() > m.start()) found.add(new int[] {read.from()[m.start()], read.to()[m.end() - 1]});
         }
         if (found.isEmpty()) return text;
         found.sort((a, b) -> Integer.compare(a[0], b[0]));
