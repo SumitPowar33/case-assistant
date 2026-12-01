@@ -37,6 +37,43 @@ Working branch: `setup/seed` (open a PR to `master` when ready: https://github.c
 2. On a protected case, should the app print a copy with people by label only, or stay with the index only? Default now: the index only.
 3. Should the app keep when each accused was given a copy, and warn about the 14 days of BNSS 230? Default now: not kept.
 
+### Breaker (session 151, started 23:35 IST)
+The Builder entry was there. Baseline on a clean copy of 81eb8e7: all 8 suites PASS.
+
+**Attacked:** the accused's copies (the builder's five points), access to its four routes, the server log, the supply chain.
+
+**Broke and fixed** (7; each test seen failing first)
+1. Left-out words reached a copy when the report typed them another way: with or without a joiner (the Marathi eyelash ra), a soft hyphen, zero-width space or direction mark inside, the other Unicode form of a nukta letter, curled quotes, another dash or other digits. Both sides are now compared in one form and the mark covers whole letters (`AccusedCopyController.fold`). `AccusedCopyApiTest.hiddenCharactersOtherUnicodeForms...`, `theMarkCoversTheWholeLetter...`, `everyKindOfInvisibleCharacter...`.
+2. The officer was not told when a statement with its own left-out part also held another statement's part. `theOfficerIsToldWhenAStatementWithItsOwnPart...`.
+3. A copy of a signed report showed what was recorded after the signature: added sections, a new arrest, seized item, hand-over, notice, expert request, a later lab or medical report. The copy is now the case as it stood at signing (`FinalReportController.paper(firId, signedAt)`; the court's own paper is unchanged). `whatIsRecordedAfterTheSignature...`, `whatWasOnRecordWhenTheReportWasSigned...`, `theMissingMedicalReportLine...`.
+4. A copy or note already on the screen printed after more words were asked to be left out in another window. Both are read again from the server when their print button is pressed. Three tests in `AccusedCopies.test.tsx`.
+5. A part or reason of five emoji passed the app's check and was refused by the database; hidden characters counted as characters; a reason of 12 no-break spaces was kept. `aPartIsCountedAsAPersonReadsIt...`.
+6. **Server log:** a row the database refused was quoted whole (names, statement words, reasons). The driver's error detail is off (`DatabasePrivacy`). `LogPrivacyApiTest.aRefusedRowIsNeverQuotedInTheLog`.
+7. **Server log, every route:** Spring's warning for a refused request wrote the typed value, passwords and statement text included. The warning is off (`RequestLogPrivacy`); answers are unchanged. `LogPrivacyApiTest.aRefusedRequestIsNeverQuotedInTheLog`.
+
+**Held:** another station, the front desk and another IO get 404 on reading and 403 on writing; another case's statement, request or person id is 404; a transferred IO loses all four routes (new test); a protected or masked case gives the index only and each read of the parts is logged; one paper on the page, and a case diary page left open on its own part does not print with a copy (new browser check); no copy before signing; later statements stay out; CrPC up to 30 June 2024 and BNSS from 1 July, India midnight (new check); the new screen makes no AI call.
+
+**Scans:** `npm audit` shipped packages 0. Development only: 23 left (2 low, 13 moderate, 5 high, 3 critical). Fixed: cross-spawn 7.0.6 to 7.1.2 (critical, Windows only). Left: vitest, coverage-v8, vite, tinypool and minimatch need vitest 5 (a major change); stryker 9.6.1 would fix zod (tried: `custodyClock.ts` 63 of 63 as before) but changes 57 packages, several released in the last five days, so it was not committed. `pip-audit`: the gateway's packages clean; pytest 8.3.4 (development, PYSEC-2026-1845) needs 9.0.3, a major change also pinned in CI. gitleaks over 581 commits: 2 findings, both fictional test passwords (`AdminPage.test.tsx`, `test_supervisor.py`).
+
+**Open risks, not fixed**
+- Redaction still misses a paraphrase, a shorter quote, other punctuation, a translation, another script, a misspelling and the older one-letter spelling of the eyelash ra. The officer must read the copy.
+- A copy still shows as they are now: a person added after signing (no time is kept for a person), the chargesheet's "sent up" mark, corrections made later to an arrest, a certificate's state, a notice's reply state, and an item entered later but dated as seized before signing.
+- The browser's own print command (Ctrl+P) prints the paper on the screen without reading it again.
+- Two saves at the same instant can keep the same request twice; both leave the words out, and taking one back leaves the other standing.
+- The database server's own log still quotes refused rows unless the installation sets `log_error_verbosity = terse` and `log_min_error_statement = panic`; this is not yet in the deployment notes. A database "invalid input" error also repeats the bad value in its main line.
+
+**Item work:** nothing new beyond these fixes. The left-overs of item 18 are unchanged (a record of who was given a copy waits for the builder's question 3).
+
+**Tests:** `scripts/test-all.sh` at the end: repo rules, packs, typing engine, AI gateway, web, database rules, core, browser: all 8 PASS. Core 99.15% lines / 98.22% branches (gates 98 / 96; the changed and new core files 100% / 100%), web 99.99% statements / 98.10% branches / 99.47% functions (gates 99 / 96 / 97), AI gateway 99% (gate 98). No gate raised.
+
+**For the reviewer**
+1. `fold` and `cut`: the places mapped back from the compared text to the text as written (Indian scripts, marks, hidden characters), and that nothing over-wide is removed.
+2. The signing-time cut-offs: which time each list uses (`issued_at`, `frozen_at`, `recorded_at`, `seized_at`, `arrested_at`), and whether a person added later should be left out (question 1 below).
+3. With Spring's warning off, an operator sees no log line for a refused request; check that is acceptable, and add the database log settings to the deployment notes.
+
+**Questions for Sumit** (session 151)
+1. Should a person added to a case after the report was signed be left out of the accused's copy? It needs the app to keep when each person was added. Default now: they appear, with no later statement or arrest.
+
 ## Decisions taken for Sumit (reverse any of them by telling the next session)
 1. **Vectors are kept as `real[]` in PostgreSQL, not in a pgvector column** (session 106, item 17). You asked for pgvector; the CI database image (`postgres:16`) has none, and one case file has a few hundred pieces, so the core compares them for the one case asked about. Switching later is one migration (a `vector` column and an index on `case_passage_vector`) when a search across cases is built; see `docs/DEPLOY-EMBEDDINGS.md`. Reverse it now and the next session adds pgvector as a required extension.
 2. **The embedding model is `intfloat/multilingual-e5-small` (MIT licence, 384 numbers, Hindi and Marathi included), run with sentence-transformers on the state's own server.** The build container cannot reach huggingface.co, so the weights were not downloaded and the real model has **not been run**; the install steps are in `docs/DEPLOY-EMBEDDINGS.md`. Until they are done the screen finds pieces by words only and says so.
@@ -121,6 +158,10 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 66. **A copy is prepared only from a signed report** (session 150), with every statement recorded up to the signing (the app does not record which witnesses the prosecution proposes to examine) and no translation; later statements wait for a further report. Reverse: let the officer choose the witnesses.
 67. **On a case that protects the victim's identity, or with a masked person, a copy is the index only and no note to the Magistrate is printed** (session 150). No statement, report, FIR text or name is sent; the officer prepares the papers under the court's direction. The requests can still be kept and read, and reading them is logged as a read of the statements. Reverse it by saying which of these papers may be printed with labels only.
 68. **The other papers are listed "To be attached", not printed into the copy, and printing a copy is not logged** (session 150). Only one court paper is on the page at a time. Reverse by naming the papers to print into the copy, or asking for a record of copies given.
+
+69. **A copy holds the case as it stood when the report was signed** (session 151, BNSS 193(9)): sections, statements, arrests, seized items, hand-overs and index papers recorded or dated later are left for a further report. The court's paper still shows the case as it is now. Reverse it by saying copies should show the case as it is on the day they are prepared.
+70. **Left-out words are also taken out where typed another way** (session 151): hidden characters, another Unicode form, other digits, quote marks or dashes. This can only take out more, never less. Reverse it by asking for exact words only (spacing and letter case aside).
+71. **The server log no longer says why a request was refused** (session 151): Spring's warning quoted what was typed, passwords included, and the database's error detail quoted the row. Reverse it by asking for a log line with the field names only.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
