@@ -416,7 +416,7 @@ details[open] > .record-form > button[type=submit]:last-of-type { position: stic
 .guide input { width: 100%; min-height: 40px; }
 
 /* the complaint as it is read over to the informant: large, plain, easy to follow line by line */
-.read-back { font-size: 1.25rem; line-height: 1.6; white-space: pre-wrap; border-left: 4px solid currentColor; padding-left: 1rem; }
+.read-back { font-size: 1.25rem; line-height: 1.6; white-space: pre-wrap; border-left: 4px solid var(--primary); padding-left: 1rem; }
 
 /* ---- signed out: brand, the sign-in card, then the language choices, centred on desktop and tablet; full width on a phone ---- */
 .signed-out #root { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-5); padding: var(--sp-8) var(--sp-4); box-sizing: border-box; background: var(--ground); }
@@ -468,6 +468,70 @@ body { overflow-wrap: break-word; }
 /* a part chosen in the sidebar (#/firs/{id}/{part}) shows alone, as its own page (design boards 2 to 10) */
 .fir-body.one-part .fir-part:not(.shown) { display: none; }
 .fir-body { display: flex; flex-direction: column; gap: var(--sp-5); }
+
+/* ---- station screens: front desk, a complaint, the live board (docs/DESIGN.md "Station screens") ---- */
+/* a page that is a column of cards on the ground, not one card holding the others (a complaint) */
+main section.sheet { background: none; border: 0; border-radius: 0; padding: 0; box-shadow: none; display: flex; flex-direction: column; gap: var(--sp-5); }
+main section.sheet > * { margin: 0; }
+main section.sheet > .card { box-shadow: var(--shadow-1); }
+main section.sheet > .card + .card { margin-top: 0; }
+main section.sheet > .card > * + * { margin-top: var(--sp-3); margin-bottom: 0; }
+/* the screen's main action at the right of its head (Take a complaint): the filled button while closed */
+.page-head > details:not([open]) > summary, .actions > details:first-child:not([open]) > summary {
+  background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.page-head > details:not([open]) > summary:hover, .actions > details:first-child:not([open]) > summary:hover {
+  background: var(--primary-dark); border-color: var(--primary-dark); color: var(--on-primary); }
+.page-head > details { margin: 0; }
+/* the actions that close a matter, side by side */
+.actions { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; }
+.actions > details { margin: 0; }
+/* a list with nothing in it, as a card of its own: one muted, centred line */
+p.empty.card { margin: 0; padding: var(--sp-6) var(--sp-5); color: var(--muted); text-align: center; }
+/* the signed record: done and final, so a quiet green box */
+p.signed { background: var(--ok-bg); color: var(--ok); border-left: 4px solid var(--ok); border-radius: 0 var(--r-md) var(--r-md) 0; padding: var(--sp-3) var(--sp-4); font-size: var(--fs-md); }
+/* a button and why it sends what it sends: the reason on its own quiet line under the button */
+.sheet p:has(> button) > small { display: block; margin-top: var(--sp-2); max-width: 720px; font-size: var(--fs-sm); color: var(--muted); line-height: var(--lh-snug); }
+/* the informant's copy on the screen: a sunken box with a small-capitals title (on paper it is the court format) */
+@media screen {
+  .card > .print-copy { background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--r-md); padding: var(--sp-4) var(--sp-5); }
+  .card > .print-copy > h2 { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); font-weight: var(--fw-semi); letter-spacing: var(--tracking-caps); text-transform: uppercase; color: var(--muted); }
+  .card > .print-copy > p { margin: var(--sp-2) 0; font-size: var(--fs-md); color: var(--text-2); }
+  .card > .print-copy > blockquote { background: var(--surface); }
+}
+/* the first-hour steps: numbered rounds, ruled lines, the chip and Mark as done under the step's words; a done step ticked */
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 0; }
+ol.steps > li { counter-increment: step; position: relative; margin: 0; padding: var(--sp-3) 0 var(--sp-3) var(--sp-10); border-top: 1px solid var(--line-soft); }
+ol.steps > li:first-child { border-top: 0; }
+ol.steps > li::before { content: counter(step); position: absolute; left: 0; top: var(--sp-3); width: 28px; height: 28px; border-radius: var(--r-pill); display: grid; place-items: center;
+  background: var(--selected); color: var(--primary-dark); font-size: var(--fs-sm); font-weight: var(--fw-bold); font-variant-numeric: tabular-nums; }
+ol.steps > li:has(> .c-ok)::before { content: "\2713"; background: var(--ok-bg); color: var(--ok); }
+ol.steps > li > small { font-size: var(--fs-sm); color: var(--muted); }
+ol.steps > li > .chip { margin-left: var(--sp-1); }
+ol.steps > li > details { margin: var(--sp-2) 0 0; }
+/* a card with a link to its full screen (On duty now, the live board's lists): the link at the top right, beside the title */
+main section.panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-4); align-content: start; }
+main section.panel > * { grid-column: 1 / -1; }
+main section.panel > h2 { grid-column: 1; grid-row: 1; margin: 0; align-self: center; }
+main section.panel > .note:last-child { grid-column: 2; grid-row: 1; margin: 0; align-self: center; font-weight: var(--fw-semi); }
+main section.panel > .note:last-child > a { text-decoration: none; white-space: nowrap; }
+main section.panel > .note:last-child > a:hover { text-decoration: underline; }
+main section.panel > h2 + * { margin-top: var(--sp-3); }
+main section.panel > :not(h2):not(.note:last-child) { margin-bottom: 0; }
+main section.panel > p:not(.note) { color: var(--text-2); }
+/* its list: ruled lines, the second line of each quieter */
+main section.panel ul.plain { gap: 0; margin-top: var(--sp-2); }
+main section.panel ul.plain > li { margin: 0; padding: var(--sp-3) 0; border-top: 1px solid var(--line-soft); line-height: var(--lh-snug); }
+main section.panel ul.plain > li:first-child { border-top: 0; }
+main section.panel ul.plain > li:last-child { padding-bottom: 0; }
+main section.panel ul.plain .sub { font-size: var(--fs-sm); color: var(--muted); margin-top: var(--sp-1); }
+main section.panel ul.plain .sub:empty { display: none; }
+main section.panel ul.plain > li > .chip { margin-right: var(--sp-1); }
+main section.panel ul.plain a { font-weight: var(--fw-semi); text-decoration: none; }
+main section.panel ul.plain a:hover { text-decoration: underline; }
+main section.panel .empty { margin-top: var(--sp-3); padding: var(--sp-4) 0 0; color: var(--muted); text-align: center; }
+/* the live board: two columns of cards from 1024 px up */
+.live-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); align-items: start; }
+@media (max-width: 64rem) { .live-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---- the case screen (FirDetail.tsx; docs/DESIGN.md "Case screen") ---- */
 /* the head: where you are, the FIR, when and what, its sections; a hairline closes it off from the parts */
@@ -601,4 +665,10 @@ main section .card > h3:first-child, main section section > h3:first-child { mar
   form.inline label { display: grid; gap: var(--sp-1); flex: 1 1 12rem; min-width: 0; }
   form.inline select, form.inline input { width: 100%; }
   details.inline { display: block; margin-left: 0; }
+  /* station screens on a phone: the head's action and the closing actions full width, the steps' chips on their own line */
+  .page-head > details, .page-head > details > summary, .actions > details, .actions > details > summary { width: 100%; box-sizing: border-box; justify-content: center; margin: 0; }
+  ol.steps > li { padding-left: var(--sp-8); }
+  ol.steps > li > .chip { display: table; margin: var(--sp-2) 0 0; white-space: normal; border-radius: var(--r-sm); }
+  /* the links keep their line's height but take a 44 px tap area (padding out, the same margin back in) */
+  main section.panel > .note:last-child > a, main section.panel ul.plain a { display: inline-block; padding: var(--sp-3) 0; margin: calc(-1 * var(--sp-3)) 0; }
 }

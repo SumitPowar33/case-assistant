@@ -137,6 +137,24 @@ phone; 20 px between the cards of a screen.
   chooses the language before signing in, on a phone too. The demo chip sits under the card.
 - An error is the usual red message box inside the card, above the button.
 
+## Station screens (front desk, a complaint, the live board; `index.css` "station screens")
+- Front desk: the page head has "Take a complaint" at its right as the screen's one filled button (full width under the
+  words on a phone); "On duty now" is a card; the open complaints are a `table.cards` straight on the ground (no card
+  around the card); no open complaint is one muted, centred line in a card (`p.empty.card`).
+- A complaint (`section.sheet`): a page of cards on the ground, not one card holding the others. Its head is the case
+  screen's: the crumb (Front desk), the complaint's title as h1, the kind, mode, time and officer as the lede, a hairline.
+  Cards, 20 px apart, each with a 17 px h2: the words (large read-back quote with a brand edge; the signed line a quiet
+  green box, because it is final; the informant's copy a sunken box with a small-capitals title), AI fact check (the
+  reason under its button), First steps, Outcome.
+- First steps (`ol.steps`): each step on a ruled line with its number in a 28 px brand-tinted round (a tick in green when
+  done), the due chip after its words (on its own line on a phone) and Mark as done under them.
+- Outcome (`.actions`): "Register the FIR from this complaint" filled, "Close without an FIR" secondary, side by side
+  (one to a row, full width, on a phone).
+- A card that links to its full screen (`section.panel`: On duty now, the live board's lists): the title on the left,
+  the link at the top right in brand text; its list in ruled lines, the second line 13 px `--muted`; on a phone each link
+  keeps its line's height but takes a 44 px tap area.
+- Live board: the four cards in two columns from 1024 px up (`.live-grid`), one column below.
+
 ## Boards and screens
 
 | # | Board | Screen in the app | State |
@@ -153,7 +171,7 @@ phone; 20 px between the cards of a screen.
 | 10 | Draft chargesheet and sign | FIR part "Final report": draft, submit, approve or return, sign (V41); AI draft (A6, session 91); court print with the custody sequence and the index of papers; "Papers that go with the report" is the board's annexures card (session 138): one line per kind, open ones named with their chip. Differences: no Export Word or PDF buttons (the browser prints), no "I have read every AI paragraph" tick (sentences are ticked one by one as they are taken), no AI paragraph shown blocked | built (sessions 66, 91, 138) |
 | 11 | Supervisor review | `#/supervisor` (permission `chargesheet.approve`): open cases by nearest deadline, open gaps, final report waiting; AI briefing per case (A9, session 100) | built (session 67; A9 session 100); the board's "AI use in this case" counts are not built (they need a gateway read route) |
 | 12 | Court and trial tracker | `#/court` (`Court.tsx`) | built (session 71): dates and witness summons; no ICJS feed, prosecutor brief or victim-update button |
-| 13 | Front desk: voice complaint, golden hour | `#/front-desk`, `#/complaints/{id}` | restyled |
+| 13 | Front desk: voice complaint, golden hour | `#/front-desk`, `#/complaints/{id}` | restyled; page head with the action, complaint as a page of cards, numbered steps (UI design 1 Dec 2026) |
 | 14 | Case diary (BNSS 192) | FIR part "Case diary" (`#/firs/{id}/diary`, V39) | built 2 Nov (session 59) |
 | 15 | Case property with QR custody | custody inside Evidence | own screen to build |
 | 16 | Forensic and medical requests | `#/expert` | built (session 70) |

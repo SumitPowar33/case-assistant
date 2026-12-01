@@ -43,9 +43,10 @@ export default function LiveBoard() {
         <p className="lede">{t('live.intro')}</p>
         <p className="note">{t('live.read', { time: fmt(new Date(now).toISOString()) })}</p>
       </div></div>
+      <div className="live-grid">
       <DutyNow station={station} />
 
-      <section aria-labelledby="live-calls">
+      <section aria-labelledby="live-calls" className="panel">
         <h2 id="live-calls">{t('live.calls', { n: open.length })}</h2>
         {calls.error ? <p role="alert">{calls.error}</p> : !calls.data ? <p>{t('common.loading')}</p> : open.length === 0 ? <p className="empty">{t('live.callsNone')}</p> : (
           <ul className="plain">{open.map((c) => (
@@ -59,7 +60,7 @@ export default function LiveBoard() {
         <p className="note"><a href="#/calls-112">{t('nav.calls')}</a></p>
       </section>
 
-      <section aria-labelledby="live-custody">
+      <section aria-labelledby="live-custody" className="panel">
         <h2 id="live-custody">{t('live.custody', { n: held.length })}</h2>
         {custody.error ? <p role="alert">{custody.error}</p> : !custody.data ? <p>{t('common.loading')}</p> : held.length === 0 ? <p className="empty">{t('custody.empty')}</p> : (
           <ul className="plain">{held.map(({ row: r, clock: c }) => (
@@ -75,7 +76,7 @@ export default function LiveBoard() {
       </section>
 
       {desk && (
-        <section aria-labelledby="live-desk">
+        <section aria-labelledby="live-desk" className="panel">
           <h2 id="live-desk">{t('live.desk', { n: waiting.data?.length ?? 0 })}</h2>
           {waiting.error ? <p role="alert">{waiting.error}</p> : !waiting.data ? <p>{t('common.loading')}</p> : waiting.data.length === 0 ? <p className="empty">{t('live.deskNone')}</p> : (
             <ul className="plain">{waiting.data.map((w) => (
@@ -89,6 +90,7 @@ export default function LiveBoard() {
           <p className="note"><a href="#/front-desk">{t('nav.frontDesk')}</a></p>
         </section>
       )}
+      </div>
     </>
   )
 }
