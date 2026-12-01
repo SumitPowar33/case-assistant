@@ -94,7 +94,53 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
 | (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
-| (g) Remaining screens | **next** | |
+| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; **next** the 112 events, then custody clock | `ui/design-20261201` |
+
+### 1 Dec 2026: (g) Remaining screens, part 1: front desk, a complaint, the live board
+Branch `ui/design-20261201` from `ui/design-20261130b` (areas c, d, e and f, their PRs not yet merged into `setup/seed`),
+with `setup/seed` merged in; this PR carries areas c to f and tonight's screens. Looked at the front desk, an open
+signed complaint, the demo's closed complaint and the live board (as front desk and as SHO) at 1440 and 390 px on the
+demo case with two more fictional complaints and two 112 events (`docs/design/shots/2026-12-01/before-*`, `after-*`).
+
+What was weak:
+1. Front desk: "Take a complaint", the screen's main action, was a secondary button inside the list's card, above the
+   list's title; the open complaints were a card inside a card.
+2. A complaint: the whole page was one card holding three more cards (a card in a card in a card); no h1, the crumb an
+   underlined line inside the card, the title 15 px; the signed line looked like any paragraph though it is final.
+3. First steps: a browser-numbered list, the due chip wrapping to two lines on a phone, the steps running together.
+4. Outcome: "Register the FIR" and "Close without an FIR" stacked as two equal secondary buttons.
+5. AI fact check: the reason for the button flowed beside it and wrapped under it on a phone.
+6. Live board and "On duty now": four full-width cards stacked with half the width empty; each card's link to its
+   screen a separate underlined line at the bottom; rows with and without a chip not ruled apart, second lines as dark
+   as the first.
+
+What changed (`index.css` new "station screens" block and the phone block, `.read-back` edge in brand blue; DESIGN.md new
+"Station screens"; markup: the front desk head holds the form button and the list is no longer wrapped in a section;
+the complaint page uses the case screen's head (`.page-head.case-head`, crumb, h1, lede) and `section.sheet`, its card
+titles are h2 (axe asked for no skipped level), the signed line `p.signed`, steps `ol.steps`, the two outcome forms in
+`.actions`; `className="panel"` on the live board's and "On duty now"'s sections and a `.live-grid` wrapper; no text,
+label, role or behaviour changed):
+- Front desk: "Take a complaint" filled at the right of the head; the open complaints a card on the ground.
+- Complaint: a page of cards 20 px apart under a real head; the signed line a quiet green box; the informant's copy a
+  sunken box with a small-capitals title (print unchanged); the AI reason on its own quiet line.
+- Steps: a number in a brand-tinted round (a green tick once done), ruled lines, the chip on its own line on a phone.
+- Outcome: Register filled, Close secondary, side by side (full width, one to a row, on a phone).
+- Live board: two columns from 1024 px; each card's link at its top right; ruled rows with a quiet second line; 44 px
+  tap areas for the links on a phone without making the lines taller.
+
+Tests: see the PR (baseline and after).
+
+Skipped / not checked: the 112 events screen and custody clock keep their old look apart from the shared "On duty now"
+card (next); the closed complaint's outcome line is still a plain sentence; English only, the Indian-script screens not
+looked at by eye; the duty roster had nobody on shift in the shots (the roster post did not take in the shot script).
+
+Next: (g) continued: the 112 events screen, then the custody clock, money holds and notice replies.
+
+Questions for Sumit:
+1. The live board puts its four cards in two columns on a desktop. Would you rather keep one column, with the 112
+   events always first, for a screen left open on a wall?
+2. On a complaint, "Register the FIR from this complaint" is now the filled button. Some complaints should close
+   without an FIR; should both stay equal instead?
 
 ### 30 Nov 2026: (f) Sign-in, header and sidebar
 Branch `ui/design-20261130b` (a first push as `ui/design-20261130` went wrong; that branch can be deleted) from `ui/design-20261129` (areas c, d and e, their PRs not yet merged into `setup/seed`), with
