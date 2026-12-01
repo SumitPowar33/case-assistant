@@ -74,6 +74,48 @@ The Builder entry was there. Baseline on a clean copy of 81eb8e7: all 8 suites P
 **Questions for Sumit** (session 151)
 1. Should a person added to a case after the report was signed be left out of the accused's copy? It needs the app to keep when each person was added. Default now: they appear, with no later statement or arrest.
 
+### Reviewer (session 152, started 02:05 IST)
+The Breaker entry was there. Baseline on the pushed branch (ebe5f8e): all 8 suites PASS. Two things were not in the checkout of a fresh container and were added to it (PostgreSQL role and databases; `psycopg` for the database rules suite); nothing in the repository changed for that.
+
+**Reviewed:** the whole night's diff (33 files, f660a21..ebe5f8e), starting with the breaker's three points.
+1. `fold` and `cut` (`AccusedCopyController`): read against the tests. Every cut is mapped back to the text as written by whole letters (a letter with its marks and hidden characters), touching and overlapping places become one "[withheld]", and nothing wider than the matched letters is removed. No fault found. One cost to know: every text of a copy is folded once per standing part, which is fine for a case file (hundreds of texts) and would need caching for a very large one.
+2. Signing-time cut-offs: each list uses its own time column and all are compared with `signed_at` (`issued_at`, `frozen_at`, `recorded_at`, `seized_at`, `arrested_at`, `added_at`). Read, no fault. A person added later is still shown (question 1 of session 151, unanswered).
+3. Spring's warning is off for refused requests: accepted. A refused request still answers the caller the same, and server faults (500) are still logged by the application. The database server's own log settings are now in the onboarding runbook (`docs/ARCHITECTURE-TENANCY.md` section 6, step 2).
+- Translations (Hindi, Marathi and the other nine) of the 60 new texts: all keys present in every language, the Marathi ones read and fine as drafts (they stay "unreviewed" until a Marathi-speaking prosecutor reads them).
+- API shapes of the four routes match the other case routes (404 on read and 403 on write outside the team, the same 409 and 400 wording style).
+
+**Fixed:** the runbook line above. Nothing else was found that was cheap and wrong.
+
+**Coverage:** older uncovered logic in `RecordsController` (the lowest core file): two new tests in `RecordsRefusalsApiTest`: the arrest list of an unknown FIR is 404, and a front desk at the same station and an officer of another station are both refused (404) when they read the arrests, so the name and contact of the person informed of an arrest never leave the case team. Finding: the checks inside `RecordsController` for the same thing (`requireFir`, and `if (!onTeam)` in the arrest and notice lists, 6 lines) can never run, because `ReadAccess` refuses first. They are kept as a second lock; see "For tomorrow's builder". The remaining uncovered core lines are `catch` blocks for errors that cannot happen (JSON writing, SHA-256) and `ImportController` line 556 (undo of an import after work was recorded: worth a test). The web suite has 1 skipped test: `askFile.eval.test.ts`, which runs only when a real model's address is given (`ASK_EVAL_URL`); not a skipped fault.
+
+**Tests:** `scripts/test-all.sh` at the end: see the summary under "Tonight in short".
+
+**For tomorrow's builder**
+1. Item 18's left-overs: numbered pages across a whole copy; the other papers inside a copy (listed "To be attached"); a record of which accused was given a copy (waits for question 3 of session 150); the court paper's heading says BNSS even for a CrPC case (`CourtPaper.tsx`, 11 language files): make the heading follow the case's law (`law` is already in the copy's head).
+2. A test for the undo of an import after work was recorded (`ImportController` line 556, answer 409).
+3. Either test or remove the unreachable second locks in `RecordsController` (a unit test calling the controller directly would reach them); say which in the entry.
+4. Ctrl+P on a copy prints the screen without reading it again (breaker's open risk); two saves at the same instant can keep a request twice.
+5. Dev dependencies still need vitest 5 (a major change) to clear the 23 development-only advisories; shipped packages have none.
+
+**Questions for Sumit** (session 152): none new; the answers still needed are question 1 of session 151 (a person added after signing) and questions 1 to 3 of session 150.
+
+### Tonight in short (1 to 2 Dec: sessions 150, 151 and 152)
+- Session 150 (21:05, builder): the copies of the final report for each accused (BNSS 193(8), 230), with the officer's request to leave part of a statement out (193(7)) and the note to the Magistrate; protected cases get the index only (decisions 63 to 68).
+- Session 151 (23:35, breaker): 7 faults found and fixed: left-out words slipped through when typed another way (joiners, other Unicode forms, other digits and quotes); a copy showed what was added after signing; a stale copy could print; and the server log quoted typed passwords and refused rows (now off).
+- Session 152 (02:05, reviewer): reviewed the diff, no new fault; two tests for older arrest-list privacy; the database log settings added to the onboarding runbook.
+- Tests: see the trend table below. Coverage did not drop. No gate raised (nothing rose 2 points).
+- UI design pull requests waiting for Sumit's merge: #12 (remaining screens), #11 (sign-in, header, sidebar), #10 (case screen), #9 (lists and tables), #8 (forms).
+
+## Nightly trend
+Tests are passed / total per suite. Compare each row with the one above and flag a drop. "Items" is what the night finished.
+
+| Night (IST) | Repo rules + packs | xlit | Gateway | Web | Database rules | Core | Browser | Core line / branch | Web line / branch | Gateway | Items | Open questions |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 30 Nov to 1 Dec | not counted | not counted | not counted | not counted | not counted | not counted | not counted | 99.11 / 98.16 | 99.99 / 98.04 | 99 | general diary list, local model, hand-overs | not counted |
+| 1 to 2 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 959 / 960 (1 runs only with a real model) | 477 / 477 | 564 / 564 | 70 / 70 | 99.15 / 98.22 | 99.98 / 98.09 | 99 | accused's copies (item 18 part) | 4 recent (session 150: 3, session 151: 1) |
+
+No drop against the night before (core +0.04 / +0.06, web line -0.01 and branch +0.05, gateway equal). The earlier rows did not count tests; the table starts here.
+
 ## Decisions taken for Sumit (reverse any of them by telling the next session)
 1. **Vectors are kept as `real[]` in PostgreSQL, not in a pgvector column** (session 106, item 17). You asked for pgvector; the CI database image (`postgres:16`) has none, and one case file has a few hundred pieces, so the core compares them for the one case asked about. Switching later is one migration (a `vector` column and an index on `case_passage_vector`) when a search across cases is built; see `docs/DEPLOY-EMBEDDINGS.md`. Reverse it now and the next session adds pgvector as a required extension.
 2. **The embedding model is `intfloat/multilingual-e5-small` (MIT licence, 384 numbers, Hindi and Marathi included), run with sentence-transformers on the state's own server.** The build container cannot reach huggingface.co, so the weights were not downloaded and the real model has **not been run**; the install steps are in `docs/DEPLOY-EMBEDDINGS.md`. Until they are done the screen finds pieces by words only and says so.
