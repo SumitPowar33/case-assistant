@@ -13,7 +13,8 @@ type Row = {
 }
 type Sent = { officer_id: string; full_name: string; rank: string; sent_at: string; to_you: boolean }
 type Officer = { officer_id: string; full_name: string; rank: string; post: string | null }
-type Calls = { rows: Row[]; can_handle: boolean }
+type Entry = { entry_no: number; entry_text: string; recorded_at: string; recorded_by_name: string }
+type Calls = { rows: Row[]; can_handle: boolean; diary: Entry[] }
 type Kind = { id: string; label: string }
 
 const KINDS = ['crime_in_progress', 'violence', 'woman_in_distress', 'child_in_distress', 'accident', 'missing_person', 'fire_medical', 'dispute', 'other']
@@ -24,7 +25,7 @@ const KINDS = ['crime_in_progress', 'violence', 'woman_in_distress', 'child_in_d
  * front desk or as a general diary entry. The server decides who may write and answers with its own reason; a call about a
  * woman or a child in distress arrives with its caller and details withheld (the server sends none), and the form says
  * not to write a victim's name. An acknowledged event can be sent to an officer on beat or patrol duty now (the roster);
- * it is kept in the app only.
+ * it is kept in the app only. Below the events is the station's general diary: the entries made from calls, as written.
  */
 export default function Calls112() {
   const t = useT()
@@ -48,7 +49,28 @@ export default function Calls112() {
         <h2 id="calls-list">{t('calls.list')}</h2>
         {calls.data.rows.length === 0 ? <p>{t('calls.none')}</p> : <ul>{calls.data.rows.map((r) => <Event key={r.id} row={r} handle={calls.data!.can_handle} field={field} onSaved={again} />)}</ul>}
       </section>
+      <Diary entries={calls.data.diary ?? []} />
     </>
+  )
+}
+
+function Diary({ entries }: { entries: Entry[] }) {
+  const t = useT()
+  return (
+    <section aria-labelledby="calls-diary">
+      <h2 id="calls-diary">{t('calls.diary')}</h2>
+      <p className="note">{t('calls.diaryNote')}</p>
+      {entries.length === 0 ? <p>{t('calls.diaryNone')}</p> : <div className="table-scroll"><table className="cards">
+        <thead><tr>{(['calls.diaryNo', 'calls.diaryEntry', 'calls.diaryWritten'] as const).map((k) => <th key={k} scope="col">{t(k)}</th>)}</tr></thead>
+        <tbody>{entries.map((e) => (
+          <tr key={e.entry_no}>
+            <td data-label={t('calls.diaryNo')}>{e.entry_no}</td>
+            <td data-label={t('calls.diaryEntry')} lang="en">{e.entry_text}</td>
+            <td data-label={t('calls.diaryWritten')}>{fmt(e.recorded_at)}<div className="sub">{e.recorded_by_name}</div></td>
+          </tr>
+        ))}</tbody>
+      </table></div>}
+    </section>
   )
 }
 

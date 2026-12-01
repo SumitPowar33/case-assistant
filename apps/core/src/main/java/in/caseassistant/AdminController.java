@@ -253,8 +253,10 @@ class AdminController {
                                 HttpServletRequest req) {
         UUID me = requireAdmin(jwt);
         requireAccountInScope(scope(me), id);
-        String username = db.sql("select username from app_user where id = ?").param(id).query(String.class).optional()
+        // read as a row: an account with no sign-in name is a row with a null, not a missing account
+        var account = db.sql("select username from app_user where id = ?").param(id).query().listOfRows().stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such account."));
+        String username = (String) account.get("username");
         if (username == null || auth.lockedUntil(username).isEmpty())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This account is not locked.");
         auth.record(username, id, "unlocked_by_admin", req);

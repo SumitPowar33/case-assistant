@@ -256,3 +256,22 @@ test('an officer\'s gender is optional: sent only when chosen, when an account i
   await vi.waitFor(() => expect(writes).toHaveLength(2))
   expect(writes[1].body).toMatchObject({ role: 'io', gender: 'male' })
 })
+
+test('the sign-in log can be narrowed to one username, and says when it has none', async () => {
+  stub()
+  const base = fetch
+  const asked: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (!url.startsWith('/api/sign-ins')) return base(url, init)
+    asked.push(url)
+    return { ok: true, status: 200, json: async () => (url.includes('username=') ? [] : lists['/sign-ins']) }
+  }))
+  render(<AdminPage />)
+  expect(await screen.findByRole('cell', { name: '127.0.0.1' })).toBeTruthy()
+  const show = screen.getByRole('button', { name: 'Show' })
+  const box = show.closest('form')!.querySelector('input')!
+  fireEvent.change(box, { target: { value: '  nobody & co  ' } })
+  fireEvent.click(show)
+  expect(await screen.findByText('No sign-in attempts.')).toBeTruthy()
+  expect(asked).toEqual(['/api/sign-ins', '/api/sign-ins?username=nobody%20%26%20co'])
+})

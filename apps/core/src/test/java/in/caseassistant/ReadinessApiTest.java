@@ -90,6 +90,7 @@ class ReadinessApiTest {
         call(post("/api/firs/" + fir + "/readiness/links"), io, link("cheating", "deception", statement)).andExpect(status().isCreated());
         call(post("/api/firs/" + fir + "/readiness/links"), io, link("cheating", "deception", statement)).andExpect(status().isBadRequest()); // twice
         call(post("/api/firs/" + fir + "/readiness/links"), io, link("cheating", "no_such", statement)).andExpect(status().isUnprocessableEntity());
+        call(post("/api/firs/" + fir + "/readiness/links"), io, link("no_such_charge", "deception", statement)).andExpect(status().isUnprocessableEntity());
         call(post("/api/firs/" + fir + "/readiness/links"), io, link("intimidation", "threat", statement)).andExpect(status().isUnprocessableEntity()); // in the playbook, but not a section of this FIR
         call(post("/api/firs/" + fir + "/readiness/links"), clerk, link("cheating", "inducement", statement)).andExpect(status().isForbidden());
         report().andExpect(jsonPath("$.openGaps").value(4))

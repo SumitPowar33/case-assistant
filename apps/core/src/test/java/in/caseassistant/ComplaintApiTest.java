@@ -100,6 +100,7 @@ class ComplaintApiTest {
         send(clerk, "POST", "/api/firs", fir(c)).andExpect(status().isConflict());                       // not signed yet
         send(clerk, "POST", "/api/complaints/" + c + "/sign", Map.of()).andExpect(status().isBadRequest());  // read over in which language?
         send(clerk, "POST", "/api/complaints/" + c + "/sign", Map.of("readBackLanguage", "  ")).andExpect(status().isBadRequest());
+        send(clerk, "POST", "/api/complaints/" + UUID.randomUUID() + "/sign", Map.of("readBackLanguage", "mr")).andExpect(status().isNotFound());
         send(clerk, "POST", "/api/complaints/" + c + "/sign", Map.of("readBackLanguage", "mr")).andExpect(status().isNoContent());
         send(clerk, "POST", "/api/complaints/" + c + "/sign", Map.of("readBackLanguage", "mr")).andExpect(status().isConflict());
         send(clerk, "PUT", "/api/complaints/" + c, fix).andExpect(status().isConflict());                   // signed text stays
@@ -129,6 +130,16 @@ class ComplaintApiTest {
         send(clerk, "POST", "/api/complaints/" + c + "/outcome", Map.of("outcome", "ncr", "reason", "Fictional: non-cognizable, entered in the NCR register")).andExpect(status().isNoContent());
         mvc.perform(get("/api/complaints?open=true").header("Authorization", clerk)).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(get("/api/complaints").header("Authorization", clerk)).andExpect(jsonPath("$[0].outcome").value("ncr"));
+    }
+
+    @Test
+    void aGoldenHourStepLeftUndoneStopsBeingOverdueOnceTheComplaintIsClosed() throws Exception {
+        UUID c = take("written", "cyber_financial_fraud", Instant.now().minus(1, ChronoUnit.DAYS));
+        mvc.perform(get("/api/complaints/" + c).header("Authorization", clerk)).andExpect(jsonPath("$.steps[0].overdue").value(true));
+        send(clerk, "POST", "/api/complaints/" + c + "/sign", Map.of()).andExpect(status().isNoContent());
+        send(clerk, "POST", "/api/complaints/" + c + "/outcome", Map.of("outcome", "ncr", "reason", "Fictional: non-cognizable, entered in the NCR register")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/complaints/" + c).header("Authorization", clerk)).andExpect(jsonPath("$.steps[0].done_at").value((Object) null))
+                .andExpect(jsonPath("$.steps[0].overdue").value(false));
     }
 
     /** BNSS 173(3): a preliminary enquiry is a step with a DSP's permission; its 14 days run from receipt; it ends in an FIR or an outcome. */

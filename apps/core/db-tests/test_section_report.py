@@ -39,6 +39,18 @@ def test_a_section_given_at_registration_or_not_in_the_fir_is_not_reported(db):
         item(db, rid, fir, section="66C")          # not in the FIR at all
 
 
+def test_an_added_section_elsewhere_in_the_fir_or_in_another_fir_does_not_make_a_registration_section_reportable(db):
+    st, io, fir = seed_case(db)
+    other = one(db, """INSERT INTO fir(station_id,fir_year,fir_no,gd_entry_no,registered_at,information_received_at,
+                       contents_original,contents_language,action_taken) VALUES (%s,2026,215,'GD-18','2026-08-18 12:00+05:30',
+                       '2026-08-18 11:30+05:30','Demo text','mr','investigate') RETURNING id""", st)[0]
+    added(db, other, io, section="66C")     # the same section, added to another case
+    added(db, fir, io)                      # another section, added to this case
+    db.execute("INSERT INTO fir_section(fir_id,act,section) VALUES (%s,'IT Act','66C')", (fir,))   # this one given at registration
+    with pytest.raises(psycopg.errors.CheckViolation, match="only a section added after registration"):
+        item(db, report(db, fir, io), fir, section="66C")
+
+
 def test_an_item_belongs_to_a_report_of_the_same_fir(db):
     st, io, fir = seed_case(db)
     other = one(db, """INSERT INTO fir(station_id,fir_year,fir_no,gd_entry_no,registered_at,information_received_at,
@@ -80,6 +92,8 @@ def test_kept_as_written_and_gone_only_with_the_fir(db):
                 "UPDATE section_report_item SET section='66C' WHERE report_id=%s", "DELETE FROM section_report_item WHERE report_id=%s"):
         with pytest.raises(psycopg.errors.RaiseException, match="kept as written"):
             db.execute(sql, (rid,))
+    with pytest.raises(psycopg.errors.RaiseException, match="kept as written"):
+        db.execute("DELETE FROM section_report WHERE id=%s", (report(db, fir, io),))   # also a report that names no section
     db.execute("DELETE FROM fir WHERE id=%s", (fir,))
     assert one(db, "SELECT count(*) FROM section_report")[0] == 0
     assert one(db, "SELECT count(*) FROM section_report_item")[0] == 0

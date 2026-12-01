@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ScreenLangContext } from './i18n'
 import FirDetail from './FirDetail'
 import { setSession } from './api'
@@ -44,7 +44,7 @@ test('a full case page: sections, people, deadlines and electronic evidence with
   expect(chip(/^court-ready$/).className).toContain('c-ok')
   expect(screen.getByText('Phone', { selector: 'strong' }).closest('li')!.className).toContain('card')
   expect(screen.getByText('aaaa…aaaa').getAttribute('title')).toBe('a'.repeat(64))   // a stored hash is shown short, whole on hover
-  expect(screen.getByText('Knife', { selector: 'strong' }).closest('li')!.textContent).toBe('Knife (physical)')   // no chip, no hash for a physical item
+  expect(screen.getByText('Knife', { selector: 'strong' }).closest('li')!.textContent).toBe('Knife (physical)Hand-overs of Knife')   // no chip, no hash for a physical item
 })
 
 test('the offence time is shown when the FIR has it, and left out when it has not', async () => {
@@ -218,4 +218,38 @@ test('someone outside the case team sees the case details and, on every other pa
   const picker = screen.getByRole('combobox', { name: /Show/ }) as HTMLSelectElement
   expect(picker.options).toHaveLength(16)
   expect(picker.value).toBe('people')
+})
+
+test('each evidence item, an electronic one too, opens its chain of custody, which is read only then, and takes a hand-over with its own time', async () => {
+  const sent: { url: string; method: string; body?: Record<string, unknown> }[] = []
+  const evidence = [{ id: 'e1', label: 'E-01', description: 'Fictional phone', kind: 'electronic', sha256: 'a'.repeat(64), court_ready: false }]
+  const moves = [{ at: '2026-10-03T11:00:00Z', handed_by: 'SI Fictional', received_by: 'Fictional lab clerk', location: 'Fictional lab', purpose: 'analysis', seal_intact: true, place: 'lab' }]
+  stub({ '/firs/f1/evidence': evidence, '/firs/f1/evidence/e1/custody': moves })
+  const reads: (url: string, init?: RequestInit) => Promise<unknown> = globalThis.fetch
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit): Promise<unknown> => {
+    sent.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : undefined })
+    return init?.method === 'POST' ? { ok: true, status: 201, json: async () => null } : reads(url, init)
+  }))
+  render(<FirDetail id="f1" />)
+  const open = await screen.findByRole('button', { name: 'Hand-overs of E-01' })
+  expect(open.getAttribute('aria-expanded')).toBe('false')
+  expect(sent.some((c) => c.url.endsWith('/custody'))).toBe(false)
+  fireEvent.click(open)
+  const table = await screen.findByRole('table', { name: 'Hand-overs of E-01' })
+  expect(table.textContent).toContain('2026-10-03 16:30 IST')
+  const form = screen.getByRole('heading', { name: 'Record a hand-over' }).closest('form')!
+  const fill = (label: string, value: string) => fireEvent.change(within(form).getByLabelText(new RegExp(label)), { target: { value } })
+  fill('Handed over by', 'Fictional lab clerk')
+  fill('Received by', 'HC Fictional Store')
+  fill('Where', 'Fictional malkhana')
+  fill('Why', 'returned')
+  fill('When', '2026-10-09T10:15')
+  fireEvent.submit(form)
+  await waitFor(() => expect(sent.some((c) => c.method === 'POST')).toBe(true))
+  const post = sent.find((c) => c.method === 'POST')!
+  expect(post.url).toBe('/api/firs/f1/evidence/e1/custody')
+  expect(post.body).toMatchObject({ at: '2026-10-09T10:15:00+05:30', handedBy: 'Fictional lab clerk', place: 'malkhana', sealIntact: true })
+  await waitFor(() => expect(sent.filter((c) => c.method === 'GET' && c.url.endsWith('/custody'))).toHaveLength(2))
+  fireEvent.click(open)
+  expect(screen.queryByRole('table', { name: 'Hand-overs of E-01' })).toBeNull()
 })

@@ -35,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
  * station, like a complaint of a protected kind at the front desk; the diary entry never carries caller or details.
  * An acknowledged event may be sent to an officer on beat or patrol duty now (item 16, V75), to several if more help is
  * needed. It stays in the app (no SMS, no radio) and shows that officer nothing the rest of the station does not see.
+ * The same answer lists the station's newest 100 general diary entries, for the same readers.
  */
 @RestController
 class Call112Controller {
@@ -107,7 +108,12 @@ class Call112Controller {
             if (withheld) { row.put("caller_name", null); row.put("caller_contact", null); row.put("details", null); }
             return row;
         }).toList();
-        return Map.of("rows", out, "can_handle", team.holdsAtOwnStation(me, HANDLE, stationId));
+        // the station's general diary; today every entry is a call entered in it, so it names no caller and none of what was said
+        var diary = db.sql("""
+                select g.entry_no, g.entry_text, g.recorded_at, u.full_name as recorded_by_name
+                from general_diary_entry g join app_user u on u.id = g.recorded_by
+                where g.station_id = ? order by g.entry_no desc limit 100""").param(stationId).query().listOfRows();
+        return Map.of("rows", out, "can_handle", team.holdsAtOwnStation(me, HANDLE, stationId), "diary", diary);
     }
 
     @PostMapping("/api/calls-112")
@@ -187,7 +193,7 @@ class Call112Controller {
             // the station's own numbering: one more than the highest, serialised on the station row
             db.sql("select id from police_station where id = ? for update").param(station).query().listOfRows();
             String text = "112 call received " + IST_TIME.format(((java.sql.Timestamp) e.get("received_at")).toInstant()) + " at " + e.get("place")
-                    + " (" + e.get("kind") + (e.get("vehicle") == null ? "" : "; vehicle " + e.get("vehicle")) + "). Caller and details: see the 112 event.";
+                    + " (" + ((String) e.get("kind")).replace('_', ' ') + (e.get("vehicle") == null ? "" : "; vehicle " + e.get("vehicle")) + "). Caller and details: see the 112 event.";
             diary = db.sql("""
                     insert into general_diary_entry (station_id, entry_no, entry_text, recorded_by)
                     values (?, (select coalesce(max(entry_no), 0) + 1 from general_diary_entry where station_id = ?), ?, ?) returning id""")

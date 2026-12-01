@@ -26,6 +26,9 @@ export function istIso(local: string): string {
 /** Today's date in India (yyyy-mm-dd), whatever the computer's clock zone is: from 00:00 to 05:30 IST the UTC date is still yesterday. */
 export const istToday = (now: number = Date.now()) => new Date(now + 330 * 60_000).toISOString().slice(0, 10)
 
+/** A server time as India's day and minute, "2026-10-04 02:00" (the server writes times in UTC). */
+export const istMinute = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 16).replace('T', ' ')
+
 /** Dates and times are shown in India time whatever the computer's clock zone is. */
 export const fmt = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) + ' IST'
 

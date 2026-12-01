@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
@@ -34,8 +35,10 @@ FEATURES = {
     "cdr_summary": "Summarise call records",   # the analysis tables only: numbers, counts, dates, cells, labels (apps/web/src/cdrSummary.ts)
     "app_help": "Help with using the app",   # the screens and their texts only, never case data (apps/web/src/appHelp.ts)
 }
-PROVIDERS = {"claude", "gemini", "fake"}
-DEFAULT_MODELS = {"claude": "claude-sonnet-5-5", "gemini": "gemini-3.7-flash", "fake": "fake-1"}
+PROVIDERS = {"claude", "gemini", "local", "fake"}
+# "local" is the state's own model server: the name it serves the model under is the installation's LOCAL_AI_MODEL
+DEFAULT_MODELS = {"claude": "claude-sonnet-5-5", "gemini": "gemini-3.7-flash", "local": os.environ.get("LOCAL_AI_MODEL") or "local-model",
+                  "fake": "fake-1"}
 AUDIT_ACTIONS = {"ai_request", "ai_embed", "ai_transcribe", "ai_error", "ai_refused", "accepted", "edited", "rejected", "settings_changed"}
 # audit action -> the column of the "AI use" counts
 USE_COLUMNS = {"ai_request": "asked", "ai_transcribe": "asked", "accepted": "accepted", "edited": "edited", "rejected": "rejected", "ai_refused": "refused",

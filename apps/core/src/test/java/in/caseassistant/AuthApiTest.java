@@ -138,6 +138,14 @@ class AuthApiTest {
     }
 
     @Test
+    void fiveWrongPasswordsSpreadOverMoreThanFifteenMinutesDoNotLock() throws Exception {
+        for (int i = 0; i < 4; i++)
+            db.sql("insert into sign_in_attempt (username_tried, outcome, at) values ('admin.one','wrong_password', now() - interval '16 minutes')").update();
+        login("admin.one", "not-the-password", 401);   // the fifth, but the first four are older than the window
+        login("admin.one", ADMIN_PW, 200);
+    }
+
+    @Test
     void wrongPasswordsSentAllAtOnceStillStopAtFive() throws Exception {
         // regression (weekly review 31 Oct): the lock was checked and the attempt recorded without a lock in between,
         // so many guesses sent at the same moment all got a try

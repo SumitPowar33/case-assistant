@@ -18,6 +18,7 @@ import CourtPaper from './CourtPaper'
 import FirCopy from './FirCopy'
 import Notices from './Notices'
 import Certificates from './Certificates'
+import CustodyLog from './CustodyLog'
 import Arrests from './Arrests'
 import IoAssignment from './IoAssignment'
 import Chargesheets from './Chargesheets'
@@ -52,6 +53,18 @@ function Section<T>({ title, path, version, children, form }: {
       {error ? <p role="alert">{error}</p> : !data ? <p>{t('common.loading')}</p> : data.length ? children(data) : <p>{t('common.noneYet')}</p>}
       {form}
     </section>
+  )
+}
+
+/** One item's chain of custody, read only when asked for (a case may hold many items). */
+function ItemCustody({ firId, item }: { firId: string; item: Evidence }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  return (
+    <div>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>{t('prop.moves', { label: item.label })}</button>
+      {open && <CustodyLog firId={firId} itemId={item.id} label={item.label} />}
+    </div>
   )
 }
 
@@ -132,7 +145,8 @@ export default function FirDetail({ id, only }: { id: string; only?: Part }) {
               {e.kind === 'electronic' && <> <span className={`chip ${e.court_ready ? 'c-ok' : 'c-warn'}`}>{t(e.court_ready ? 'evidence.courtReady' : 'evidence.notCourtReady')}</span></>}
               {e.sha256 && <> · <code title={e.sha256}>{e.sha256.slice(0, 4)}…{e.sha256.slice(-4)}</code></>}
               {e.description && <div className="sub">{e.description}</div>}
-              {e.kind === 'electronic' && <Certificates firId={id} item={e} onSaved={saved} />}</li>
+              {e.kind === 'electronic' && <Certificates firId={id} item={e} onSaved={saved} />}
+              <ItemCustody firId={id} item={e} /></li>
           ))}</ul>}
         </Section>
       </div>

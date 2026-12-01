@@ -14,6 +14,7 @@
     "pack.approve": "Approve or send back a pack change proposed for the user's own state (never one's own; the state comes from the user's police station)",
     "acting.grant": "Give an officer of a station in the user's reach (district or state, by the role) a temporary role that the role marks as acting.allowed, with a reason and an end date of at most 90 days; end it early (never one's own)",
     "roster.manage": "Write the duty roster of a police station in the user's reach (station scope: their own station; shifts, posts, weekly offs and leave) and take an entry back with a reason",
+    "district.view": "See the district view: for each police station in the user's reach, counts of open cases by their nearest deadline, cases without an investigating officer and open readiness gaps, with no person's name",
     "call112.handle": "Write down, acknowledge and open (as a complaint or a general diary entry) the 112 events of the user's own police station (the duty officer)",
     "acting.allowed": "A role an officer of the station may hold for a limited time while its holder is away (acting charge, BNSS 2(1)(r)); only a holder of acting.grant gives it"
   },
@@ -62,7 +63,8 @@
         "import.run",
         "chargesheet.approve",
         "audit.read_protected",
-        "acting.grant"
+        "acting.grant",
+        "district.view"
       ]
     },
     "malkhana": {

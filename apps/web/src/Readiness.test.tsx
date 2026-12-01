@@ -212,3 +212,14 @@ test('the English alone shows when the translations cannot be read, and English 
   expect(await screen.findByText(/The victim was deceived:/)).toBeTruthy()
   expect(english.some((c) => c.url.startsWith('/api/playbooks/texts'))).toBe(false)
 })
+
+test('choosing the playbook sends it for this case', async () => {
+  const calls = mock((url, init) => init?.method === 'PUT' ? { status: 204, body: null }
+    : url === '/api/playbooks' ? { status: 200, body: [{ id: 'cyber-fraud', version: '1', status: 'draft', appliesTo: 'Online fraud' }, { id: 'other', version: '1', status: 'draft', appliesTo: 'Other cases' }] }
+      : url.endsWith('/readiness') ? { status: 200, body: { playbook: null, charges: [], gaps: [], openGaps: 0 } } : undefined)
+  render(<Readiness firId="f1" people={people} />)
+  await screen.findByRole('option', { name: /Other cases/ })
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'other' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Use this playbook' }))
+  await waitFor(() => expect(calls.find((c) => c.method === 'PUT')).toEqual({ url: '/api/firs/f1/playbook', method: 'PUT', body: { playbookId: 'other' } }))
+})

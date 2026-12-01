@@ -91,6 +91,17 @@ class SupervisorApiTest {
     }
 
     @Test
+    void theQueueOffersNoDecisionOnAReportTheReaderSubmitted() throws Exception {
+        String url = "/api/firs/" + soon + "/final-report";
+        call(put("/api/firs/" + soon + "/playbook"), sho, "{\"playbookId\":\"cyber-fraud\"}").andExpect(status().isNoContent());
+        call(put(url), sho, "{\"language\":\"en\",\"facts\":\"" + FinalReportApiTest.FACTS + "\",\"evidence\":\"" + FinalReportApiTest.EVIDENCE + "\"}").andExpect(status().isOk());
+        call(post(url + "/submit"), sho, null).andExpect(status().isOk());
+        call(get("/api/supervisor"), sho, null).andExpect(jsonPath("$.waiting_approval").value(1))
+                .andExpect(jsonPath("$.cases[0].report_status").value("submitted")).andExpect(jsonPath("$.cases[0].can_decide").value(false));
+        call(post(url + "/decision"), sho, "{\"decision\":\"approve\"}").andExpect(status().is4xxClientError());   // and the decision itself is refused
+    }
+
+    @Test
     void aSubmittedReportWaitsForADecisionAndALeavesTheQueueOnceSigned() throws Exception {
         String url = "/api/firs/" + soon + "/final-report";
         call(put("/api/firs/" + soon + "/playbook"), io, "{\"playbookId\":\"cyber-fraud\"}").andExpect(status().isNoContent());

@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 /** Fictional data only. */
 @SpringBootTest
@@ -148,6 +149,32 @@ class CaseApiTest {
     void electronicItemIsNotCourtReadyWithoutCertificates() throws Exception {
         mvc.perform(get("/api/firs/" + fir + "/evidence").header("Authorization", malkhana))
                 .andExpect(jsonPath("$[0].court_ready").value(false));
+    }
+
+    /** The log is never changed, so a hand-over at an impossible time is refused before it is written. */
+    @Test
+    void aHandOverIsNeitherInTheFutureNorBeforeTheSeizure() throws Exception {
+        String url = "/api/firs/" + fir + "/evidence/" + item + "/custody";
+        java.util.function.Function<String, ResultActions> at = time -> {
+            try {
+                return mvc.perform(post(url).header("Authorization", malkhana).contentType(MediaType.APPLICATION_JSON).content(
+                        "{\"at\":\"" + time + "\",\"handedBy\":\"SI Fictional\",\"receivedBy\":\"HC Fictional Store\",\"location\":\"Malkhana\",\"purpose\":\"deposit\",\"sealIntact\":true}"));
+            } catch (Exception e) { throw new IllegalStateException(e); }
+        };
+        var now = java.time.OffsetDateTime.now();
+        at.apply(now.plusMinutes(10).toString()).andExpect(status().isBadRequest())
+                .andExpect(status().reason("The time of a hand-over cannot be in the future."));
+        at.apply("2026-10-02T09:59:00Z").andExpect(status().isBadRequest())
+                .andExpect(status().reason("A hand-over cannot be before the item was seized."));
+        mvc.perform(get(url).header("Authorization", malkhana)).andExpect(jsonPath("$.length()").value(0));
+        // seized at 10:00 and some seconds: the minute the officer types is not "before"
+        db.sql("insert into evidence_item (fir_id,label,description,kind,seized_at,seizure_memo) values (?,'E-02','Fictional bag','physical','2026-10-02T10:00:45Z','SM-2')").param(fir).update();
+        UUID bag = db.sql("select id from evidence_item where fir_id = ? and label = 'E-02'").param(fir).query(UUID.class).single();
+        mvc.perform(post("/api/firs/" + fir + "/evidence/" + bag + "/custody").header("Authorization", malkhana).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"at\":\"2026-10-02T10:00:00Z\",\"handedBy\":\"SI Fictional\",\"receivedBy\":\"HC Fictional Store\",\"location\":\"Malkhana\",\"purpose\":\"deposit\",\"sealIntact\":true}"))
+                .andExpect(status().isCreated());
+        at.apply("2026-10-02T10:00:00Z").andExpect(status().isCreated());   // at the moment of the seizure
+        at.apply(now.plusMinutes(4).toString()).andExpect(status().isCreated());   // a clock a little ahead
     }
 
     @Test

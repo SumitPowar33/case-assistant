@@ -48,6 +48,7 @@ test('a click picks another suggestion; the English spelling is always offered',
   type(box, 'sharma')
   const buttons = screen.getAllByRole('button')
   expect(buttons[buttons.length - 1].textContent).toBe('sharma')
+  expect(fireEvent.mouseDown(buttons[buttons.length - 1])).toBe(false)   // pressing a suggestion keeps the focus in the box
   fireEvent.click(buttons[buttons.length - 1])
   expect(box.value).toBe('sharma')
   type(box, ' mera')

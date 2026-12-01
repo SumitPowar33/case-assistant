@@ -355,6 +355,14 @@ def test_only_station_and_district_heads_approve_a_final_report():
     assert all(roles[c]["case_scope"] in {"station", "district"} for c in approvers)
 
 
+def test_the_district_view_is_for_a_role_with_a_district_reach():
+    """Plan section 10, screen 7: the district view compares stations, so only a role whose case reach is a district holds it."""
+    roles = json.loads((ROOT / "IN/roles.json").read_text(encoding="utf-8"))["roles"]
+    viewers = {c for c, r in roles.items() if "district.view" in r["permissions"]}
+    assert viewers == {"sp"}
+    assert all(roles[c]["case_scope"] == "district" for c in viewers)
+
+
 def test_acting_charge_is_given_by_the_roles_that_reach_a_station_and_held_by_a_station_role():
     """Acting charge (decision 2, 2 Nov 2026): only roles with a reach over a station (a district or the whole state) give it; the
     role that can be held is a station role that leads cases; nobody who can give it is a role without a reach."""

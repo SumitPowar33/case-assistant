@@ -159,6 +159,38 @@ class Call112ApiTest {
     }
 
     @Test
+    void everyoneAtTheStationReadsItsDiaryNewestFirstAndAnotherStationDoesNot() throws Exception {
+        assertThat(list(io).get("diary")).isEmpty();
+        String a = add(desk, "accident"), b = add(desk, "woman_in_distress");
+        add(desk, "dispute");   // not entered in the diary
+        for (String id : new String[] {a, b}) call(post("/api/calls-112/" + id + "/acknowledge"), desk, null).andExpect(status().isNoContent());
+        call(post("/api/calls-112/" + a + "/open"), desk, "{\"as\":\"diary\"}").andExpect(status().isCreated());
+        call(post("/api/calls-112/" + b + "/open"), sho, "{\"as\":\"diary\"}").andExpect(status().isCreated());
+        var diary = list(io).get("diary");   // an IO reads it, like the events
+        assertThat(diary).extracting(d -> d.get("entry_no").asInt()).containsExactly(2, 1);
+        assertThat(diary.get(0).get("recorded_by_name").asText()).isEqualTo("Fictional Sho");
+        assertThat(diary.get(0).get("recorded_at").isNull()).isFalse();
+        assertThat(diary.get(0).get("entry_text").asText()).contains("(woman in distress; vehicle Fictional Van 3)");
+        // no entry names the caller or says what was said, for anyone, not even its writer
+        assertThat(list(sho).get("diary").toString()).doesNotContain("Fictional Caller").doesNotContain("9000000000").doesNotContain("parked cart");
+        // another station's officer is refused for this station and does not get these entries with their own
+        call(get("/api/calls-112?stationId=" + station), farDesk, null).andExpect(status().isForbidden());
+        var theirs = call(get("/api/calls-112?stationId=" + far), farDesk, null).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(json.readTree(theirs).get("diary")).isEmpty();
+    }
+
+    @Test
+    void theDiaryListIsTheNewestHundredEntries() throws Exception {
+        UUID writer = user(station, "front_desk", "Fictional Writer");
+        db.sql("insert into general_diary_entry (station_id, entry_no, entry_text, recorded_by) select ?, n, 'Fictional entry ' || n, ? from generate_series(1, 101) n")
+                .params(station, writer).update();
+        var diary = list(io).get("diary");
+        assertThat(diary).hasSize(100);
+        assertThat(diary.get(0).get("entry_no").asInt()).isEqualTo(101);
+        assertThat(diary.get(99).get("entry_no").asInt()).isEqualTo(2);
+    }
+
+    @Test
     void aDiaryEntryOfACallWithNoVehicleNamesNone() throws Exception {
         String body = event(station, "accident", Instant.now().minusSeconds(60)).replace("\"vehicle\":\"Fictional Van 3\",", "\"vehicle\":\"  \",");
         String id = json.readTree(call(post("/api/calls-112"), desk, body).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asText();

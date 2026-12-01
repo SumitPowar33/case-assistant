@@ -1,8 +1,10 @@
 """Case property register in a real browser: the malkhana keeper sees the station's seized items from one screen, records a
-hand-over to a lab with a broken seal, the item moves from "in malkhana" to "at a lab or court", the log keeps both rows; an IO of
-another station sees nothing of it. Fictional data only."""
+hand-over to a lab with a broken seal, the item moves from "in malkhana" to "at a lab or court", the log keeps both rows. The
+IO writes the hand-overs of the phone, which is not on the register, on the case's Evidence part, with the time it happened; an
+impossible time is refused. An IO of another station sees nothing of it. Fictional data only."""
 from playwright.sync_api import expect
 
+from conftest import ROOT
 from test_load_data import setup_station, sign_in
 
 
@@ -56,6 +58,36 @@ def test_the_malkhana_keeper_records_a_hand_over_and_the_register_follows(core, 
     log = page.get_by_role("table", name="Hand-overs of P1")
     expect(log.get_by_role("row")).to_have_count(3)   # the log only grows: the first row is still there
     expect(log.get_by_role("row").nth(1)).to_contain_text("Safe keeping")
+
+    # the phone's custody is written on the case's Evidence part, by the case team, with the time it happened
+    page.get_by_role("button", name="Sign out").click()
+    sign_in(page, "io.prp", accounts["io.prp"])
+    page.goto(page.url.split("#")[0] + f"#/firs/{fir['id']}/evidence")
+    page.get_by_role("button", name="Hand-overs of E1").click()
+    form = page.locator("form.record-form").filter(has_text="Record a hand-over")   # other parts of the case have forms too
+    form.get_by_label("When (empty: now)").fill("2026-10-31T11:15")
+    form.get_by_label("Handed over by").fill("SI Fictional Investigator")
+    form.get_by_label("Received by", exact=True).fill("Fictional lab clerk")
+    form.get_by_label("Where", exact=True).fill("Fictional forensic lab")
+    form.get_by_label("Place now").select_option("lab")
+    form.get_by_label("Why", exact=True).fill("Image of the memory")
+    form.get_by_role("button", name="Save hand-over").click()
+    custody = page.get_by_role("table", name="Hand-overs of E1")
+    expect(custody.get_by_role("row")).to_have_count(2)
+    expect(custody.get_by_role("row").nth(1)).to_contain_text("2026-10-31 11:15 IST")
+    form.get_by_label("When (empty: now)").fill("2026-10-30T09:00")   # before the seizure at 12:00
+    for label, value in (("Handed over by", "Fictional lab clerk"), ("Received by", "HC Fictional Store"),
+                         ("Where", "Fictional malkhana"), ("Why", "Returned")):
+        form.get_by_label(label, exact=True).fill(value)
+    form.get_by_role("button", name="Save hand-over").click()
+    expect(page.get_by_role("alert")).to_contain_text("A hand-over cannot be before the item was seized.")
+    expect(custody.get_by_role("row")).to_have_count(2)
+    expect(form.get_by_label("Where", exact=True)).to_have_value("Fictional malkhana")   # what was typed is kept to be corrected
+    page.screenshot(path=ROOT / "apps/core/target/custody-evidence-1280.png", full_page=True)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth") <= 390
+    page.screenshot(path=ROOT / "apps/core/target/custody-evidence-390.png", full_page=True)
+    page.set_viewport_size({"width": 1280, "height": 720})
 
     # the IO of another station has no such case: an empty register
     page.get_by_role("button", name="Sign out").click()
