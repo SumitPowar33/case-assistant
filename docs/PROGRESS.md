@@ -2,6 +2,20 @@
 
 Working branch: `setup/seed` (open a PR to `master` when ready: https://github.com/SumitPowar33/case-assistant/pull/new/setup/seed)
 
+## Tonight 1 Dec 2026 (night of 1 to 2 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
+
+### Builder (session 150, started 21:05 IST)
+**Item:** item 18's last unblocked left-over, which priority 8 of the 16 Nov list reaches first (item 3's rest and item 16's rest wait for a reviewer and the states' shift hours): the copies of the final report for the accused (BNSS 193(8), 230) with the officer's request to withhold part of a statement (193(7)).
+
+**Acceptance criteria**
+1. The case team marks a passage of a witness statement, word for word, with a reason; it is kept as written, may be withdrawn once with a reason, and the database refuses a passage that is not in that statement.
+2. The copy for one accused is prepared only from a signed final report: index, police report, FIR copy and the 180(3) statements, each marked as that accused's copy. A withheld passage, and the officer's reasons, are never in the server's answer for a copy.
+3. The note to the Magistrate (the passages and the reasons) is a separate paper and is listed in the report's index.
+4. On a case that protects the victim's identity, or with a masked person, the copy carries no statement, no FIR text, no name and no report text: the index only.
+5. Case team only (others 404); every route has database, API, web, security and browser tests.
+
+(What is done, what is left and what to attack are added below at the end of the session.)
+
 ## Decisions taken for Sumit (reverse any of them by telling the next session)
 1. **Vectors are kept as `real[]` in PostgreSQL, not in a pgvector column** (session 106, item 17). You asked for pgvector; the CI database image (`postgres:16`) has none, and one case file has a few hundred pieces, so the core compares them for the one case asked about. Switching later is one migration (a `vector` column and an index on `case_passage_vector`) when a search across cases is built; see `docs/DEPLOY-EMBEDDINGS.md`. Reverse it now and the next session adds pgvector as a required extension.
 2. **The embedding model is `intfloat/multilingual-e5-small` (MIT licence, 384 numbers, Hindi and Marathi included), run with sentence-transformers on the state's own server.** The build container cannot reach huggingface.co, so the weights were not downloaded and the real model has **not been run**; the install steps are in `docs/DEPLOY-EMBEDDINGS.md`. Until they are done the screen finds pieces by words only and says so.
@@ -234,6 +248,7 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
+In progress: item 18, the accused's copies of the final report (session 150, started 21:05 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
