@@ -74,5 +74,6 @@ Next (needs code, order of importance):
 ## 6. How to onboard a new state (runbook, to be automated later)
 1. Create `packs/XX/` with `roles.json` (only additions), `policies.json` if needed, playbooks, punishments. Run the pack tests.
 2. Deploy a separate installation for that state with its own database, `AUTH_SECRET`, API keys and `BOOTSTRAP_ADMIN_*`.
+   Set the PostgreSQL server's own log to `log_error_verbosity = terse` and `log_min_error_statement = panic`: the application keeps refused rows and typed values out of its log in code, but the database server quotes a refused row (a victim's name, a statement's words) in its own log unless it is told not to. A database "invalid input" error still repeats the bad value in its main line, so that log is kept as access-restricted as the database.
 3. The platform admin adds the state's stations and its first state admin (with a station, so the admin is bound to the state).
 4. The state admin adds accounts; SPs and SHOs set their unit policies.
