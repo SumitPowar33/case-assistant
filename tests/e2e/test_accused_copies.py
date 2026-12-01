@@ -21,6 +21,7 @@ DB = "caseapp_e2e_accused_copies"
 PART = "A fictional neighbour, Mrs Quill, saw nothing that evening."
 SAID = f"I saw the fictional informant at the demo shop. {PART} I then went home."
 REASON = "Fictional reason: the neighbour has nothing to do with the matter."
+DIARY = "Fictional police note that stays in the case diary."
 
 
 def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp_path):
@@ -50,6 +51,7 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
 
         person("accused", "A1", "Fictional Account Holder Demo")
         witness = call("POST", "/people", {"role": "witness", "label": "W1", "identityKnown": True, "fullName": "Fictional Shop Keeper Demo"}, io, 201)["id"]
+        call("POST", "/diary", {"text": DIARY}, io, 201)
         call("POST", "/statements", {"personId": witness, "language": "en", "medium": "written", "text": SAID}, io, 201)
         call("PUT", "/playbook", {"playbookId": "cyber-fraud"}, io, 204)
         call("PUT", "/final-report", {"language": "en", "facts": f"The fictional money left the account. {PART}",
@@ -70,6 +72,10 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
             page.goto(web)
             sign_in(page, "io.copies", demo["accounts"]["io.copies"])
             page.locator("header select").first.select_option("en")
+            # a diary page left open as paper on its own part must not travel with the accused's copy (BNSS 192)
+            page.evaluate(f"location.hash = '#/firs/{fir['id']}/diary'")
+            page.get_by_role("button", name="Show this page as paper").click()
+            expect(page.get_by_role("article", name="Case diary page, paper copy")).to_contain_text(DIARY)
             page.evaluate(f"location.hash = '#/firs/{fir['id']}/finalReport'")
             card = page.get_by_role("region", name="Copies for the accused")
             card.get_by_role("button", name="Open the copies and the parts left out").click()
@@ -116,7 +122,7 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
                 assert all("Copy for accused A1" in one for one in pages), [one[:200] for one in pages]
                 flat = " ".join(text.split())
                 assert "[withheld]" in flat and "statements of witnesses" in flat.lower() and "I then went home." in flat   # headings are in capitals
-                for never in ("Quill", "nothing to do with the matter", "Read the copy against the file", "Words asked to be left out also stand",
+                for never in (DIARY, "Quill", "nothing to do with the matter", "Read the copy against the file", "Words asked to be left out also stand",
                               "Sign out", "Prepare a copy", "Print this paper"):
                     assert never.lower() not in flat.lower(), never
             page.emulate_media(media="screen")

@@ -131,7 +131,7 @@ test('the note to the Magistrate holds the standing requests only, and prints', 
   expect(note.textContent).not.toContain('Words once asked about here.')
   expect(window.print).not.toHaveBeenCalled()
   fireEvent.click(within(note).getByRole('button', { name: 'Print this paper' }))
-  expect(window.print).toHaveBeenCalled()
+  await waitFor(() => expect(window.print).toHaveBeenCalled())
 })
 
 test('an old case cites the CrPC; no officer or court is a dash; a protected case offers no note; nothing recorded is said', async () => {
@@ -183,7 +183,7 @@ test('a copy holds its index, the report, the FIR and the statements; what the o
   expect(document.body.textContent).toContain('2 statement(s) recorded after the report was signed')
   expect(window.print).not.toHaveBeenCalled()
   fireEvent.click(within(paper).getByRole('button', { name: 'Print this paper' }))
-  expect(window.print).toHaveBeenCalled()
+  await waitFor(() => expect(window.print).toHaveBeenCalled())
 })
 
 test('on a protected case the copy is the index only', async () => {
@@ -260,3 +260,53 @@ test('what the record does not hold is left blank, never "null", in the list, th
   expect(document.body.textContent).not.toMatch(/null|undefined/)
 })
 
+
+test('printing reads the paper again first, so words asked to be left out in another window are never printed', async () => {
+  const answers: Record<string, unknown> = {}
+  const calls = stub(answers)
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  click('Prepare the copy for A1 Fictional Accused')
+  const paper = await screen.findByRole('article', { name: 'Copy for the accused, paper' })
+  expect(paper.textContent).toContain('I saw a van.')
+  // meanwhile, in another window, more words were asked to be left out
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    calls.push({ url: url.replace('/api/firs/f1', ''), method: 'GET', body: null })
+    return { ok: true, status: 200, json: async () => ({ ...copy, statements: [{ ...copy.statements[0], text: '[withheld] I went home.' }] }) }
+  }))
+  fireEvent.click(within(paper).getByRole('button', { name: 'Print this paper' }))
+  await waitFor(() => expect(window.print).toHaveBeenCalled())
+  const printed = screen.getByRole('article', { name: 'Copy for the accused, paper' }).textContent!
+  expect(printed).toContain('[withheld] I went home.')
+  expect(printed).not.toContain('I saw a van.')
+  expect(calls.filter((c) => c.url === '/final-report/copies/a1')).toHaveLength(2)
+})
+
+test('a copy the server no longer gives is not printed', async () => {
+  stub()
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  click('Prepare the copy for A1 Fictional Accused')
+  const paper = await screen.findByRole('article', { name: 'Copy for the accused, paper' })
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({ error: 'Not found.' }) })))
+  fireEvent.click(within(paper).getByRole('button', { name: 'Print this paper' }))
+  expect((await screen.findByRole('alert')).textContent).toBeTruthy()
+  expect(screen.queryByRole('article')).toBeNull()
+  expect(window.print).not.toHaveBeenCalled()
+})
+
+test('the note to the Magistrate is read again before it prints; with every request taken back nothing prints', async () => {
+  stub()
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  click('Show the note to the Magistrate')
+  stub({ '/final-report/exclusions': { ...requests, exclusions: [{ ...standing, passage: 'Newer words asked in another window.' }] } })
+  click('Print this paper')
+  await waitFor(() => expect(window.print).toHaveBeenCalled())
+  expect(screen.getByRole('article').textContent).toContain('Newer words asked in another window.')
+  expect(screen.getByRole('article').textContent).not.toContain(WORDS)
+  stub({ '/final-report/exclusions': { ...requests, exclusions: [takenBack] } })
+  click('Print this paper')
+  await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
+  expect(window.print).not.toHaveBeenCalled()
+})

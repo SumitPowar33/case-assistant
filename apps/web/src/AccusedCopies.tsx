@@ -40,7 +40,7 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
   const [ground, setGround] = useState('not_relevant')
   const [reason, setReason] = useState('')
   const [back, setBack] = useState<Record<string, string>>({})
-  const [paper, setPaper] = useState<{ kind: 'note' } | { kind: 'copy'; copy: ForAccused } | null>(null)
+  const [paper, setPaper] = useState<{ kind: 'note' } | { kind: 'copy'; person: string; copy: ForAccused } | null>(null)
   const said = useRef<HTMLTextAreaElement>(null)
   const announce = useOnePaper(() => setPaper(null))
 
@@ -60,11 +60,22 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
     await send(`/firs/${firId}/final-report/exclusions/${id}/withdraw`, 'POST', { reason: back[id] ?? '' })
     await changed()
   })
-  const prepare = (person: string) => run(async () => {
+  const prepare = (person: string, print = false) => run(async () => {
     setPaper(null)
     const copy = await get<ForAccused>(`/firs/${firId}/final-report/copies/${person}`)
     announce()
-    setPaper({ kind: 'copy', copy })
+    setPaper({ kind: 'copy', person, copy })
+    if (print) setTimeout(() => window.print(), 0)
+  })
+  // a paper on the screen may be older than the requests (another window, another officer): it is read again before it prints
+  const printNote = () => run(async () => {
+    setPaper(null)
+    const fresh = await get<Requests>(`/firs/${firId}/final-report/exclusions`)
+    setData(fresh)
+    if (fresh.exclusions.every((x) => x.withdrawn_at) || fresh.namesWithheld) return
+    announce()
+    setPaper({ kind: 'note' })
+    setTimeout(() => window.print(), 0)
   })
 
   const head = data?.head, cite = CITE[head?.law ?? 'bnss'] ?? CITE.bnss
@@ -156,10 +167,10 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
               <p>{t('paper.signedIo')}<br />{head.io_name ? `${head.io_name} (${head.io_rank ?? '—'})` : '—'}</p>
             </div>
           </PaperPages>
-          <button type="button" className="no-print" onClick={() => window.print()}>{t('copies.print')}</button>
+          <button type="button" className="no-print" onClick={() => void printNote()}>{t('copies.print')}</button>
         </article>}
 
-        {copy && <>
+        {paper?.kind === 'copy' && copy && <>
           {/* for the officer only: these lines stand outside the paper and are never printed */}
           <p className="note">{t('copies.check')}</p>
           {copy.alsoWithheldIn.length > 0 && <p role="alert">{t('copies.alsoIn', { places: copy.alsoWithheldIn.map(place).join(', ') })}</p>}
@@ -189,7 +200,7 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
                 </section>)}
               </div>}
             </PaperPages>
-            <button type="button" className="no-print" onClick={() => window.print()}>{t('copies.print')}</button>
+            <button type="button" className="no-print" onClick={() => void prepare(paper.person, true)}>{t('copies.print')}</button>
           </article>
         </>}
       </>}
