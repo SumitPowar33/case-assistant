@@ -44,6 +44,35 @@ Touched:
 **Questions for Sumit** (session 153)
 1. Should the app print the other papers it holds (arrest memo, seizure and search memos, 63(4) certificates) into each accused's copy, or keep listing them "To be attached"? Default now: listed only.
 
+### Breaker (session 154, started 23:35 IST)
+The Builder entry was there. Baseline on a clean copy of c33709c: all 8 suites PASS.
+
+**Attacked:** the record of the accused's copies (the builder's five points), the CrPC heading of the court's paper, the import undo, the supply chain.
+
+**Broke and fixed** (3; each test seen failing first)
+1. **Import undo silently deleted work saved at the same moment.** A section being added to an imported FIR, or a reply being logged on an imported notice, went with its parent (the undo answered 200). The undo now locks the batch's rows (and an FIR batch's people) before it looks, so it waits and then refuses. `ImportApiTest.undoWaitsForASectionAnOfficerIsAddingAtThatMomentAndThenRefuses`, `undoWaitsForAReplyBeingLoggedAtThatMomentAndThenRefuses`.
+2. **A copy that could have held left-out words had no warning:** words asked to be left out after the signing, on the very day of the copy, with the copy written down afterwards (decision 75). `AccusedCopyApiTest.wordsAskedOnTheDayOfACopyAreWarnedAboutAlsoWhenTheEntryIsMadeLater`. The warning now says "on or after the day of this copy" (11 languages; `CopiesGiven.test.tsx` and `tests/e2e/test_accused_copies.py` follow the new words).
+3. **The paper index of a CrPC case cited BNSS** ("Statement of W1 (BNSS 180)", "Medical examination report (BNSS 193(3)(i)(h))") on the court's paper and in the accused's copy. Both now cite CrPC 161 and 173(2)(i)(h) for an FIR registered before 1 July 2024 (`paperIndex.ts` `CITE`). `AccusedCopies.test.tsx` "an FIR registered before 1 July 2024..." (it also showed that a witness with no label needs the same line; covered).
+
+**Held** (read in the code, with the builder's tests): a copy record only from the signed report, from the signing day to today, for an accused of this case; another case's person or record is 404; the two new routes are case team only (404 on reading, 403 on writing) and covered by the route walk; `given` carries labels only; no AI call in the new screen; the other links of an import (arrests, chargesheets, evidence, notices) are guarded from the database catalogue, and no route changes an imported person; the two new row locks conflict with nothing an officer writes at the same time (read, not load-tested). New test: a save of the same left-out words while another is still being kept waits and gets 409 (`aSaveWhileAnotherIsStillBeingKeptWaitsAndIsToldItIsAlreadyAsked`).
+
+**Scans:** `npm audit` shipped packages 0; development only: the same packages as last night (vitest 5 needed, a major change). `pip-audit` on the gateway's packages: no known vulnerabilities. pytest 8.3.4 (development) as noted in session 151. gitleaks over 600 commits: the same 2 fictional test passwords.
+
+**Open risks, not fixed**
+- The list of papers on the Final report screen (not the printed papers) still cites BNSS for a CrPC case ("Statement of ... (BNSS 180)" and its note "BNSS 193(6) and (8)"); the screen's answer does not carry the case's law.
+- CrPC 161 and 173(2)(i)(h) are from memory, not re-read from the gazette (add to the prosecutor's check).
+- A copy printed on a day before a request but handed over after it gets no warning: the record keeps the day it went, not when it was printed.
+- The older open risks of session 151 stand (paraphrase and translation in redaction, Ctrl+P, the database server's log settings).
+
+**Item work:** nothing new beyond these fixes; item 18's left-overs wait for Sumit (decision 68) or need new design (translations). No screen layout changed, so no new screenshots.
+
+**Tests:** `scripts/test-all.sh` on the final code: repo rules, packs, typing engine, AI gateway, web, database rules, core, browser: all 8 PASS. Core 99.27% lines / 98.34% branches (gates 98 / 96; `AccusedCopyController` 100% / 100%, `ImportController` 97.28% / 97.8%), web 99.99% statements / 98.11% branches / 99.48% functions (gates 99 / 96 / 97), AI gateway 99% (gate 98). No gate raised.
+
+**For the reviewer**
+1. The undo's `select ... for update` (`ImportController.undo`): check no other undo-like delete has cascading children (a notice's replies, a FIR's sections were the two found).
+2. The warning's new condition in `AccusedCopyController.list` and the new wording in the nine draft languages.
+3. Whether the Final report screen's paper list should follow the case's law too.
+
 ## Tonight 1 Dec 2026 (night of 1 to 2 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 150, started 21:05 IST)
@@ -250,6 +279,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 72. **The app keeps which accused's copy went to the court or to the accused, and the day** (session 153, V79; answers question 3 of session 150 and replaces the "no record" part of decision 68). No free text (the reason for taking a record back is from a list), and nobody beyond the case team reads it. Reverse it by saying no record should be kept.
 73. **No time limit is counted on a copy** (session 153). The 14 days of BNSS 230 are the Magistrate's and run from the accused's production or appearance, which the app does not record. Reverse: record the date of appearance and show the 14 days.
 74. **An FIR import is not undone once any section was added to one of its FIRs afterwards** (session 153). Reverse it only together with saying what should happen to the added section.
+75. **A copy record is warned about when words were asked to be left out after the signing on the day of the copy** (session 154): the app keeps only the day, so which came first is not known. Reverse it by warning only for later days (a copy that held the words may then show nothing).
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
