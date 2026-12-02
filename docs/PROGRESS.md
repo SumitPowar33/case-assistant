@@ -39,7 +39,10 @@ Touched:
 2. `parts_asked_after`: a request taken back and asked again, a copy recorded for an earlier day than a request, whether the warning can be missing when the copy really held the words.
 3. Access to the two new routes: moved IO, acting SHO, SP, front desk; whether `signedOn`, `given` or a refusal tells anything on a protected case or with a masked person (only labels are sent).
 4. Import undo: other officer work that goes silently with an imported FIR, arrest or person (cascades, updates on imported rows such as masking a person by hand), not only sections.
-5. `statement_exclusion_once` and the duty on `FOR NO KEY UPDATE`: any path that could now wait or deadlock (a statement or accused written while a request or record is kept).
+5. `statement_exclusion_once` and `accused_copy_given_check` (both lock a row `FOR NO KEY UPDATE`): any path that could now wait or deadlock (a statement or accused written while a request or record is kept).
+
+**Questions for Sumit** (session 153)
+1. Should the app print the other papers it holds (arrest memo, seizure and search memos, 63(4) certificates) into each accused's copy, or keep listing them "To be attached"? Default now: listed only.
 
 ## Tonight 1 Dec 2026 (night of 1 to 2 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
