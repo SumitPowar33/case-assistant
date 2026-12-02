@@ -114,7 +114,8 @@ class FinalReportController {
                         and (cast(:until as timestamptz) is null or added_at is null or added_at <= cast(:until as timestamptz))) as sections,
                        d.status, d.facts_text, d.evidence_text, ap.full_name as approved_by, ap.rank as approved_rank, sg.full_name as signed_by, sg.rank as signed_rank,
                        (select max(at) from final_report_event e where e.draft_id = d.id and e.action = 'signed') as signed_at,
-                       c.report_no, c.court, c.filed_on
+                       c.report_no, c.court, c.filed_on,
+                       case when ist_date(f.registered_at) < date '2024-07-01' then 'crpc' else 'bnss' end as law
                 from fir f join police_station s on s.id = f.station_id left join district dt on dt.id = s.district_id join state_pack sp on sp.code = s.state_code
                 left join app_user io on io.id = f.io_id left join final_report_draft d on d.fir_id = f.id
                 left join app_user ap on ap.id = d.decided_by and d.status in ('approved', 'signed') left join app_user sg on sg.id = d.signed_by

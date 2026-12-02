@@ -6,6 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -26,7 +28,8 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * The copies of the final report for the accused (BNSS 193(8) and 230; CrPC 173(7) and 207 for an FIR registered before
  * 1 July 2024, India time), and the officer's request to the Magistrate to leave a part of a statement out of them
- * (BNSS 193(7), CrPC 173(6), V78). For the case team only.
+ * (BNSS 193(7), CrPC 173(6), V78), with the record of which accused's copy went to the court or the accused, and when
+ * (V79). For the case team only.
  *
  * <p>A part is words of one statement exactly as kept; the statement is never changed. A request is kept as written and
  * taken back only with a reason. While it stands, the server takes those words out of every text of every accused's copy
@@ -44,10 +47,13 @@ import org.springframework.web.server.ResponseStatusException;
 class AccusedCopyController {
     static final String WITHHELD = "[withheld]";
     static final int SHORTEST_PART = 10;
+    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
     record Part(@NotNull UUID statementId, @NotBlank @Size(max = 20000) String passage,
                 @NotBlank @Pattern(regexp = "not_relevant|not_essential") String ground, @NotBlank @Size(max = 2000) String reason) {}
     record TakeBack(@NotBlank @Size(max = 2000) String reason) {}
+    record Given(@NotNull UUID personId, @NotBlank @Pattern(regexp = "court|accused") String to, @NotNull LocalDate on) {}
+    record NotGiven(@NotBlank @Pattern(regexp = "wrong_accused|wrong_day|wrong_receiver|not_given") String reason) {}
 
     private final JdbcClient db;
     private final CaseTeam team;
@@ -90,8 +96,18 @@ class AccusedCopyController {
         out.put("accused", db.sql("""
                 select id, label, case when person_masked(role, identity_masked, fir_id) then null else full_name end as name
                 from person where fir_id = ? and role = 'accused' order by label, id""").param(firId).query().listOfRows());
-        out.put("signed", db.sql("select exists (select 1 from final_report_draft where fir_id = ? and status = 'signed')")
-                .param(firId).query(Boolean.class).single());
+        var signedOn = signedOn(firId);
+        out.put("signed", signedOn != null);
+        out.put("signedOn", signedOn);
+        out.put("given", db.sql("""
+                select g.id, g.person_id, p.label, g.given_to, g.given_on, g.recorded_at, u.full_name as recorded_by_name,
+                       w.reason as withdrawn_reason, w.withdrawn_at, wu.full_name as withdrawn_by_name,
+                       (select count(*) from statement_exclusion e where e.fir_id = g.fir_id
+                          and (e.recorded_at > g.recorded_at or ist_date(e.recorded_at) > g.given_on)
+                          and not exists (select 1 from statement_exclusion_withdrawal x where x.exclusion_id = e.id)) as parts_asked_after
+                from accused_copy_given g join person p on p.id = g.person_id join app_user u on u.id = g.recorded_by
+                left join accused_copy_given_withdrawal w on w.given_id = g.id left join app_user wu on wu.id = w.withdrawn_by
+                where g.fir_id = ? order by p.label, g.given_on, g.recorded_at, g.id""").param(firId).query().listOfRows());
         out.put("namesWithheld", withheld);
         return out;
     }
@@ -114,10 +130,15 @@ class AccusedCopyController {
                 select exists (select 1 from statement_exclusion e where e.statement_id = ? and e.passage = ?
                   and not exists (select 1 from statement_exclusion_withdrawal w where w.exclusion_id = e.id))""")
                 .params(x.statementId, passage).query(Boolean.class).single())
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "These words of the statement are already asked to be left out.");
-        UUID id = db.sql("""
-                insert into statement_exclusion (fir_id, statement_id, passage, ground, reason, recorded_by) values (?,?,?,?,?,?) returning id""")
-                .params(firId, x.statementId, passage, x.ground, reason, me).query(UUID.class).single();
+            throw alreadyAsked();
+        UUID id;
+        try {
+            id = db.sql("""
+                    insert into statement_exclusion (fir_id, statement_id, passage, ground, reason, recorded_by) values (?,?,?,?,?,?) returning id""")
+                    .params(firId, x.statementId, passage, x.ground, reason, me).query(UUID.class).single();
+        } catch (DuplicateKeyException atOnce) {   // another save of the same words got there first (V79)
+            throw alreadyAsked();
+        }
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
     }
 
@@ -135,6 +156,55 @@ class AccusedCopyController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This request was already taken back.");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", exclusionId));
+    }
+
+    private static ResponseStatusException alreadyAsked() {
+        return new ResponseStatusException(HttpStatus.CONFLICT, "These words of the statement are already asked to be left out.");
+    }
+
+    /** The day (India) the final report was signed, null until it is; a signed report is never changed again (V41). */
+    private LocalDate signedOn(UUID firId) {
+        return db.sql("select ist_date(updated_at) as on_date from final_report_draft where fir_id = ? and status = 'signed'")
+                .param(firId).query().listOfRows().stream().findFirst().map(r -> ((java.sql.Date) r.get("on_date")).toLocalDate()).orElse(null);
+    }
+
+    /**
+     * Records that one accused's copy was submitted to the court (BNSS 193(8)) or handed to the accused (230), on a day
+     * from the signing to today (V79). No free text, and no deadline: the 14 days of section 230 are the Magistrate's.
+     */
+    @PostMapping("/given")
+    ResponseEntity<Map<String, Object>> given(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @Valid @RequestBody Given x) {
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
+        if (!db.sql("select exists (select 1 from person where id = ? and fir_id = ? and role = 'accused')").params(x.personId, firId)
+                .query(Boolean.class).single())
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        var signedOn = signedOn(firId);
+        if (signedOn == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "A copy is recorded once the final report is signed.");
+        if (x.on.isBefore(signedOn) || x.on.isAfter(LocalDate.now(INDIA)))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give a day from the signing of the report up to today.");
+        try {
+            UUID id = db.sql("insert into accused_copy_given (fir_id, person_id, given_to, given_on, recorded_by) values (?,?,?,?,?) returning id")
+                    .params(firId, x.personId, x.to, x.on, me).query(UUID.class).single();
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
+        } catch (DuplicateKeyException twice) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This copy is already recorded.");
+        }
+    }
+
+    @PostMapping("/given/{givenId}/withdraw")
+    ResponseEntity<Map<String, Object>> notGiven(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID givenId,
+            @Valid @RequestBody NotGiven x) {
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
+        if (!db.sql("select exists (select 1 from accused_copy_given where id = ? and fir_id = ?)").params(givenId, firId).query(Boolean.class).single())
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        try {
+            db.sql("insert into accused_copy_given_withdrawal (given_id, reason, withdrawn_by) values (?,?,?)").params(givenId, x.reason, me).update();
+        } catch (DuplicateKeyException twice) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This record was already taken back.");
+        }
+        return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", givenId));
     }
 
     /** From the first to the last character that is no space of any kind. */
