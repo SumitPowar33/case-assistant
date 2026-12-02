@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class RecordsRefusalsApiTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcClient db;
+    @Autowired RecordsController records;
     @Autowired org.springframework.security.oauth2.jwt.JwtEncoder tokens;
     UUID fir;
     String auth, accused, arrest;
@@ -78,6 +79,26 @@ class RecordsRefusalsApiTest {
         // the same station's front desk and another station's officer are not on the team: 404, so the case reveals nothing
         for (UUID reader : new UUID[] {desk, stranger})
             mvc.perform(get(listed).header("Authorization", TestAuth.bearer(tokens, reader))).andExpect(status().isNotFound());
+    }
+
+    /** {@code ReadAccess} refuses first on the web; the controller's own checks are the second lock, reached here directly. */
+    @Test
+    void theControllerItselfNeverTellsSomeoneOutsideTheTeamWhoWasInformed() {
+        UUID station = db.sql("select station_id from fir where id = ?").param(fir).query(UUID.class).single();
+        UUID desk = db.sql("insert into app_user (station_id, full_name, rank, role) values (?,'HC Fictional Desk','HC','front_desk') returning id")
+                .param(station).query(UUID.class).single();
+        db.sql("""
+                insert into arrest_memo_correction (arrest_id, place, grounds, informed_name, informed_contact, reason, recorded_by)
+                select a.id, 'Testpur', array['proper investigation'], 'Fictional Relative', '9000000000', 'fixing the memo',
+                       (select id from app_user where role = 'io') from arrest a""").update();
+        var outsider = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t").header("alg", "HS256").subject(desk.toString()).build();
+        for (var rows : java.util.List.of(records.arrests(outsider, fir), records.memoCorrections(outsider, fir)))
+            org.assertj.core.api.Assertions.assertThat(rows).hasSize(1).allSatisfy(row -> {
+                org.assertj.core.api.Assertions.assertThat(row.get("informed_name")).isNull();
+                org.assertj.core.api.Assertions.assertThat(row.get("informed_contact")).isNull();
+            });
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> records.arrests(outsider, UUID.randomUUID()))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
 
     @Test
