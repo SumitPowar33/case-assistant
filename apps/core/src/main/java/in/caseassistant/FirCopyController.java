@@ -44,7 +44,8 @@ class FirCopyController {
                        f.outside_limits_place, f.occurrence_known, f.occurrence_from, f.occurrence_to, f.occurrence_place,
                        f.contents_original, f.contents_language, f.action_taken, f.action_reason,
                        s.name as station, dt.name as district, sp.name as state, io.full_name as io_name, io.rank as io_rank,
-                       case when ist_date(f.registered_at) < date '2024-07-01' then 'crpc' else 'bnss' end as law,
+                       """ + FinalReportController.LAW + """
+                       ,
                        (select coalesce(string_agg(act || ' ' || section, ', ' order by act, section), '') from fir_section
                         where fir_id = f.id and added_at is null) as sections,
                        (select count(*) from fir_section where fir_id = f.id and added_at is not null) as later_sections

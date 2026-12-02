@@ -1778,7 +1778,7 @@
  "fircopy.signOfficer": "Signature, name and rank of the officer in charge of the police station",
  "fircopy.record": "Printed from Case Assistant. The signed first information report is the record.",
  "encl.title": "Papers that go with the report ({count})",
- "encl.lede": "From the records of this case (BNSS 193(6) and (8)). Check that each paper is enclosed and make indexed copies for the accused. A paper not recorded here is not listed.",
+ "encl.lede": "From the records of this case ({cite}). Check that each paper is enclosed and make indexed copies for the accused. A paper not recorded here is not listed.",
  "encl.kind.fir": "FIR",
  "encl.kind.complaint": "Signed complaint",
  "encl.kind.statement": "Witness statements",

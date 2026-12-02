@@ -88,7 +88,8 @@ class AccusedCopyController {
         out.put("exclusions", rows);
         out.put("head", db.sql("""
                 select f.fir_no, f.fir_year, s.name as station, io.full_name as io_name, io.rank as io_rank,
-                       case when ist_date(f.registered_at) < date '2024-07-01' then 'crpc' else 'bnss' end as law,
+                       """ + FinalReportController.LAW + """
+                       ,
                        (select c.court from chargesheet c where c.fir_id = f.id and not exists (select 1 from chargesheet n where n.supersedes = c.id)
                         order by c.recorded_at desc limit 1) as court
                 from fir f join police_station s on s.id = f.station_id left join app_user io on io.id = f.io_id where f.id = ?""")

@@ -694,8 +694,10 @@ class AccusedCopyApiTest {
     @Test
     void theCourtsPaperOfAnFirBeforeJuly2024SaysCrpc() throws Exception {
         assertThat(read("/print", io).get("head").get("law").asText()).isEqualTo("bnss");
+        assertThat(read("", io).get("law").asText()).isEqualTo("bnss");   // the Final report screen's own list of papers
         db.sql("update fir set registered_at = '2024-06-30T18:29:00Z', information_received_at = '2024-06-30T17:00:00Z' where id = ?").param(fir).update();
         assertThat(read("/print", io).get("head").get("law").asText()).isEqualTo("crpc");
+        assertThat(read("", io).get("law").asText()).isEqualTo("crpc");
     }
 
     @Test
