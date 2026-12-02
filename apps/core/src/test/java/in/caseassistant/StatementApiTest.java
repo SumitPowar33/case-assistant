@@ -127,6 +127,14 @@ class StatementApiTest {
     }
 
     @Test
+    void aProtectedCaseWithNobodyToShowIsNotLoggedAsARead() throws Exception {
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        mvc.perform(get("/api/firs/" + fir + "/statements").header("Authorization", io)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.witnesses.length()").value(0)).andExpect(jsonPath("$.statements.length()").value(0));
+        assertThat(db.sql("select count(*) from protected_read where fir_id = ?").param(fir).query(Long.class).single()).isZero();
+    }
+
+    @Test
     void readingStatementsOfAProtectedCaseIsLogged() throws Exception {
         db.sql("insert into fir_section (fir_id, act, section) values (?, 'BNS', '64(1)')").param(fir).update();
         UUID w = person(fir, "victim", "V1", "Fictional Victim");

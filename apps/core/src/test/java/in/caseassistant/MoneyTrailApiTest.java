@@ -126,6 +126,14 @@ class MoneyTrailApiTest {
     }
 
     @Test
+    void anAccountHolderWithNoTransferWrittenDownStillCountsAsMoneyReachingThem() throws Exception {
+        UUID a1 = person(fir, "accused", "A1", "Fictional Holder");
+        db.sql("insert into account_holder (person_id, fir_id, basis, marked_by) values (?,?,'Bank reply: receiving account',?)").params(a1, fir, ioId).update();
+        mvc.perform(get("/api/firs/" + fir + "/money-trail").header("Authorization", io)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.accused[0].status").value("money_only")).andExpect(jsonPath("$.accused[0].received_paise").value(0));
+    }
+
+    @Test
     void badEntriesAreRefusedAndNothingIsKept() throws Exception {
         UUID witness = person(fir, "witness", "W1", "Fictional Witness");
         UUID otherAccused = person(fir(2), "accused", "A1", "Fictional Other");
