@@ -218,7 +218,55 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
 | (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
-| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; **next** the 112 events, then custody clock | `ui/design-20261201` |
+| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; **next** money holds, then notice replies | `ui/design-20261202` |
+
+### 2 Dec 2026: (g) Remaining screens, part 2: the 112 events and the custody clock
+Branch `ui/design-20261202` from `ui/design-20261201` (areas c to f and part 1 of g, their PRs not yet merged into
+`setup/seed`), with `setup/seed` merged in; this PR carries all of them and tonight's screens. Looked at the 112 events
+as SHO (duty officer) and as IO, and the custody clock as IO, at 1440 and 390 px on the demo case with four fictional 112
+events (one new, one acknowledged and sent to the IO on patrol, a woman in distress, one entered in the general diary)
+and two more fictional arrests (`docs/design/shots/2026-12-02/before-*`, `after-*`).
+
+What was weak:
+1. 112 events, head: a bare h1 and a full-width paragraph, not the page head of the other screens.
+2. "Write down a 112 call": the form sat loose on the ground with each label beside its field, so labels and fields ran
+   together over three ragged lines ("What the / caller said" broke around its box); the rule about victims' names was
+   ordinary body text.
+3. The events: a bullet list of five or six equal paragraphs each; a new event looked like a handled one; "Acknowledge"
+   was a secondary button; the send and open controls were labels beside lists running across the line, two buttons
+   glued together.
+4. Custody clock: the table had no card; on a phone its four columns were cut off at the right (the Due column, the
+   one that matters, half hidden) and the words broke one to a line; "Past the 24 hours" was as grey as "3 h left".
+
+What changed (`index.css` new 112-events block in "station screens" and the phone block; DESIGN.md "Station screens";
+markup: `Calls112.tsx` uses the page head, wraps the form and list in `.calls-grid`, gives the form `record-form`, the
+list `ul.plain.events`, the lines classes (`event-head`, `event-words`, `sub`, `opened`), Acknowledge `btn-p` and the two
+control groups `event-act`, and shows the live board's existing "Not acknowledged" chip on a new event; `Custody.tsx`
+`table.cards` with each cell's column as its `data-label` and the over-time line `sub late`; no label, role or behaviour
+changed, one existing text reused):
+- 112 events: events on the left, the duty officer's form as a 22 rem card on the right (one column below 1024 px, the
+  form first); labels above fields; the victims' rule an amber note box; Save event full width.
+- Each event a ruled line with an amber edge and chip while not acknowledged (grey edge after); caller's words 14 px, who
+  and when 13 px muted, how it was opened in green; Acknowledge filled; send and open as sunken boxes, labels over lists.
+- Custody clock: a card table on a desktop, labelled cards on a phone (nothing cut off); a time past its limit red.
+
+Tests: `scripts/test-all.sh` all PASS after the change (8 of 8 suites, `test_layout.py`, `test_phone.py`,
+`test_calls_112.py`, `test_custody.py` and `test_live_board.py` among the e2e). The baseline before the change had the
+gateway suite and 26 gateway-backed e2e tests red only because FastAPI was not installed in this session's Python (as on
+30 Nov); installed, everything passes. Coverage: web 99.98 % / 98.09 % / 99.47 %, core 99.15 % lines / 98.22 %
+branches, gateway 99 %; gates unchanged; no test changed.
+
+Skipped / not checked: the general diary table keeps its look (it was already a card table); on a desktop the open box
+wraps its second button to a new line (two lists and two buttons do not fit 650 px); the custody clock's phone link to the
+case is a text link (as on the other phone cards); English only, the Indian-script screens not looked at by eye.
+
+Next: (g) continued: money holds, then notice replies and the court calendar.
+
+Questions for Sumit:
+1. On the 112 events the form to write a call is now at the right of the list on a desktop. Would the duty officer rather
+   have it on top, full width, as before?
+2. A new 112 event now carries "Not acknowledged" in amber. Should a new event older than, say, 10 minutes turn red?
+   (That is a rule, not only a look; it would need your number.)
 
 ### 1 Dec 2026: (g) Remaining screens, part 1: front desk, a complaint, the live board
 Branch `ui/design-20261201` from `ui/design-20261130b` (areas c, d, e and f, their PRs not yet merged into `setup/seed`),
