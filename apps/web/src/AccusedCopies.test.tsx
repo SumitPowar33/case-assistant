@@ -15,7 +15,8 @@ const head = { fir_no: 5, fir_year: 2026, station: 'Fictional North PS', io_name
 const standing = { id: 'x1', statement_id: 'st1', label: 'W1', statement_recorded_at: '2026-10-02T10:00:00Z', passage: WORDS, ground: 'not_relevant', reason: 'Fictional reason for the court.',
   recorded_at: '2026-10-03T10:00:00Z', recorded_by_name: 'SI Fictional First', withdrawn_reason: null, withdrawn_at: null, withdrawn_by_name: null }
 const takenBack = { ...standing, id: 'x2', passage: 'Words once asked about here.', ground: 'not_essential', withdrawn_at: '2026-10-04T10:00:00Z', withdrawn_by_name: 'Insp Fictional Head', withdrawn_reason: 'Fictional second thought.' }
-const requests = { exclusions: [standing, takenBack], head, accused: [{ id: 'a1', label: 'A1', name: 'Fictional Accused' }, { id: 'a2', label: 'A2', name: null }], signed: true, namesWithheld: false }
+const requests = { exclusions: [standing, takenBack], head, accused: [{ id: 'a1', label: 'A1', name: 'Fictional Accused' }, { id: 'a2', label: 'A2', name: null }], signed: true, namesWithheld: false,
+  signedOn: '2026-10-05', given: [] }
 const statements = { witnesses: [], statements: [{ id: 'st1', label: 'W1', recorded_at: '2026-10-02T10:00:00Z', language: 'en', original_text: `I saw a van. ${WORDS} I went home.` }] }
 
 const enclosures = [
