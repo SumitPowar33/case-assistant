@@ -41,12 +41,11 @@ export function FrontDeskPage() {
   if (!data || !kinds) return <p>{t('common.loading')}</p>
   return (
     <>
-    <div>
-      <h1 id="desk-h">{t('nav.frontDesk')}</h1>
-      <p className="lede">{t('desk.intro')}</p>
-    </div>
-    {station && <DutyNow station={station} />}
-    <section aria-labelledby="desk-h">
+    <div className="page-head">
+      <div>
+        <h1 id="desk-h">{t('nav.frontDesk')}</h1>
+        <p className="lede">{t('desk.intro')}</p>
+      </div>
       <Form title={t('desk.take')} onSaved={(r) => { setWords(''); setVersion(version + 1); window.location.hash = `#/complaints/${(r as { id: string }).id}` }}
         submit={(f) => {
           if (!words.trim()) throw new Error(t('desk.needWords'))
@@ -62,7 +61,9 @@ export function FrontDeskPage() {
         <label>{t('desk.kind')} <select name="kind" defaultValue="other">{kinds.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}</select></label>
         <TypingField label={t('desk.words')} value={words} onChange={setWords} multiline speech={me?.ai_cloud_allowed === true} />
       </Form>
-      {!data.length ? <p>{t('desk.noOpen')}</p> : <table className="cards">
+    </div>
+    {station && <DutyNow station={station} />}
+    {!data.length ? <p className="empty card">{t('desk.noOpen')}</p> : <table className="cards">
         <caption>{t('desk.openCaption')}</caption>
         <thead><tr><th scope="col">{t('desk.colReceived')}</th><th scope="col">{t('desk.colInformant')}</th><th scope="col">{t('desk.kind')}</th><th scope="col">{t('desk.colState')}</th></tr></thead>
         <tbody>{data.map((c) => (
@@ -74,7 +75,6 @@ export function FrontDeskPage() {
           </tr>
         ))}</tbody>
       </table>}
-    </section>
     </>
   )
 }
@@ -91,20 +91,22 @@ export function ComplaintPage({ id }: { id: string }) {
   const spoken = c.mode === 'oral' || c.mode === 'phone'
   const open = !c.outcome
   return (
-    <section aria-labelledby="complaint-h">
-      <p><a href="#/front-desk">{t('nav.frontDesk')}</a></p>
-      <h2 id="complaint-h">{t('complaint.title', { name: c.withheld ? t('complaint.withheldName') : c.informant_name ?? '' })}</h2>
-      <p>{t('complaint.meta', { kind: c.kind_label, mode: t.code('mode', c.mode), date: fmt(c.received_at), officer: c.recorded_by_name })}</p>
+    <section aria-labelledby="complaint-h" className="sheet">
+      <div className="page-head case-head">
+        <div className="crumb"><a href="#/front-desk">{t('nav.frontDesk')}</a></div>
+        <h1 id="complaint-h">{t('complaint.title', { name: c.withheld ? t('complaint.withheldName') : c.informant_name ?? '' })}</h1>
+        <p className="lede">{t('complaint.meta', { kind: c.kind_label, mode: t.code('mode', c.mode), date: fmt(c.received_at), officer: c.recorded_by_name })}</p>
+      </div>
       <div className="card">
       {c.withheld ? <p>{t('fir.withheld')}</p> : <blockquote lang={c.text_language} className="read-back">{c.text_original}</blockquote>}
       {!!c.versions?.length && <details><summary>{t('versions.title', { n: c.versions.length })}</summary>
         <ul>{c.versions.map((v, i) => <li key={i}>{t('versions.item', { date: fmt(v.replaced_at), officer: v.replaced_by_name })} <q lang={c.text_language}>{v.text_original}</q></li>)}</ul>
       </details>}
       {c.signed_at
-        ? <p>{t('complaint.recorded', { how: spoken ? t('complaint.readBack', { language: languageName(c.read_back_language ?? '', screen) }) : t('complaint.signedByInformant'), officer: c.signed_by_name ?? '', date: fmt(c.signed_at) })}</p>
+        ? <p className="signed">{t('complaint.recorded', { how: spoken ? t('complaint.readBack', { language: languageName(c.read_back_language ?? '', screen) }) : t('complaint.signedByInformant'), officer: c.signed_by_name ?? '', date: fmt(c.signed_at) })}</p>
         : open && <SignForm c={c} spoken={spoken} onSaved={saved} />}
       {c.signed_at && !c.withheld && <section className="print-copy" aria-label={t('copy.label')}>
-        <h3>{t('copy.title')}</h3>
+        <h2>{t('copy.title')}</h2>
         <p>{t('copy.meta', { name: c.informant_name ?? '', kind: c.kind_label, date: fmt(c.received_at) })}</p>
         <blockquote lang={c.text_language}>{c.text_original}</blockquote>
         <p>{t('copy.signature', { officer: c.signed_by_name ?? '', date: fmt(c.signed_at) })}</p>
@@ -113,8 +115,8 @@ export function ComplaintPage({ id }: { id: string }) {
       </div>
       {c.signed_at && !c.withheld && c.text_original && <div className="card"><FactCheck firId={c.id} text={c.text_original} victimProtected={c.victim_protected} complaint /></div>}
       {c.steps.length > 0 && <div className="card">
-        <h3>{t('steps.title')}</h3>
-        <ol>{c.steps.map((s) => (
+        <h2>{t('steps.title')}</h2>
+        <ol className="steps">{c.steps.map((s) => (
           <li key={s.id}>{s.text}{s.basis && <small> ({s.basis})</small>}
             {s.done_at ? <> <span className="chip c-ok">{t('steps.done')}</span> {t('steps.doneBy', { date: fmt(s.done_at), officer: s.done_by_name ?? '' })}{s.note && `: ${s.note}`}</>
               : <> {s.due_at && (s.overdue ? <span className="chip c-crit">{t('steps.overdue', { date: fmt(s.due_at) })}</span> : <span className="chip c-info">{t('steps.dueBy', { date: fmt(s.due_at) })}</span>)}
@@ -123,12 +125,12 @@ export function ComplaintPage({ id }: { id: string }) {
         ))}</ol>
       </div>}
       <div className="card">
-      <h3>{t('outcome.title')}</h3>
+      <h2>{t('outcome.title')}</h2>
       {c.enquiry_at && <p>{t('enquiry.state', { who: c.enquiry_permitted_by ?? '', date: fmt(c.enquiry_at), reason: c.enquiry_reason ?? '' })}
         {c.enquiry_due && !c.outcome && <> {c.enquiry_overdue ? <strong>{t('enquiry.overdue', { date: fmt(c.enquiry_due) })}</strong> : t('outcome.enquiryDue', { date: fmt(c.enquiry_due) })}</>}</p>}
       {c.outcome
         ? <p>{t.code('outcome', c.outcome)}{c.fir_id ? <>: <a href={`#/firs/${c.fir_id}`}>{t('fir.title', { no: c.fir_no ?? '', year: c.fir_year ?? '' })}</a></> : `: ${c.outcome_reason}`}</p>
-        : c.signed_at ? <><NewFirForm complaintId={c.id} /><OutcomeForm c={c} onSaved={saved} /></>
+        : c.signed_at ? <div className="actions"><NewFirForm complaintId={c.id} /><OutcomeForm c={c} onSaved={saved} /></div>
           : <>{c.mode === 'electronic' && c.sign_by && <p>{t('outcome.signBy', { date: fmt(c.sign_by) })}</p>}
             {c.mode === 'electronic' && <OutcomeForm c={c} onSaved={saved} lapsedOnly />}
             <p>{t('outcome.firAfterSign')}</p></>}
