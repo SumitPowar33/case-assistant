@@ -285,6 +285,21 @@ class ImportApiTest {
     }
 
     @Test
+    void undoRefusesOnceAnOfficerAddedASectionToAnImportedFir() throws Exception {
+        UUID b = stage(sho1, s1, GOOD);
+        commit(sho1, b);
+        UUID fir = db.sql("select id from fir where fir_no = 1").query(UUID.class).single();
+        db.sql("""
+                insert into fir_section (fir_id, act, section, chosen_by, added_at, reason)
+                values (?, 'IPC', '506', ?, clock_timestamp(), 'Fictional reason for the added section')""")
+                .params(fir, ioUser).update();
+        send(sho1, "/api/imports/" + b + "/undo", Map.of("reason", "Wrong file uploaded")).andExpect(status().isConflict())
+                .andExpect(status().reason("Sections were added to some of these FIRs, so the batch cannot be undone."));
+        assertThat(db.sql("select count(*) from fir_section where added_at is not null").query(Long.class).single()).isEqualTo(1);
+        assertThat(db.sql("select status from import_batch where id = ?").param(b).query(String.class).single()).isEqualTo("imported");
+    }
+
+    @Test
     void undoRefusesWhenSomeoneAddedAPersonAndOtherwiseRemovesTheBatch() throws Exception {
         UUID b = stage(sho1, s1, GOOD);
         commit(sho1, b);

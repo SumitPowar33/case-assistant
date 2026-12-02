@@ -551,6 +551,10 @@ class ImportController {
         if (db.sql("select exists (select 1 from person where fir_id in (select id from fir where import_batch_id = ?) and import_batch_id is distinct from ?)")
                 .params(id, id).query(Boolean.class).single())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "People were added to some of these FIRs, so the batch cannot be undone.");
+        // the sections go with their FIR (links() leaves them out), so one an officer added afterwards is looked for here
+        if (db.sql("select exists (select 1 from fir_section where added_at is not null and fir_id in (select id from fir where import_batch_id = ?))")
+                .param(id).query(Boolean.class).single())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Sections were added to some of these FIRs, so the batch cannot be undone.");
         try {
             db.sql("delete from fir where import_batch_id = ?").param(id).update();
         } catch (DataIntegrityViolationException e) {
