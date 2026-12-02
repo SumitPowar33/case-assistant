@@ -154,6 +154,16 @@ phone; 20 px between the cards of a screen.
   the link at the top right in brand text; its list in ruled lines, the second line 13 px `--muted`; on a phone each link
   keeps its line's height but takes a 44 px tap area.
 - Live board: the four cards in two columns from 1024 px up (`.live-grid`), one column below.
+- 112 events (`#/calls-112`, no board): the usual page head; "On duty now" a card; then the events card on the left and,
+  for the duty officer, "Write down a 112 call" as a 22 rem card on the right (`.calls-grid`; one column below 1024 px,
+  the form first). The form's rule about victims' names is an amber note box at its top; Save event full width.
+  Each event (`ul.events`) is a ruled line with a 3 px edge: amber and an amber "Not acknowledged" chip while new, grey
+  after. Order: time (bold), kind and place; the caller's words (14 px; withheld ones muted italic); who wrote and
+  acknowledged it and where it was sent (13 px `--muted`); how it was opened (green, semibold); then Acknowledge, the
+  filled button. Sending to an officer and opening as a complaint or diary entry are sunken boxes (`.event-act`) with the
+  labels over their lists (full width, one to a row, on a phone). The general diary is a card with its `table.cards`.
+- Custody clock (`#/custody`): a `table.cards` (cards on a phone, each field labelled); a time past its limit (past the
+  24 hours, chargesheet day overdue) is red and semibold under its date; none in custody is `p.empty.card`.
 
 ## Boards and screens
 
@@ -183,8 +193,7 @@ phone; 20 px between the cards of a screen.
 
 Screens the board does not have (kept, in the same look): Policies, Load data, Protected reads, Admin, AI settings,
 Change password.
-The 112 events list (`#/calls-112`) has no board either: sending an event to the beat officer (session 140) uses the
-shared field, button, note and chip classes, and the dashboard shows a sent event as a row of "Needs your attention".
+The 112 events list (`#/calls-112`) has no board either (its look is under "Station screens"), and the dashboard shows a sent event as a row of "Needs your attention".
 
 ## Differences on purpose
 - A form opened from its button is a panel from the right (one field to a row), not a box inside the page; the board draws forms inline.

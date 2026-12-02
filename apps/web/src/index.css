@@ -344,9 +344,9 @@ form.inline label { display: inline-grid; }
 .record-form > button[type=submit]:last-of-type { margin-top: var(--sp-1); }
 .record-form > [role=alert] { margin: 0; }
 /* a form that stands on the page by itself (not in a card, not behind a button) is a card of its own */
-main > form.record-form { box-sizing: border-box; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
+main > form.record-form, .calls-grid > form.record-form { box-sizing: border-box; width: 100%; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg);
   padding: var(--sp-5) var(--sp-6); box-shadow: var(--shadow-1); margin: 0; }
-main > form.record-form > h2 { margin: 0; }
+main > form.record-form > h2, .calls-grid > form.record-form > h2 { margin: 0; }
 /* the line that opens a form: a quiet button in the brand colour */
 details:has(> .record-form) > summary, details:has(> form) > summary { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control); padding: 0 var(--sp-4); box-shadow: var(--shadow-1);
   border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); }
@@ -541,6 +541,46 @@ main section.panel .empty { margin-top: var(--sp-3); padding: var(--sp-4) 0 0; c
 /* the live board: two columns of cards from 1024 px up */
 .live-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-5); align-items: start; }
 @media (max-width: 64rem) { .live-grid { grid-template-columns: minmax(0, 1fr); } }
+/* the 112 events (Calls112.tsx): the events on the left, the duty officer's form to write a call down beside them */
+.calls-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.calls-grid:has(> form) { grid-template-columns: minmax(0, 1fr) 22rem; }
+.calls-grid > form.record-form { grid-column: 2; grid-row: 1; max-width: none; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); }
+.calls-grid > form.record-form > .note { margin: 0; padding: var(--sp-3); background: var(--warn-bg); color: var(--warn-ink); border-radius: var(--r-md); font-size: var(--fs-sm); line-height: var(--lh-snug); }
+.calls-grid > form.record-form > button[type=submit] { width: 100%; }
+.calls-grid > .calls-list { grid-column: 1; grid-row: 1; }
+@media (max-width: 64rem) {
+  .calls-grid:has(> form) { grid-template-columns: minmax(0, 1fr); }
+  .calls-grid > form.record-form, .calls-grid > .calls-list { grid-column: 1; grid-row: auto; }
+  .calls-grid > form.record-form { grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); }
+}
+/* one event: when, what and where first; the caller's words; who wrote and acknowledged it, quieter; then its actions.
+   An event not yet acknowledged has an amber edge, so the new ones stand out in the list */
+main ul.events { gap: 0; margin: var(--sp-2) 0 0; }
+main ul.events > li { margin: 0; padding: var(--sp-4) 0 var(--sp-4) var(--sp-4); border-top: 1px solid var(--line-soft); box-shadow: inset 3px 0 0 var(--line); }
+main ul.events > li:first-child { border-top: 0; }
+main ul.events > li.new { box-shadow: inset 3px 0 0 var(--warn); }
+main ul.events > li > p { margin: 0; }
+main ul.events > li > * + * { margin-top: var(--sp-2); }
+.event-head { line-height: var(--lh-snug); }
+.event-head > .chip { margin-left: var(--sp-1); vertical-align: 1px; }
+.event-words { color: var(--text); font-size: var(--fs-md); max-width: 720px; }
+.event-words.withheld { color: var(--muted); font-style: italic; }
+main ul.events .sub { font-size: var(--fs-sm); color: var(--muted); line-height: var(--lh-snug); }
+.opened { font-size: var(--fs-md); font-weight: var(--fw-semi); color: var(--ok); }
+.opened > a { text-decoration: none; }
+.opened > a:hover { text-decoration: underline; }
+main ul.events > li > button { margin-top: var(--sp-3); }
+/* send to an officer, open as a complaint or diary entry: a quiet box, the lists side by side with their buttons */
+main ul.events > li > .event-act { margin-top: var(--sp-3); }
+main ul.events > li > .event-act + .event-act { margin-top: var(--sp-2); }
+.event-act { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3); align-items: end; padding: var(--sp-3); background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: var(--r-md); }
+.event-act > label { display: grid; gap: var(--sp-1); flex: 1 1 14rem; min-width: 0; font-size: var(--fs-sm); font-weight: var(--fw-semi); color: var(--text-2); }
+.event-act select { width: 100%; font-weight: 400; color: var(--text); }
+.event-act > .note { flex-basis: 100%; margin: 0; }
+/* the general diary: its table flush in the card */
+.calls-diary > .note { margin: 0 0 var(--sp-3); }
+/* the custody clock: a time past its limit is red under the date */
+table.custody td .sub.late { color: var(--crit); font-weight: var(--fw-semi); }
 
 /* ---- the case screen (FirDetail.tsx; docs/DESIGN.md "Case screen") ---- */
 /* the head: where you are, the FIR, when and what, its sections; a hairline closes it off from the parts */
@@ -680,4 +720,8 @@ main section .card > h3:first-child, main section section > h3:first-child { mar
   ol.steps > li > .chip { display: table; margin: var(--sp-2) 0 0; white-space: normal; border-radius: var(--r-sm); }
   /* the links keep their line's height but take a 44 px tap area (padding out, the same margin back in) */
   main section.panel > .note:last-child > a, main section.panel ul.plain a { display: inline-block; padding: var(--sp-3) 0; margin: calc(-1 * var(--sp-3)) 0; }
+  /* the 112 events: an event's buttons full width, its lists one to a row */
+  main ul.events > li { padding-left: var(--sp-3); }
+  main ul.events > li > button, .event-act > button { width: 100%; }
+  .event-act > label { flex-basis: 100%; }
 }
