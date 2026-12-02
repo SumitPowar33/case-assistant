@@ -524,6 +524,10 @@ class ImportController {
         String entity = (String) b.get("entity");
         String table = entity.equals("evidence") ? "evidence_item" : entity;
         boolean arrestBatch = entity.equals("arrest");
+        // some of what hangs on these records goes with them (sections, replies): someone adding it right now is waited
+        // for, and nobody can add to them between the looks below and the delete
+        db.sql("select 1 from " + table + " where import_batch_id = ? for update").param(id).query().listOfRows();
+        if (entity.equals("fir")) db.sql("select 1 from person where import_batch_id = ? for update").param(id).query().listOfRows();
         for (String[] l : links()) {
             // an FIR batch is guarded by what points at its FIRs and people, any other batch by what points at its own records
             if (!(entity.equals("fir") ? l[2].equals("fir") || l[2].equals("person") : l[2].equals(table))) continue;
