@@ -35,6 +35,7 @@ class AccusedCopyApiTest {
     static final String WHY = "Fictional reason: the neighbour has nothing to do with the matter.";
 
     @Autowired MockMvc mvc;
+    @Autowired javax.sql.DataSource dataSource;
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
     @Autowired JwtEncoder tokens;
@@ -632,6 +633,42 @@ class AccusedCopyApiTest {
         var entered = StreamSupport.stream(read("/exclusions", io).get("given").spliterator(), false)
                 .filter(g -> g.get("given_to").asText().equals("accused")).findFirst().orElseThrow();
         assertThat(entered.get("parts_asked_after").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void wordsAskedOnTheDayOfACopyAreWarnedAboutAlsoWhenTheEntryIsMadeLater() throws Exception {
+        UUID s = statement(fir, witness, SAID);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        // the copy may have gone out in the morning, the words asked for at noon, the copy written down in the evening
+        asked(s, PART);
+        given(accused, "court", today());
+        assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void aSaveWhileAnotherIsStillBeingKeptWaitsAndIsToldItIsAlreadyAsked() throws Exception {
+        UUID s = statement(fir, witness, SAID);
+        var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (var other = dataSource.getConnection()) {
+            other.setAutoCommit(false);
+            try (var add = other.prepareStatement(
+                    "insert into statement_exclusion (fir_id, statement_id, passage, ground, reason, recorded_by) values (?,?,?,'not_relevant',?,?)")) {
+                add.setObject(1, fir);
+                add.setObject(2, s);
+                add.setString(3, PART);
+                add.setString(4, WHY);
+                add.setObject(5, ioId);
+                add.executeUpdate();
+            }
+            var second = pool.submit(() -> ask(io, s, PART).andReturn().getResponse());
+            Thread.sleep(1500);   // the second save has looked, found nothing, and waits at the database
+            other.commit();
+            var answer = second.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(answer.getStatus()).isEqualTo(409);
+            assertThat(answer.getErrorMessage()).isEqualTo("These words of the statement are already asked to be left out.");
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

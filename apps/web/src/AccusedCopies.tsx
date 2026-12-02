@@ -217,10 +217,10 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
     const fir = c.enclosures.find((e) => e.kind === 'fir')
     return [
       { name: t('paper.heading'), dated: c.report?.head.signed_at ? istMinute(c.report.head.signed_at) : null, where: inCopy },
-      ...(fir ? [{ name: paperName(fir), dated: fir.on_date, where: inCopy }] : []),
-      ...c.statements.map((s) => ({ name: t('encl.row.statement', { ref: s.label ?? '' }), dated: istMinute(s.recorded_at), where: inCopy })),
+      ...(fir ? [{ name: paperName(fir, c.head.law), dated: fir.on_date, where: inCopy }] : []),
+      ...c.statements.map((s) => ({ name: paperName({ kind: 'statement', ref: s.label ?? '', detail: null }, c.head.law), dated: istMinute(s.recorded_at), where: inCopy })),
       ...c.enclosures.filter((e) => e.kind !== 'fir' && e.kind !== 'statement').map((e) => ({
-        name: paperName(e), dated: e.on_date,
+        name: paperName(e, c.head.law), dated: e.on_date,
         where: e.state !== 'ok' ? t.code('encl.note', e.note ?? 'ok') : t(c.withheld ? 'copies.byCourt' : 'copies.attach'),
       })),
     ]

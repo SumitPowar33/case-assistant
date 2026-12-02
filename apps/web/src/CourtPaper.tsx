@@ -104,7 +104,7 @@ export function ReportBody({ paper }: { paper: Paper }) {
           {paper.namesWithheld && sequence.length > 0 && <p>{t('paper.namesWithheld')}</p>}</li>
         <li>{t('paper.index')}
           {enclosures.length ? <table><thead><tr><th>{t('paper.colNo')}</th><th>{t('paper.colPaper')}</th><th>{t('paper.colDated')}</th><th>{t('paper.colOnFile')}</th></tr></thead>
-            <tbody>{enclosures.map((e, i) => <tr key={i}><td>{i + 1}</td><td>{paperName(e)}</td><td style={{ whiteSpace: 'nowrap' }}>{dash(e.on_date)}</td><td>{t.code('encl.note', e.note ?? 'ok')}</td></tr>)}</tbody></table> : ' —'}</li>
+            <tbody>{enclosures.map((e, i) => <tr key={i}><td>{i + 1}</td><td>{paperName(e, h.law)}</td><td style={{ whiteSpace: 'nowrap' }}>{dash(e.on_date)}</td><td>{t.code('encl.note', e.note ?? 'ok')}</td></tr>)}</tbody></table> : ' —'}</li>
       </ol>
       <div className="paper-signs">
         <p>{t('paper.forwarded')}<br />{h.approved_by ? `${h.approved_by} (${dash(h.approved_rank)})` : '—'}</p>

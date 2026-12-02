@@ -57,7 +57,7 @@ test('words asked to be left out after a copy are pointed out; with a record for
   stub({ ...requests, accused: [accused[0]], given: [{ ...record, parts_asked_after: 2 }] })
   render(<AccusedCopies firId="f1" />)
   await open()
-  expect(within(section()).getByText('Words asked to be left out after this copy: 2. Check the copy that was given.')).toBeTruthy()
+  expect(within(section()).getByText('Words asked to be left out on or after the day of this copy: 2. Check the copy that was given.')).toBeTruthy()
   expect(section().textContent).not.toContain('No copy recorded yet')
 })
 

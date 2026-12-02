@@ -103,7 +103,10 @@ class AccusedCopyController {
                 select g.id, g.person_id, p.label, g.given_to, g.given_on, g.recorded_at, u.full_name as recorded_by_name,
                        w.reason as withdrawn_reason, w.withdrawn_at, wu.full_name as withdrawn_by_name,
                        (select count(*) from statement_exclusion e where e.fir_id = g.fir_id
-                          and (e.recorded_at > g.recorded_at or ist_date(e.recorded_at) > g.given_on)
+                          and (e.recorded_at > g.recorded_at or ist_date(e.recorded_at) > g.given_on
+                               -- asked after the signing on the day of the copy: which came first that day is not kept, so say so
+                               or ist_date(e.recorded_at) = g.given_on
+                                  and e.recorded_at > (select r.updated_at from final_report_draft r where r.fir_id = g.fir_id and r.status = 'signed'))
                           and not exists (select 1 from statement_exclusion_withdrawal x where x.exclusion_id = e.id)) as parts_asked_after
                 from accused_copy_given g join person p on p.id = g.person_id join app_user u on u.id = g.recorded_by
                 left join accused_copy_given_withdrawal w on w.given_id = g.id left join app_user wu on wu.id = w.withdrawn_by

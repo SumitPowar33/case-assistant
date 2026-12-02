@@ -159,6 +159,20 @@ test('an old case cites the CrPC; no officer or court is a dash; a protected cas
   expect(await screen.findByText('No statement is recorded on this case.')).toBeTruthy()
 })
 
+test('an FIR registered before 1 July 2024: no line of the court paper or of a copy cites the new codes', async () => {
+  const old = [...enclosures.filter((e) => e.kind !== 'notice'), { kind: 'medical_report', ref: null, detail: null, on_date: null, state: 'missing', note: 'no_medical' }]
+  stub({ '/final-report/copies/a1': { ...copy, head: { ...copy.head, law: 'crpc' }, report: { ...report, head: { ...report.head, law: 'crpc' }, enclosures: old }, enclosures: old,
+    fir: { ...firPaper, head: { ...firPaper.head, law: 'crpc' } } } })
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  click('Prepare the copy for A1 Fictional Accused')
+  const paper = await screen.findByRole('article', { name: 'Copy for the accused, paper' })
+  const text = paper.textContent!
+  expect(text).toContain('Statement of W1 (CrPC 161)')
+  expect(text).toContain('Medical examination report (CrPC 173(2)(i)(h))')
+  expect(text).not.toContain('BNSS')
+})
+
 test('a copy holds its index, the report, the FIR and the statements; what the officer must check stays outside the paper', async () => {
   const calls = stub()
   render(<AccusedCopies firId="f1" />)
@@ -244,7 +258,7 @@ test('what the record does not hold is left blank, never "null", in the list, th
   const bare = { ...takenBack, withdrawn_by_name: null, withdrawn_reason: null }
   stub({ '/final-report/exclusions': { ...requests, exclusions: [standing, bare], head: { ...head, io_rank: null }, accused: [{ id: 'a1', label: null, name: 'Fictional Accused' }] },
     '/statements': { witnesses: [], statements: [{ ...statements.statements[0], label: null }] },
-    '/final-report/copies/a1': { ...copy, accused: { label: null, name: null }, head: { ...copy.head, law: 'something new' }, report: { ...report, head: { ...report.head, signed_at: null } }, fir: null,
+    '/final-report/copies/a1': { ...copy, accused: { label: null, name: null }, head: { ...copy.head, law: 'something new' }, report: { ...report, head: { ...report.head, signed_at: null }, enclosures: [{ kind: 'statement', ref: null, detail: null, on_date: null, state: 'ok', note: null }] }, fir: null,
       statements: [{ ...copy.statements[0], label: null, name: null, recorded_by_name: null }],
       enclosures: [{ kind: 'notice', ref: 'BNSS_94', detail: null, on_date: null, state: 'wait', note: null }], laterStatements: 0, alsoWithheldIn: [] } })
   render(<AccusedCopies firId="f1" />)
@@ -257,6 +271,7 @@ test('what the record does not hold is left blank, never "null", in the list, th
   const paper = await screen.findByRole('article', { name: 'Copy for the accused, paper' })
   expect(paper.textContent).toContain('Under BNSS 193(8), 230')
   expect(paper.textContent).toContain('Statement of , recorded')
+  expect(paper.textContent).toContain('Statement of  (BNSS 180)')   // the report's own index, for a witness with no label
   expect(paper.textContent).not.toMatch(/null|undefined/)
   expect(document.body.textContent).not.toMatch(/null|undefined/)
 })

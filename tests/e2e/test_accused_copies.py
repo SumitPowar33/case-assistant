@@ -166,12 +166,12 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
             expect(paper).to_contain_text("Mrs Quill")
             expect(paper).not_to_contain_text("[withheld]")
             # words asked to be left out after a copy went out are pointed out on its record
-            expect(record.get_by_text("after this copy", exact=False)).to_have_count(0)
+            expect(record.get_by_text("or after the day of this copy", exact=False)).to_have_count(0)
             call("POST", "/final-report/exclusions", {"statementId": call("GET", "/statements", None, io, 200)["statements"][0]["id"],
                                                       "passage": PART, "ground": "not_relevant", "reason": REASON}, io, 201)
             page.reload()
             card.get_by_role("button", name="Open the copies and the parts left out").click()
-            expect(record.get_by_text("Words asked to be left out after this copy: 1. Check the copy that was given.")).to_be_visible()
+            expect(record.get_by_text("Words asked to be left out on or after the day of this copy: 1. Check the copy that was given.")).to_be_visible()
             record.get_by_role("group").locator("summary").click()
             record.get_by_label("Why the record is taken back").select_option("not_given")
             record.get_by_role("button", name="Take back this record").click()
