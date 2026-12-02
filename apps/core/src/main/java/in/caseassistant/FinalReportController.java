@@ -76,7 +76,7 @@ class FinalReportController {
         out.put("readinessChecked", checked);
         out.put("openGaps", readiness.openGaps(firId));
         out.put("canApprove", team.canAt(me, APPROVE, stationOf(firId)));
-        out.put("enclosures", enclosures(firId, namesWithheld(firId)));
+        out.put("enclosures", enclosures(firId, namesWithheld(firId), null));
         out.put("particulars", db.sql("""
                 select (select coalesce(string_agg(act || ' ' || section, ', ' order by act, section), '') from fir_section where fir_id = :f) as sections,
                        (select count(*) from person where fir_id = :f and role = 'accused') as accused,
@@ -97,11 +97,21 @@ class FinalReportController {
     @GetMapping("/print")
     Map<String, Object> print(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId) {
         team.requireTeam(CaseTeam.user(jwt), firId);
+        return paper(firId, null);
+    }
+
+    /**
+     * The report's paper, as the case stands now ({@code until} null) or as it stood when the report was signed, for an
+     * accused's copy: a section added, a person arrested, a thing seized, a statement or a paper recorded after that
+     * moment goes with a further report (BNSS 193(9)). A person added to the case later has no such time kept and stays.
+     */
+    Map<String, Object> paper(UUID firId, Object until) {
         var out = new LinkedHashMap<String, Object>();
         out.put("head", db.sql("""
                 select f.fir_no, f.fir_year, f.registered_at, f.information_received_at, s.name as station, dt.name as district, sp.name as state,
                        io.full_name as io_name, io.rank as io_rank,
-                       (select coalesce(string_agg(act || ' ' || section, ', ' order by act, section), '') from fir_section where fir_id = f.id) as sections,
+                       (select coalesce(string_agg(act || ' ' || section, ', ' order by act, section), '') from fir_section where fir_id = f.id
+                        and (cast(:until as timestamptz) is null or added_at is null or added_at <= cast(:until as timestamptz))) as sections,
                        d.status, d.facts_text, d.evidence_text, ap.full_name as approved_by, ap.rank as approved_rank, sg.full_name as signed_by, sg.rank as signed_rank,
                        (select max(at) from final_report_event e where e.draft_id = d.id and e.action = 'signed') as signed_at,
                        c.report_no, c.court, c.filed_on
@@ -110,30 +120,35 @@ class FinalReportController {
                 left join app_user ap on ap.id = d.decided_by and d.status in ('approved', 'signed') left join app_user sg on sg.id = d.signed_by
                 left join lateral (select * from chargesheet c where c.fir_id = f.id and not exists (select 1 from chargesheet n where n.supersedes = c.id)
                                    order by c.recorded_at desc limit 1) c on true
-                where f.id = ?""").param(firId).query().singleRow());
+                where f.id = :f""").param("f", firId).param("until", until).query().singleRow());
         out.put("people", db.sql("""
                 select p.role, p.label, person_masked(p.role, p.identity_masked, p.fir_id) as masked,
                        case when person_masked(p.role, p.identity_masked, p.fir_id) then null else p.full_name end as name,
                        case when person_masked(p.role, p.identity_masked, p.fir_id) then null else p.parentage end as parentage,
                        p.age_years, p.gender, case when person_masked(p.role, p.identity_masked, p.fir_id) then null else p.address_present end as address,
-                       p.nationality, a.arrested_at, a.first_remand_on, a.released_on,
+                       p.nationality, a.arrested_at,
+                       case when cast(:until as timestamptz) is null or a.first_remand_on <= ist_date(cast(:until as timestamptz)) then a.first_remand_on end as first_remand_on,
+                       case when cast(:until as timestamptz) is null or a.released_on <= ist_date(cast(:until as timestamptz)) then a.released_on end as released_on,
                        exists (select 1 from chargesheet_accused ca join chargesheet c on c.id = ca.chargesheet_id
                                where ca.person_id = p.id and not exists (select 1 from chargesheet n where n.supersedes = c.id)) as sent_up,
-                       exists (select 1 from witness_statement w where w.person_id = p.id) as has_statement
-                from person p left join lateral (select * from arrest_current a where a.person_id = p.id order by a.arrested_at desc limit 1) a on true
-                where p.fir_id = ? order by p.role, p.label""").param(firId).query().listOfRows());
+                       exists (select 1 from witness_statement w where w.person_id = p.id
+                               and (cast(:until as timestamptz) is null or w.recorded_at <= cast(:until as timestamptz))) as has_statement
+                from person p left join lateral (select * from arrest_current a where a.person_id = p.id
+                    and (cast(:until as timestamptz) is null or a.arrested_at <= cast(:until as timestamptz)) order by a.arrested_at desc limit 1) a on true
+                where p.fir_id = :f order by p.role, p.label""").param("f", firId).param("until", until).query().listOfRows());
         out.put("property", db.sql("""
-                select label, kind, description, seized_at, seal_no, sha256 from evidence_item where fir_id = ? order by seized_at, label""")
-                .param(firId).query().listOfRows());
+                select label, kind, description, seized_at, seal_no, sha256 from evidence_item
+                where fir_id = :f and (cast(:until as timestamptz) is null or seized_at <= cast(:until as timestamptz)) order by seized_at, label""")
+                .param("f", firId).param("until", until).query().listOfRows());
         boolean withheld = namesWithheld(firId);
-        out.put("enclosures", enclosures(firId, withheld));
-        out.put("custody", custody(firId, withheld));
+        out.put("enclosures", enclosures(firId, withheld, until));
+        out.put("custody", custody(firId, withheld, until));
         out.put("namesWithheld", withheld);
         return out;
     }
 
     /** On a protected case, or with a person masked by hand, the lists that go with the report carry no free text that could name them. */
-    private boolean namesWithheld(UUID firId) {
+    boolean namesWithheld(UUID firId) {
         return db.sql("select identity_protected_case(:f) or exists (select 1 from person where fir_id = :f and identity_masked)")
                 .param("f", firId).query(Boolean.class).single();
     }
@@ -144,8 +159,11 @@ class FinalReportController {
      * is on file ({@code ok}), still expected ({@code wait}) or not on file ({@code missing}), and why. People are named
      * by label only. For BNSS 193(3)(i)(h) (CrPC 173(2)(h) for an IPC FIR) a line says so when no medical report is on
      * file in an investigation of those sections; the app does not know whose examination a medical report is of.
+     * A standing request to leave part of a statement out of the accused's copies (193(7)) is a line too. With
+     * {@code forCopiesUntil} (when the report was signed) the list is the one of an accused's copy: no line of that
+     * request, and no paper dated or recorded later.
      */
-    private java.util.List<Map<String, Object>> enclosures(UUID firId, boolean withheld) {
+    java.util.List<Map<String, Object>> enclosures(UUID firId, boolean withheld, Object forCopiesUntil) {
         return db.sql("""
                 select kind, ref, detail, on_date, state, note from (
                   select 1 as grp, 'fir' as kind, fir_no || '/' || fir_year as ref, cast(null as text) as detail, ist_date(registered_at) as on_date,
@@ -155,29 +173,34 @@ class FinalReportController {
                   select 2, 'complaint', null, null, ist_date(signed_at), 'ok', null, signed_at from complaint where fir_id = :f and signed_at is not null
                   union all
                   select 3, 'statement', p.label, null, ist_date(s.recorded_at), 'ok', null, s.recorded_at
-                  from witness_statement s join person p on p.id = s.person_id where s.fir_id = :f
+                  from witness_statement s join person p on p.id = s.person_id
+                  where s.fir_id = :f and (cast(:until as timestamptz) is null or s.recorded_at <= cast(:until as timestamptz))
                   union all
                   select 4, 'arrest_memo', p.label, null, ist_date(a.arrested_at), 'ok', null, a.arrested_at
-                  from arrest_current a join person p on p.id = a.person_id where p.fir_id = :f
+                  from arrest_current a join person p on p.id = a.person_id
+                  where p.fir_id = :f and (cast(:until as timestamptz) is null or a.arrested_at <= cast(:until as timestamptz))
                   union all
                   select 5, 'search_memo', (select string_agg(e.label, ', ' order by e.label) from evidence_item e where e.search_id = s.id), null,
                          ist_date(s.started_at), case when w.search_id is null then 'wait' else 'ok' end,
                          case when w.search_id is null then 'recording_not_sent' end, s.started_at
-                  from search_seizure s left join search_forward w on w.search_id = s.id where s.fir_id = :f
+                  from search_seizure s left join search_forward w on w.search_id = s.id
+                  where s.fir_id = :f and (cast(:until as timestamptz) is null or s.frozen_at <= cast(:until as timestamptz))
                   union all
                   select 6, 'notice', kind, case when :withheld then null else addressee end, ist_date(issued_at),
                          case when waits then 'wait' else 'ok' end,
                          case when not waits then null when status = 'reply_incomplete' then 'reply_incomplete' else 'no_reply' end, issued_at
                   from (select *, status <> 'complete' and kind not in ('BNSS_35_3', 'BNSS_179', 'CrPC_41A', 'CrPC_160') as waits
-                        from notice where fir_id = :f and status in ('sent', 'reply_incomplete', 'complete')) n
+                        from notice where fir_id = :f and status in ('sent', 'reply_incomplete', 'complete')
+                          and (cast(:until as timestamptz) is null or issued_at <= cast(:until as timestamptz))) n
                   union all
                   select 7, 'expert_' || r.kind, (select label from evidence_item e where e.id = r.evidence_item_id),
                          case when :withheld then null else r.sent_to end, coalesce(got.on_date, r.sent_on),
                          case when got.on_date is null then 'wait' else 'ok' end,
                          case when got.on_date is null then 'report_awaited' end, r.recorded_at
                   from expert_request r
-                  left join lateral (select max(on_date) as on_date from expert_request_step s where s.request_id = r.id and s.status = 'report_received') got on true
-                  where r.fir_id = :f
+                  left join lateral (select max(on_date) as on_date from expert_request_step s where s.request_id = r.id and s.status = 'report_received'
+                                     and (cast(:until as timestamptz) is null or s.recorded_at <= cast(:until as timestamptz))) got on true
+                  where r.fir_id = :f and (cast(:until as timestamptz) is null or r.recorded_at <= cast(:until as timestamptz))
                   union all
                   select 8, 'certificate', c.label, null,
                          (select ist_date(max(z.signed_at)) from certificate_63_4 z where z.item_id = c.id
@@ -185,27 +208,37 @@ class FinalReportController {
                          case when c.court_ready then 'ok' else 'missing' end,
                          case when c.court_ready then null when not c.has_part_a and not c.has_part_b then 'both_parts'
                               when not c.has_part_a then 'part_a' when not c.has_part_b then 'part_b' else 'hash' end, e.seized_at
-                  from electronic_item_readiness c join evidence_item e on e.id = c.id where c.fir_id = :f
+                  from electronic_item_readiness c join evidence_item e on e.id = c.id
+                  where c.fir_id = :f and (cast(:until as timestamptz) is null or e.seized_at <= cast(:until as timestamptz))
                   union all
                   select 9, 'medical_report', null, null, null, 'missing', 'no_medical', null
                   where exists (select 1 from fir_section where fir_id = :f
+                                and (cast(:until as timestamptz) is null or added_at is null or added_at <= cast(:until as timestamptz))
                                 and ((act = 'BNS' and section_no(section) in (64, 65, 66, 67, 68, 70, 71)) or (act = 'IPC' and section_no(section) = 376)))
                     and not exists (select 1 from expert_request r join expert_request_step s on s.request_id = r.id
-                                    where r.fir_id = :f and r.kind = 'medical' and s.status = 'report_received')
+                                    where r.fir_id = :f and r.kind = 'medical' and s.status = 'report_received'
+                                      and (cast(:until as timestamptz) is null or s.recorded_at <= cast(:until as timestamptz)))
+                  union all
+                  select 10, 'exclusion_note', p.label, null, ist_date(max(e.recorded_at)), 'ok', null, max(e.recorded_at)
+                  from statement_exclusion e join witness_statement s on s.id = e.statement_id join person p on p.id = s.person_id
+                  where e.fir_id = :f and cast(:until as timestamptz) is null
+                    and not exists (select 1 from statement_exclusion_withdrawal w where w.exclusion_id = e.id)
+                  group by p.id
                 ) x order by grp, at, ref""")
-                .param("f", firId).param("withheld", withheld).query().listOfRows();
+                .param("f", firId).param("withheld", withheld).param("until", forCopiesUntil).query().listOfRows();
     }
 
     /** BNSS 193(3)(i)(i): the sequence of custody of each electronic device, from its seizure through every hand-over recorded. */
-    private java.util.List<Map<String, Object>> custody(UUID firId, boolean withheld) {
+    private java.util.List<Map<String, Object>> custody(UUID firId, boolean withheld, Object until) {
         return db.sql("""
                 select e.label, e.seized_at, c.at, c.place, c.seal_intact,
                        case when :withheld then null else c.handed_by end as handed_by,
                        case when :withheld then null else c.received_by end as received_by,
                        case when :withheld then null else c.location end as location
-                from evidence_item e left join custody_event c on c.item_id = e.id
-                where e.fir_id = :f and e.kind = 'electronic' order by e.label, c.at, c.id""")
-                .param("f", firId).param("withheld", withheld).query().listOfRows();
+                from evidence_item e left join custody_event c on c.item_id = e.id and (cast(:until as timestamptz) is null or c.at <= cast(:until as timestamptz))
+                where e.fir_id = :f and e.kind = 'electronic' and (cast(:until as timestamptz) is null or e.seized_at <= cast(:until as timestamptz))
+                order by e.label, c.at, c.id""")
+                .param("f", firId).param("withheld", withheld).param("until", until).query().listOfRows();
     }
 
     /** Creates the draft, or changes the words of one that is a draft or returned. */

@@ -1,6 +1,8 @@
 package in.caseassistant;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.UUID;
@@ -54,6 +56,28 @@ class RecordsRefusalsApiTest {
 
     static String idOf(String json) {
         return json.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1");
+    }
+
+    @Test
+    void theArrestListOfAnUnknownFirIsNotFound() throws Exception {
+        mvc.perform(get("/api/firs/" + UUID.randomUUID() + "/arrests").header("Authorization", auth)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void someoneOutsideTheCaseTeamCannotReadWhoWasInformedOfAnArrest() throws Exception {
+        UUID station = db.sql("select station_id from fir where id = ?").param(fir).query(UUID.class).single();
+        UUID desk = db.sql("insert into app_user (station_id, full_name, rank, role) values (?,'HC Fictional Desk','HC','front_desk') returning id")
+                .param(station).query(UUID.class).single();
+        UUID other = db.sql("insert into police_station (state_code, district_id, name) values ('IN',district_id_of('IN','Testpur'),'Other Station') returning id")
+                .query(UUID.class).single();
+        UUID stranger = db.sql("insert into app_user (station_id, full_name, rank, role) values (?,'SI Fictional Outsider','SI','io') returning id")
+                .param(other).query(UUID.class).single();
+        String listed = "/api/firs/" + fir + "/arrests";
+        mvc.perform(get(listed).header("Authorization", auth)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].informed_name").value("Fictional Relative"));
+        // the same station's front desk and another station's officer are not on the team: 404, so the case reveals nothing
+        for (UUID reader : new UUID[] {desk, stranger})
+            mvc.perform(get(listed).header("Authorization", TestAuth.bearer(tokens, reader))).andExpect(status().isNotFound());
     }
 
     @Test

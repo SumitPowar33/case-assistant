@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react'
+import AccusedCopies from './AccusedCopies'
 import Enclosures from './Enclosures'
 import type { Enclosure } from './paperIndex'
 import NarrativeDraft from './NarrativeDraft'
@@ -83,6 +84,8 @@ export default function FinalReport({ firId, me, text, victimProtected }: { firI
         {status === 'approved' && d?.submitted_by === me && <button type="button" onClick={() => void step(() => send(`/firs/${firId}/final-report/sign`, 'POST', null))}>{t('fr.sign')}</button>}
       </section>
       {enclosures.length > 0 && <Enclosures list={enclosures} />}
+      {/* keyed by the state of the report: what was opened before a signature is read again after it */}
+      <AccusedCopies key={status} firId={firId} onChanged={() => setVersion((v) => v + 1)} />
       <section aria-labelledby="fr-history">
         <h2 id="fr-history">{t('fr.history')}</h2>
         <ul className="plain">{events.map((e, i) => (

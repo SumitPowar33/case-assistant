@@ -91,7 +91,8 @@ test('a signed report shows who signed it, and a refusal from the server is show
   render(<FinalReport firId="f1" me="u1" text="Fictional FIR text" victimProtected={false} />)
   expect(await screen.findByText('Signed')).toBeTruthy()
   expect(screen.getByText(/SI Fictional/)).toBeTruthy()
-  expect(screen.queryByRole('button')).toBeNull()
+  // nothing changes a signed report; the one button opens the accused's copies of it
+  expect(screen.queryAllByRole('button').map((b) => b.textContent)).toEqual(['Open the copies and the parts left out'])
   cleanup()
   stub({ ...base, draft: draft('draft') }, { status: 409, body: { message: '2 gap(s) of the readiness check are open.' } })
   render(<FinalReport firId="f1" me="u1" text="Fictional FIR text" victimProtected={false} />)
@@ -115,4 +116,18 @@ test('the papers that go with the report are listed under it', async () => {
   stub({ ...base, enclosures: [{ kind: 'complaint', ref: null, detail: null, on_date: null, state: 'ok', note: null }] })
   render(<FinalReport firId="f1" me="u1" text="Fictional FIR text" victimProtected={false} />)
   expect(await screen.findByRole('heading', { name: 'Papers that go with the report (1)' })).toBeTruthy()
+})
+
+test('a request about the copies reads the report again, so its index of papers follows', async () => {
+  const request = { id: 'x1', label: 'W1', statement_recorded_at: '2026-11-02T04:30:00Z', passage: 'A fictional sentence to leave out.', ground: 'not_relevant', reason: 'Fictional reason.',
+    recorded_at: '2026-11-02T05:30:00Z', recorded_by_name: 'SI Fictional', withdrawn_at: null }
+  const calls = stub({ ...base, draft: draft('draft'), exclusions: [request], accused: [], signed: false, namesWithheld: false,
+    head: { fir_no: 1, fir_year: 2026, station: 'Fictional PS', io_name: null, io_rank: null, law: 'bnss', court: null } })
+  render(<FinalReport firId="f1" me="u1" text="Fictional FIR text" victimProtected={false} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Open the copies and the parts left out' }))
+  const reads = () => calls.filter((c) => c.url === '/api/firs/f1/final-report').length
+  await screen.findByText('A fictional sentence to leave out.')
+  const before = reads()
+  fireEvent.click(screen.getByRole('button', { name: 'Take back this request' }))
+  await vi.waitFor(() => expect(reads()).toBeGreaterThan(before))
 })
