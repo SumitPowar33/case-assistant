@@ -16,6 +16,34 @@ Baseline on the branch (1cbfa6e): all 8 suites PASS.
 4. A translation goes into a copy only when the officer asks, only if checked by the signing, only once every standing request on a translated statement has its words marked, and not where another statement's left-out words stand in the original. The officer is told why one was left out. A protected case or a masked person: none.
 5. A copy recorded before words were marked is warned about. Case team only; another case's request is 404.
 
+**Done** (decisions 77 to 79). Criteria 1 to 5 are met.
+- Reviewer's items: the heading is "Final report under CrPC 173" for a CrPC case; the court paper card's line no longer cites a section (11 languages); `accused_copy_given.person_id` has its index (V80).
+- Under each standing request on a statement with a checked translation: the marked words, or "Not yet marked in the English translation", and a side form to mark them (select in the translation, as for the statement). A tick "Add the checked English translations of statements" stands under "Prepare a copy" (off by default). The note to the Magistrate shows the English words too. Outside the paper the officer is told what was not searched in English and why a translation was left out.
+- A fault the browser test caught before commit: the new side form stayed open over the page after saving; it now closes.
+
+**Touched:** `POST /api/firs/{id}/final-report/exclusions/{exclusionId}/translation` (new; case team, as the other writes); `GET .../exclusions` adds `translation` per request, `translationWords`, `translated`; `GET .../copies/{personId}?translations=true` adds per statement `translation`, `translation_checked_at`, `translation_checked_by_name`, and `translationUnmarked`, `translationsLeftOut`; `parts_asked_after` also counts a request whose translation words were marked after the copy. Migration V80 (`translation_exclusion`, kept as written; index). No permission, pack file or AI prompt changed; no AI call added. Screens: Final report part (`AccusedCopies.tsx`, new `TranslationWords.tsx`, `FinalReport.tsx`).
+
+**Tests:** `test_translation_exclusion.py` (database, 10), 6 in `AccusedCopyApiTest`, 6 in `AccusedCopies.test.tsx`, 1 line in `FinalReport.test.tsx`, a second browser test in `tests/e2e/test_accused_copies.py`; `MigrationTest` expects V80.
+- `scripts/test-all.sh` on the final code: all 8 PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser). After that run only one web test gained lines; the web suite (979 passed, 1 skipped), lint, build and repo rules were run again and pass.
+- Core 99.27% lines / 98.43% branches (gates 98 / 96; `AccusedCopyController` 100% / 100%). Web 99.98% statements / 98.14% branches / 99.48% functions (gates 99 / 96 / 97; `AccusedCopies.tsx` 100% / 99.36%). Gateway 99% (gate 98). No gate raised.
+- Screenshots at 1280 and 390 px looked at (`accused-translation-*.png`): same card, chips and side form as the rest of the part; no board shows this, so no difference to a board to note. The tick box sits close to its words (left to the UI design session).
+
+**Left of item 18:** the other papers inside a copy (question 1 of session 153); each state's own form layout.
+
+**Skipped / not checked:** the nine other languages' new texts are drafts, Hindi and Marathi included; `scripts/mutate_legal_sql.py` (reviewer's item 4) and the mutation run on V80 were not run; vitest 5 (item 5) not started; a copy record still does not say whether the translation was in the copy; a wrong marking is undone only by taking the request back and asking again.
+
+**Open risks:** a translation of another statement that says the same thing in other English words is not found (as a paraphrase in an original is not); words left out of a statement that has no translation are not known in English, so a translation of another statement or the report may carry them; a statement made in English and repeated in the report in Marathi likewise.
+
+**For the breaker**
+1. The translation gate in `AccusedCopyController.copy` (`why`): any way a translation reaches a copy while some left-out words are in it: a request on an untranslated or English statement, one taken back and asked again (its markings do not carry over), two statements of one witness, a translation checked after the signing.
+2. The marking itself: ten unrelated characters satisfy "marked" and let the translation in. Should a marking be checked in any other way, or shown more strongly to the officer before printing?
+3. Markings are cut from every text of a copy (report, FIR, index, other statements): over-withholding by a very common phrase; `fold` and letter case on English; overlap with `[withheld]` itself.
+4. `translation_exclusion_check` (V80): withdrawal and marking at the same moment, another case's request, access for moved IO, acting SHO, SP; a protected case or masked person after a translation was saved (list answer logs the read).
+5. `parts_asked_after` with the lateral union: markings before and after signing, on the day of a copy, request taken back.
+
+**Questions for Sumit** (session 156)
+1. May the checked English translation go into the accused's copy at all? BNSS 230 speaks of the statements as recorded; the translation is the app's addition. Default now: only when the officer ticks it, marked as a translation with "the statement as recorded above is the record".
+
 ## Tonight 2 Dec 2026 (night of 2 to 3 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 153, started 21:05 IST)
@@ -338,6 +366,9 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 74. **An FIR import is not undone once any section was added to one of its FIRs afterwards** (session 153). Reverse it only together with saying what should happen to the added section.
 75. **A copy record is warned about when words were asked to be left out after the signing on the day of the copy** (session 154): the app keeps only the day, so which came first is not known. Reverse it by warning only for later days (a copy that held the words may then show nothing).
 76. **The Final report screen's list of papers cites the law of the case** (session 155): CrPC 173(5), (7), 161 and 173(2)(i)(h) for an FIR registered before 1 July 2024 (India time). The wording is from memory; a prosecutor should confirm it. Reverse it by asking for BNSS citations on screen.
+77. **A checked translation goes into an accused's copy only when the officer ticks it** (session 156, question 1 of session 156; replaces "no translation" in decision 66). It must have been checked by the signing, and it is printed under the statement, which stays the record. Reverse: remove the tick and never add translations (the marking would stay, to keep English words out of the report).
+78. **No translation is added while words of any request on a translated statement are not marked, nor where another statement's left-out words stand in the original** (session 156). Until then the English words are not known. Reverse: check each statement's own requests only.
+79. **A marking of translation words is kept as written and has no taking back of its own** (session 156, V80). A wrong one is undone by taking the request back and asking again. Reverse: add a withdrawal with a reason.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
@@ -492,7 +523,6 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
-In progress: item 18 (checked statement translations in the accused's copies) (session 156, started 21:05 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
@@ -518,6 +548,7 @@ Done in session 131 (25 Nov, 02:05 IST scheduled run, last of the night, Sumit a
 Done in session 130 (24 to 25 Nov, scheduled run, Sumit away): item 18, third paper: the BNSS 94 notice printed in the court format from the Notices part (web only).
 Done in session 129 (24 Nov, scheduled run, Sumit away): item 18, second paper: the seizure memo printed from the Property screen (web only).
 Done in session 128 (24 Nov, 02:05 IST scheduled run, last of the night, Sumit away): item 18, first paper: the arrest memo printed in the court format (no migration, web only).
+Done in session 156 (3 Dec, 21:05 IST scheduled run, Sumit away): item 18 left-over: checked translations of statements in the accused's copies (V80, decisions 77 to 79); the CrPC headings of the Final report part.
 Done in session 134 (26 Nov, scheduled run, last of the night, Sumit away): item 15 left-overs: officer gender (admin-set), the woman-officer check and the child's one recorded statement reused (V71).
 Done in session 148 (30 Nov to 1 Dec, 23:35 IST scheduled run, Sumit away): item 14 (plan section 3): the on-premises model provider `local` and a hand-run scoring of a real model on the Ask the case file set; item 13b: the chain of custody of every item on the case's Evidence part (decisions 59 to 61).
 Done in session 149 (1 Dec, 02:05 IST scheduled run, last of the night, Sumit away): item 15 left-over: the station's general diary entries listed on the 112 screen (decision 62); tests for older code and the first mutation run on the database rules of V64 to V76; a small fault of the account unlock fixed.
