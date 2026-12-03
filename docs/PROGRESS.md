@@ -44,6 +44,36 @@ Baseline on the branch (1cbfa6e): all 8 suites PASS.
 **Questions for Sumit** (session 156)
 1. May the checked English translation go into the accused's copy at all? BNSS 230 speaks of the statements as recorded; the translation is the app's addition. Default now: only when the officer ticks it, marked as a translation with "the statement as recorded above is the record".
 
+### Breaker (session 157, started 23:35 IST)
+Baseline on the builder's head (2534365): all 8 suites PASS.
+
+**Attacked:** the builder's five points (the translation gate in `AccusedCopyController.copy`, the marking, markings cut from every text, `translation_exclusion_check` and who may write, `parts_asked_after`); very long input on the new marking and on the older request route; user text reaching Java patterns elsewhere; the CrPC headings.
+
+**Broke and fixed** (each had a failing test first)
+1. **A long left-out part broke every accused's copy of the case** (500, `StackOverflowError`): a request may hold 20,000 characters, and the search was one pattern of a word and a gap at a time, which overran the stack at a few thousand words (a request from session 150, and tonight's markings). `fold` now reads a run of spaces or line ends as one space and a part is searched as one literal. Tests `aLongPartIsTakenOutAndTheCopyIsStillPrepared`, `everyKindOfSpaceAndLineEndReadsAsOneAndTheMarkEndsOnTheLastWord`.
+2. **A translation went into a copy while the English words of a request were unknown**: where the request stood on a statement not made in English with *no* checked translation, other translations were added and the officer was not told. Such a statement now holds translations back and is named in the alert, like an unmarked translation (decision 80). Test `noTranslationIsAddedWhileAStatementWithNoCheckedTranslationHasWordsAskedToBeLeftOut`; the alert and the "not added" reason are reworded in 11 languages (one line of `test_accused_copies.py` follows the new words).
+3. **One crafted "sections" cell broke an FIR import file's check** (500, the same stack overflow, a few thousand `(a)` clauses): at most 10 clauses are read as a section; more is kept as `Other` with the usual warning. Test `aSectionsCellWithThousandsOfClausesIsKeptAsOtherAndDoesNotBreakTheCheck`.
+
+**Held:** the marking route (no token, outsider, another station's IO, front desk, another case's request, unknown id, a request taken back, blank, hidden characters, words not in the translation; already covered by the builder's tests); a request taken back and asked again starts unmarked; a translation checked after the signing never enters; protected case or masked person: no translation, the list read is logged; markings cut from every text (over-withholding only, never the other way); `parts_asked_after` before, on and after the day of a copy. A marking and a taking back at the same instant could leave a marking on a request taken back (read nowhere, harmless; not changed). No AI call, permission or pack change tonight.
+
+**Scans:** `npm audit` shipped packages 0; development only 23 (2 low, 13 moderate, 5 high, 3 critical), needing vitest 5 or a newer Stryker, not changed. `pip-audit`: the gateway's packages clean; pytest 8.3.4 (development) as before. gitleaks could not be installed tonight (no route to the Go module proxy); a pattern search for keys and private keys over the tree and the whole git history found none.
+
+**Tests:** `scripts/test-all.sh` on the final production code: all 8 PASS. Two core tests of the space reading were added afterwards; `mvn verify` and the repo rules were run again and pass. Core 99.27% lines / 98.44% branches (gates 98 / 96; `AccusedCopyController` 100% / 100%, `FirImport` 100% / 99.35%). Web 99.98% statements / 98.14% branches / 99.48% functions (gates 99 / 96 / 97). Gateway 99% (gate 98). No gate raised.
+
+**Built on the item:** nothing beyond the fixes. Item 18's rest waits for question 1 of session 153 and the states' form layouts; the small left-over (a copy record saying whether the translation was in it) needs a migration and was not started.
+
+**Skipped / not checked:** the reworded texts are drafts in the nine other languages, Hindi and Marathi included; no new screenshot (words only, no layout change; the browser test passes); mutation runs not run.
+
+**Open risks:** where a unit has no AI translation, a request on an untranslated statement keeps every translation out of the copies (the copy without translations is still prepared); words said in other English words are still not found; ten unrelated characters still count as a marking (the officer's own check; not changed).
+
+**For the reviewer**
+1. `fold`'s new space reading (`AccusedCopyController`): it changes how every left-out part is searched.
+2. Decision 80 and its alert wording.
+3. Court papers of a CrPC case still print "BSA 63(4) certificates" in the index and "(identity protected, BNS 72)" for a masked person (question 1 below).
+
+**Questions for Sumit** (session 157)
+1. On the papers of an FIR registered before 1 July 2024, should the electronic-record certificate be cited as Evidence Act 65B(4) and the identity protection as IPC 228A, instead of BSA 63(4) and BNS 72? Default now: left as they are until a prosecutor says.
+
 ## Tonight 2 Dec 2026 (night of 2 to 3 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 153, started 21:05 IST)
@@ -369,6 +399,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 77. **A checked translation goes into an accused's copy only when the officer ticks it** (session 156, question 1 of session 156; replaces "no translation" in decision 66). It must have been checked by the signing, and it is printed under the statement, which stays the record. Reverse: remove the tick and never add translations (the marking would stay, to keep English words out of the report).
 78. **No translation is added while words of any request on a translated statement are not marked, nor where another statement's left-out words stand in the original** (session 156). Until then the English words are not known. Reverse: check each statement's own requests only.
 79. **A marking of translation words is kept as written and has no taking back of its own** (session 156, V80). A wrong one is undone by taking the request back and asking again. Reverse: add a withdrawal with a reason.
+80. **A statement not made in English with no checked translation also holds translations back** while words are asked to be left out of it (session 157; widens decision 78): its English words are not known either. Reverse: count only statements that have a checked translation (the officer would then not be told).
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
@@ -523,7 +554,6 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
-In progress: item 18, the breaker on the translations in the accused's copies (session 157, started 23:35 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
