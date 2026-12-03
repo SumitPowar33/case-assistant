@@ -47,3 +47,10 @@ test('the answer links only the screens it names that were sent; none named is m
   expect(checkHelp('Press the button.', m)).toMatchObject({ kind: 'unsourced', screens: [] })
   expect(checkHelp(`${NOT_IN_APP} [S1]`, m)).toMatchObject({ kind: 'notInApp', screens: [] })
 })
+
+test('with no screen open and no texts picked, the request says nothing of either', () => {
+  const sent = helpPrompt('  Fictional question  ', [{ tag: 'S1', href: '/fictional', name: 'Fictional screen', about: 'Fictional use' }], '/elsewhere')
+  expect(sent).toContain('[S1] Fictional screen: Fictional use')
+  expect(sent).not.toContain('open now')
+  expect(sent).not.toContain('Texts shown')
+})
