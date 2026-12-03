@@ -338,7 +338,55 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
 | (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
-| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; **next** money holds, then notice replies | `ui/design-20261202` |
+| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; **next** court calendar, then the district view and supervisor review | `ui/design-20261203` |
+
+### 3 Dec 2026: (g) Remaining screens, part 3: money holds and notice replies
+Branch `ui/design-20261203` from `ui/design-20261202` (areas c to f and parts 1 and 2 of g, their PRs not yet merged
+into `setup/seed`), with `setup/seed` merged in; this PR carries all of them and tonight's screens. Looked at both
+screens as IO at 1440 and 390 px on the demo case with three more fictional online-fraud FIRs (one not reported on
+1930, two with a hold and a BNSS 106 freeze, one of them overdue) and four late fictional BNSS 94 notices to three
+addressees (one partly answered, one with a follow-up drafted) (`docs/design/shots/2026-12-03/before-*`, `after-*`).
+
+What was weak:
+1. Phone, both screens: plain tables cut off at the right. The money holds' Freezes column (the one with the red
+   report) was a 50 px sliver with one word to a line; the notice replies' Follow-up button was half hidden.
+2. Money holds: no card; "Moved out: Rs / 42,000" broke the amount from "Rs"; the freezes list started lower than the
+   other cells (list margin); a freeze with its report overdue looked like one already reported; a late 1930 report
+   was as grey as an on-time one.
+3. Notice replies: each card said the addressee three times (h2, the line under it, the table caption), with three
+   different gaps; the columns were a different width in each card, so nothing lined up down the page; "Draft a
+   follow-up" broke over two lines in one card and not in the others; the link to the Notices part ran on after the
+   draft note.
+4. Empty states: one bare muted line on the ground (not the `p.empty.card` of the other station screens).
+
+What changed (`index.css` "station screens" and the phone block; DESIGN.md "Station screens"; markup: `MoneyHolds.tsx`
+`table.cards holds` with each cell's column as its `data-label`, the case's state line `hold-state`, the freezes
+`ul.freezes` with `crit`/`warn` on a freeze still waiting; `NoticeReplies.tsx` each group `section.late-group`,
+`table.cards replies` with `data-label`s, the caption `visually-hidden` (the table keeps its name for screen readers
+and tests), the late line `late-by`, the link under the draft note in a `.sub`; both empty lines `p.empty.card`; no
+text, label, role or behaviour changed):
+- Money holds: a card table with set column widths; the money on one line per amount; each freeze a sunken box with a
+  red, amber or grey edge; a late 1930 report and a late "minutes after" in red; on a phone labelled cards, the
+  freezes full width under their column name.
+- Notice replies: one card per addressee with the name and "n late" in its head and the table flush under a hairline;
+  the same fixed columns in every card; the chip and days late one semibold line; the follow-up a brand-text button
+  that never breaks; on a phone the head on the ground and one card per notice, the button full width.
+
+Tests: `scripts/test-all.sh` all PASS before (baseline, 8 of 8 suites) and after (see the PR); `test_layout.py`,
+`test_phone.py`, `test_money_holds.py` and `test_notice_replies.py` among the e2e; coverage gates unchanged; no test
+changed.
+
+Skipped / not checked: "1 accounts" and "reply(ies)" are texts of the 11 language files, not changed tonight (see the
+question); the demo case's own 1930 line reads "6304 minutes after the information" (the demo's report is days after
+its complaint), now red; English only, the Indian-script screens not looked at by eye.
+
+Next: (g) continued: the court calendar, then the district view and the supervisor review.
+
+Questions for Sumit:
+1. Money holds says "1 accounts" and notice replies "1 reply(ies)", "2 notice(s)". May the next session write proper
+   singular and plural texts in all 11 languages (a text change, not only a look)?
+2. A 1930 report made after its due time now shows "180 minutes after the information" in red. Is red right for a
+   report already made late, or should red stay only for what still needs doing (amber or grey for this)?
 
 ### 2 Dec 2026: (g) Remaining screens, part 2: the 112 events and the custody clock
 Branch `ui/design-20261202` from `ui/design-20261201` (areas c to f and part 1 of g, their PRs not yet merged into

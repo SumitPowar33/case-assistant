@@ -137,7 +137,7 @@ phone; 20 px between the cards of a screen.
   chooses the language before signing in, on a phone too. The demo chip sits under the card.
 - An error is the usual red message box inside the card, above the button.
 
-## Station screens (front desk, a complaint, the live board; `index.css` "station screens")
+## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies; `index.css` "station screens")
 - Front desk: the page head has "Take a complaint" at its right as the screen's one filled button (full width under the
   words on a phone); "On duty now" is a card; the open complaints are a `table.cards` straight on the ground (no card
   around the card); no open complaint is one muted, centred line in a card (`p.empty.card`).
@@ -164,6 +164,18 @@ phone; 20 px between the cards of a screen.
   labels over their lists (full width, one to a row, on a phone). The general diary is a card with its `table.cards`.
 - Custody clock (`#/custody`): a `table.cards` (cards on a phone, each field labelled); a time past its limit (past the
   24 hours, chargesheet day overdue) is red and semibold under its date; none in custody is `p.empty.card`.
+- Money holds (`#/money-holds`, no board): a `table.cards holds` (cards on a phone); columns Case 15 %, 1930 report
+  24 %, Money 11 rem (so "Held by banks: Rs 15,000" stays on one line), Freezes the rest. Under the case its chip and
+  "n waiting" on one 13 px line; a 1930 report made after its due time says so in red. Each freeze (`ul.freezes`) is a
+  sunken box (`--surface-2`) with a 3 px edge: red while its report to the Magistrate is overdue, amber while it waits,
+  grey once reported or released; its last line (the report) in `--text-2`. On a phone the freezes take the card's whole
+  width with their column name above them. None open is `p.empty.card`.
+- Notice replies (`#/notice-replies`, no board): one card per addressee (`section.late-group`): its name (h2) and "n
+  late, the oldest n days" (13 px `--muted`) in the head, a hairline, then the table flush with the card's edges; the
+  table's caption is read by screen readers only (the head says it). Fixed columns (Case 17 %, Notice 36 %, Reply 24 %,
+  Follow-up the rest) so the cards line up down the page. The chip and "n days late" on one semibold line; "Draft a
+  follow-up" a secondary button with brand text, never broken; "Open the Notices part" on its own line under the draft
+  note. On a phone the card goes: the head on the ground, the rows the usual cards, the button full width.
 
 ## Boards and screens
 
