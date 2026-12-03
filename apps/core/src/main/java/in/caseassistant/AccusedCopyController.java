@@ -9,7 +9,6 @@ import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,8 +40,8 @@ import org.springframework.web.server.ResponseStatusException;
  *
  * <p>Where the statement has a checked English translation (V52), the officer marks in it the words that say the same
  * (V80); they are taken out of every text of a copy as well. The translation itself goes into a copy only when asked for,
- * only if it was checked by the signing, only once every standing request on every translated statement of the case has
- * words marked (until then the English words are not known, so no translation can be searched for them), and not where
+ * only if it was checked by the signing, only once every standing request on every statement of the case not made in
+ * English has words marked in its checked translation (until then the English words are not known, so no translation can be searched for them), and not where
  * words asked to be left out of another statement stand in this one: those are not marked in its translation.
  *
  * <p>A copy is prepared only from a signed report, and holds the case as it stood at its signing: what is recorded later
@@ -340,11 +339,12 @@ class AccusedCopyController {
         } else {
             var parts = Stream.concat(standing.stream(), marked.stream()).map(e -> anySpacing((String) e.get("passage"))).toList();
             var done = marked.stream().map(m -> m.get("exclusion_id")).collect(Collectors.toSet());
-            // statements with a translation in which a standing request has no words marked yet: nothing was searched for them in English
+            // statements not in English where a standing request has no words marked in a checked translation (none made yet
+            // included): its English words are not known, so nothing was searched for them in English
             var open = standing.stream().filter(e -> !done.contains(e.get("id"))).map(e -> e.get("statement_id")).collect(Collectors.toSet());
             unmarked.addAll(db.sql("""
-                    select s.id, p.label from witness_statement s join person p on p.id = s.person_id join statement_translation t on t.statement_id = s.id
-                    where s.fir_id = ?""").param(firId).query().listOfRows().stream().filter(r -> open.contains(r.get("id")))
+                    select s.id, p.label from witness_statement s join person p on p.id = s.person_id
+                    where s.fir_id = ? and s.language <> 'en'""").param(firId).query().listOfRows().stream().filter(r -> open.contains(r.get("id")))
                     .map(r -> (String) r.get("label")).toList());
             var cleanReport = without(paper, parts);
             var cleanFir = without(fir, parts);
@@ -407,8 +407,8 @@ class AccusedCopyController {
     }
 
     /**
-     * No hidden characters, one Unicode form (NFKD, a letter with its marks at a time), plain digits, quote marks and
-     * dashes: the same words typed on another keyboard compare as the same. Decomposed, never composed, so words copied
+     * No hidden characters, one Unicode form (NFKD, a letter with its marks at a time), a run of spaces or line ends as
+     * one space, plain digits, quote marks and dashes: the same words typed on another keyboard compare as the same. Decomposed, never composed, so words copied
      * out of a text are still found in it.
      */
     static Folded fold(String text) {
@@ -431,6 +431,10 @@ class AccusedCopyController {
                 }
             }
             for (char each : Normalizer.normalize(letter, Normalizer.Form.NFKD).toCharArray()) {
+                if (space(each) && !out.isEmpty() && out.charAt(out.length() - 1) == ' ') {
+                    to.set(to.size() - 1, end);
+                    continue;
+                }
                 out.append(plain(each));
                 from.add(start);
                 to.add(end);
@@ -439,7 +443,13 @@ class AccusedCopyController {
         return new Folded(out.toString(), from.stream().mapToInt(Integer::intValue).toArray(), to.stream().mapToInt(Integer::intValue).toArray());
     }
 
+    /** A space or line end of any kind, as {@link #SPACES} knows them. */
+    private static boolean space(char c) {
+        return Character.isSpaceChar(c) || (c >= '\t' && c <= '\r') || c == 0x85;
+    }
+
     private static char plain(char c) {
+        if (space(c)) return ' ';
         if (Character.isDigit(c)) return (char) ('0' + Character.digit(c, 10));
         if ("\u2018\u2019\u201A\u201B\u02BC\u2032".indexOf(c) >= 0) return '\'';
         if ("\u201C\u201D\u201E\u201F\u2033".indexOf(c) >= 0) return '"';
@@ -449,9 +459,9 @@ class AccusedCopyController {
 
     /** The words of a part, wherever they stand: any run of spaces or line ends between them, in either letter case. */
     static java.util.regex.Pattern anySpacing(String passage) {
-        String words = Arrays.stream(SPACES.split(trimmed(fold(passage).text()))).map(java.util.regex.Pattern::quote).collect(Collectors.joining("\\s+"));
-        return java.util.regex.Pattern.compile(words, java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE
-                | java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
+        // one literal, since the spaces are folded: a pattern of a word and a gap at a time overran the stack on a long part
+        return java.util.regex.Pattern.compile(trimmed(fold(passage).text()),
+                java.util.regex.Pattern.LITERAL | java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE);
     }
 
     /** A copy of an answer (maps, lists and values) with every part taken out of every text in it. */

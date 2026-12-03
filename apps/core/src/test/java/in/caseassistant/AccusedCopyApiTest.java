@@ -894,4 +894,48 @@ class AccusedCopyApiTest {
         takeBack(io, x, "Fictional reason to take it back").andExpect(status().isCreated());
         assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isZero();
     }
+
+    @Test
+    void aLongPartIsTakenOutAndTheCopyIsStillPrepared() throws Exception {
+        // a whole long statement may be asked for: 3,900 words, within the 20,000 characters taken
+        String longSaid = "काळ ".repeat(3900) + "संपले.", longEnglish = "dark ".repeat(3900) + "end.";
+        UUID s = marathi(witness, longSaid, longEnglish);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        mark(io, asked(s, longSaid), longEnglish).andExpect(status().isCreated());
+        var c = copy(true);
+        assertThat(of(c, "W1").get("text").asText()).isEqualTo("[withheld]");
+        assertThat(of(c, "W1").get("translation").asText()).isEqualTo("[withheld]");
+    }
+
+    @Test
+    void noTranslationIsAddedWhileAStatementWithNoCheckedTranslationHasWordsAskedToBeLeftOut() throws Exception {
+        UUID untranslated = marathi(witness, MARATHI, null);
+        UUID second = person(fir, "witness", "W2", "Fictional Witness Two", false);
+        marathi(second, "दुसरे काल्पनिक विधान येथे आहे.", "Another invented account. " + ENGLISH_PART);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        String x = asked(untranslated, MARATHI_PART);
+        // the English words of the request are not known, so no translation can be searched for them
+        var c = copy(true);
+        assertThat(why(c)).containsExactly("W2 other_not_marked");
+        assertThat(of(c, "W2").get("translation").isNull()).isTrue();
+        assertThat(c.toString()).doesNotContain("Quill");
+        assertThat(c.get("translationUnmarked").toString()).isEqualTo("[\"W1\"]");
+        assertThat(copy(false).get("translationUnmarked").toString()).isEqualTo("[\"W1\"]");
+        // translated and marked (also after the signature), the other translation goes in without those words
+        translated(untranslated, ENGLISH);
+        mark(io, x, ENGLISH_PART).andExpect(status().isCreated());
+        var after = copy(true);
+        assertThat(why(after)).containsExactly("W1 after_signing");
+        assertThat(of(after, "W2").get("translation").asText()).isEqualTo("Another invented account. [withheld]");
+    }
+
+    @Test
+    void everyKindOfSpaceAndLineEndReadsAsOneAndTheMarkEndsOnTheLastWord() {
+        var parts = List.of(AccusedCopyController.anySpacing("red van near the gate"));
+        // tab, line tabulation, form feed, carriage return, next line (U+0085), line separator, wide and no-break spaces, in runs
+        assertThat(AccusedCopyController.cut("a red\t\u000B van\f\rnear\u0085\u2028the \u00a0\u3000gate  b", parts)).isEqualTo("a [withheld]  b");
+        assertThat(AccusedCopyController.cut(" \t red van near the gate\n", parts)).isEqualTo(" \t [withheld]\n");
+        // a control character that is no space keeps the words apart, as it did before
+        assertThat(AccusedCopyController.cut("red\u0001van near the gate", parts)).isEqualTo("red\u0001van near the gate");
+    }
 }

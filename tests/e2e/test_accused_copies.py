@@ -243,7 +243,7 @@ def test_the_io_marks_the_words_in_the_checked_translation_and_adds_it_to_the_co
             prepare = card.get_by_role("button", name="Prepare the copy for A1 Fictional Account Holder Demo")
             prepare.click()
             paper = page.get_by_role("article", name="Copy for the accused, paper")
-            expect(card.get_by_role("alert").filter(has_text="not yet marked in its English translation")).to_be_visible()
+            expect(card.get_by_role("alert").filter(has_text="not yet marked in a checked English translation of it")).to_be_visible()
             expect(paper).to_contain_text("Mrs Quill")   # the report's English words are unknown until marked
             expect(paper).not_to_contain_text("Then I went home.")
 
