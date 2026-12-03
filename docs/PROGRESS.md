@@ -74,6 +74,51 @@ Baseline on the builder's head (2534365): all 8 suites PASS.
 **Questions for Sumit** (session 157)
 1. On the papers of an FIR registered before 1 July 2024, should the electronic-record certificate be cited as Evidence Act 65B(4) and the identity protection as IPC 228A, instead of BSA 63(4) and BNS 72? Default now: left as they are until a prosecutor says.
 
+### Reviewer (session 158, started 02:05 IST)
+The Breaker entry was there. Baseline on f65893a: all 8 suites PASS (588 core tests; core 99.27% lines / 98.44% branches). PostgreSQL, the role, both databases, the packages and nginx were set up in a fresh container; nothing in the repository changed for that. `add_repo` was not offered; the clone was there and `git fetch` and `git push` worked.
+
+**Reviewed:** the night's diff (1cbfa6e..f65893a, 26 files), starting with the breaker's three points: the space reading in `fold`, V80, the translation gate of `AccusedCopyController.copy`, the new side form, the `FirImport` pattern, the Hindi and Marathi texts.
+1. `fold`'s space reading: read with its tests; no new fault.
+2. Decision 80 and its alert: the Hindi and Marathi texts read well as drafts. One fault in the gate (1 below).
+3. BSA 63(4) and BNS 72 on CrPC court papers: not changed; it is question 1 of session 157.
+
+**Fixed** (2; each test seen failing first)
+1. **A witness with no label broke every accused's copy of the case** (500, `NullPointerException`) once words of their statement, not made in English, were asked to be left out and not yet marked. The same would happen where left-out words stood in an unlabelled witness's statement (older line). The officer's lines now name such a person "—". `AccusedCopyApiTest.aWitnessWithNoLabelDoesNotBreakTheCopies`.
+2. **A refused marking of translation words gave its reason where the officer could not see it:** on the part's own error line, behind the open side panel (on a phone the panel covers the whole screen). The reason is now shown inside the form. `AccusedCopies.test.tsx` "a refused marking keeps the typed words and shows why". Found by reading the style sheet; no screenshot taken.
+
+**Tests added:** web: a freeze report not yet due and a release with no reason (`Freezes.test.tsx`); an app-help request with no open screen and no texts (`appHelp.test.ts`).
+
+**Mutation check of the database rules** (not part of `test-all`): V80, 13 of 13 changes noticed. `mutate_legal_sql.py` was not run.
+
+**Docs:** TESTING.md (V80 mutation result). README, PLAN and ARCHITECTURE: nothing of tonight's makes them wrong.
+
+**Tests:** `scripts/test-all.sh` on the final code:
+- PASS repo rules, packs, typing engine, AI gateway, web (tests, coverage gate, lint, build), database rules, core, browser.
+- Counts: repo rules + packs 82 / 82, typing engine 77 / 77, gateway 254 / 254, web 981 / 982 (1 runs only with a real model), database rules 493 / 493, core 589 / 589, browser 71 / 71.
+- Core 99.27% lines / 98.44% branches (gates 98 / 96; `AccusedCopyController` 100% / 100%). Web 99.99% statements / 98.23% branches / 99.49% functions (gates 99 / 96 / 97; the one statement missed is in `Readiness.tsx`). Gateway 99% (gate 98). No gate raised (nothing rose 2 points).
+
+**Nothing further built on the item:** the small left-over (a copy record saying whether the translation was in it) needs a migration and screen texts in 11 languages; too much to start with a 23-minute test run left to fit before 4:00.
+
+**For tomorrow's builder**
+1. Other side forms still put a refusal behind the open panel: "Take back this request" in `AccusedCopies.tsx`, the forms of `CopiesGiven.tsx`, and probably others that use `.record-form` inside `<details>` with an error line outside. One shared way (as `Forms.tsx` or the new `TranslationWords.tsx`) is worth checking in the browser.
+2. A copy record does not say whether the translation was in the copy (item 18 left-over; needs a migration).
+3. `scripts/mutate_legal_sql.py` on the legal numbers added since V64 (still not run).
+4. Development dependencies still need vitest 5 or a newer Stryker; shipped packages have no known advisory. gitleaks was not run on 3 Dec (breaker could not install it).
+
+**Blocked:** item 18's other papers inside a copy (question 1 of session 153); each state's own form layout (needs the state); real models' download and scoring (deployment); more Maharashtra playbooks (a reviewer).
+
+**Decisions taken for Sumit:** tonight's are 77 to 80 below; the reviewer took none.
+
+**Questions for Sumit** (session 158): none new. Still unanswered, most important first: (1) may the checked English translation go into the accused's copy at all (session 156)? (2) on a CrPC case, should court papers cite Evidence Act 65B(4) and IPC 228A instead of BSA 63(4) and BNS 72 (session 157)? (3) should the app print its other papers into each accused's copy (session 153)? Also the question of session 151 and the two of session 150.
+
+### Tonight in short (3 to 4 Dec: sessions 156, 157 and 158)
+- Session 156 (21:05, builder): on a statement with a checked English translation the officer marks the words that say the same as a request to leave words out; they are cut from every copy, and the translation can be added to a copy (V80); CrPC cases are no longer headed BNSS 193.
+- Session 157 (23:35, breaker): 3 faults fixed: a long left-out part broke every copy; a translation went in while some English words were unknown; one crafted "sections" cell broke an FIR import check.
+- Session 158 (02:05, reviewer): 2 faults fixed: an unlabelled witness broke every copy; a refused marking's reason was hidden behind the side form.
+- Tests: all 8 suites PASS; core and web coverage level or up against last night; no gate raised.
+- Next: the side-form errors, then item 18's left-over (the copy record and the translation), or the first unblocked item under Next.
+- UI design pull requests waiting for Sumit's merge: #8 to #14. #14 (`ui/design-20261203`) contains all the earlier ones and merges cleanly with tonight's code.
+
 ## Tonight 2 Dec 2026 (night of 2 to 3 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 153, started 21:05 IST)
@@ -299,6 +344,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 | 30 Nov to 1 Dec | not counted | not counted | not counted | not counted | not counted | not counted | not counted | 99.11 / 98.16 | 99.99 / 98.04 | 99 | general diary list, local model, hand-overs | not counted |
 | 1 to 2 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 959 / 960 (1 runs only with a real model) | 477 / 477 | 564 / 564 | 70 / 70 | 99.15 / 98.22 | 99.98 / 98.09 | 99 | accused's copies (item 18 part) | 4 recent (session 150: 3, session 151: 1) |
 | 2 to 3 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 973 / 974 (1 runs only with a real model) | 483 / 483 | 578 / 578 | 70 / 70 | 99.27 / 98.41 | 99.98 / 98.15 | 99 | accused's copies: record of copies given (item 18 part) | 4 recent (sessions 150: 2, 151: 1, 153: 1) |
+| 3 to 4 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 981 / 982 (1 runs only with a real model) | 493 / 493 | 589 / 589 | 71 / 71 | 99.27 / 98.44 | 99.99 / 98.23 | 99 | accused's copies: checked translations of statements; CrPC headings (item 18 part) | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) |
+
+3 to 4 Dec against the night before: no drop (core line equal and branch +0.03, web statements +0.01 and branch +0.08, gateway equal; every suite has as many tests or more).
 
 2 to 3 Dec against the night before: no drop (core +0.12 / +0.19, web line equal and branch +0.06, gateway equal; every suite has as many tests or more). The first row did not count tests.
 
