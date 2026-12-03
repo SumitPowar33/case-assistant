@@ -2,6 +2,20 @@
 
 Working branch: `setup/seed` (open a PR to `master` when ready: https://github.com/SumitPowar33/case-assistant/pull/new/setup/seed)
 
+## Tonight 3 Dec 2026 (night of 3 to 4 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
+
+### Builder (session 156, started 21:05 IST)
+Baseline on the branch (1cbfa6e): all 8 suites PASS.
+
+**Item:** the reviewer's CrPC headings, then item 18's left-over (reached by priority 8 of the 16 Nov list): the checked translations of statements inside the accused's copies.
+
+**Acceptance criteria**
+1. On a case registered before 1 July 2024 the Final report part's heading cites the CrPC; the court paper card's line cites no wrong law.
+2. Where a statement has a checked translation, the case team marks in it, word for word, what says the same as a standing request; kept as written; the database refuses words not in the translation or on a request taken back.
+3. Marked words are taken out of every text of every accused's copy.
+4. A translation goes into a copy only when the officer asks, only if checked by the signing, only once every standing request on a translated statement has its words marked, and not where another statement's left-out words stand in the original. The officer is told why one was left out. A protected case or a masked person: none.
+5. A copy recorded before words were marked is warned about. Case team only; another case's request is 404.
+
 ## Tonight 2 Dec 2026 (night of 2 to 3 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 153, started 21:05 IST)
@@ -478,6 +492,7 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
+In progress: item 18 (checked statement translations in the accused's copies) (session 156, started 21:05 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
