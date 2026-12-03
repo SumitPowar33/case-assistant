@@ -36,7 +36,7 @@ export default function NoticeReplies() {
 
   const chase = (n: LateNotice) => {
     const link = <a href={`#/firs/${n.fir_id}/notices`}>{t('replies.open')}</a>
-    if (n.follow_up_status === 'draft') return <>{t('replies.draftWaiting')} {link}</>
+    if (n.follow_up_status === 'draft') return <>{t('replies.draftWaiting')}<div className="sub">{link}</div></>
     if (n.follow_up_id) return <>{t('replies.followSent', { time: fmt(n.follow_up_sent_at ?? '') })}<div className="sub">{t.code('notice.status', n.follow_up_status ?? '')} · {link}</div></>
     return <button type="button" onClick={() => followUp(n)} disabled={busy !== undefined}>{t(busy === n.notice_id ? 'replies.drafting' : 'replies.followUp')}</button>
   }
@@ -48,12 +48,12 @@ export default function NoticeReplies() {
         <p className="lede">{t('replies.intro')}</p>
       </div></div>
       {error && <p role="alert">{error}</p>}
-      {data && (groups.length === 0 ? <p className="empty">{t('replies.empty')}</p> : groups.map((g) => (
-        <section key={g.key} aria-label={g.addressee}>
+      {data && (groups.length === 0 ? <p className="empty card">{t('replies.empty')}</p> : groups.map((g) => (
+        <section key={g.key} aria-label={g.addressee} className="late-group">
           <h2>{g.addressee}</h2>
           <p className="sub">{t('replies.groupLine', { n: g.rows.length, days: g.oldest })}</p>
-          <div className="table-scroll"><table>
-            <caption>{t('replies.caption', { addressee: g.addressee, n: g.rows.length })}</caption>
+          <div className="table-scroll"><table className="cards replies">
+            <caption className="visually-hidden">{t('replies.caption', { addressee: g.addressee, n: g.rows.length })}</caption>
             <thead><tr>
               <th scope="col">{t('replies.colCase')}</th><th scope="col">{t('replies.colNotice')}</th>
               <th scope="col">{t('replies.colReply')}</th><th scope="col">{t('replies.colFollow')}</th>
@@ -62,15 +62,15 @@ export default function NoticeReplies() {
               const c = chip(n)
               return (
                 <tr key={n.notice_id}>
-                  <td><a href={`#/firs/${n.fir_id}/notices`}><strong>{t('fir.title', { no: n.fir_no, year: n.fir_year })}</strong></a>
+                  <td data-label={t('replies.colCase')}><a href={`#/firs/${n.fir_id}/notices`}><strong>{t('fir.title', { no: n.fir_no, year: n.fir_year })}</strong></a>
                     <div className="sub">{n.station}</div></td>
-                  <td>{t.code('notice.kind', n.kind)} · {t('replies.sent', { time: fmt(n.issued_at) })}
+                  <td data-label={t('replies.colNotice')}>{t.code('notice.kind', n.kind)} · {t('replies.sent', { time: fmt(n.issued_at) })}
                     <div className="sub">{t('replies.due', { date: n.reply_due_on })}</div>
-                    <div><span className={`chip ${c}`}>{t(c === 'c-crit' ? 'chip.critical' : 'chip.action')}</span> {t('replies.daysLate', { n: n.days_late })}</div></td>
-                  <td>{t.code('notice.status', n.status)}
+                    <div className="late-by"><span className={`chip ${c}`}>{t(c === 'c-crit' ? 'chip.critical' : 'chip.action')}</span> {t('replies.daysLate', { n: n.days_late })}</div></td>
+                  <td data-label={t('replies.colReply')}>{t.code('notice.status', n.status)}
                     {n.replies > 0 && n.last_reply_at && <div className="sub">{t('replies.lastReply', { n: n.replies, time: fmt(n.last_reply_at) })}</div>}
                     {n.items_asked > 0 && <div className="sub">{t('replies.missing', { n: n.items_missing, of: n.items_asked })}</div>}</td>
-                  <td>{chase(n)}
+                  <td data-label={t('replies.colFollow')}>{chase(n)}
                     {note?.id === n.notice_id && <p role={note.ok ? 'status' : 'alert'} className="sub">{note.text}</p>}</td>
                 </tr>
               )

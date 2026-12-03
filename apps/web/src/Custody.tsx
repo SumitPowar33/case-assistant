@@ -33,11 +33,11 @@ export default function Custody() {
   const due = (r: CustodyRow, c: Clock) => {
     if (c.stage === 'produce') {
       const m = c.left, abs = Math.abs(m), hm = { h: Math.floor(abs / 60), m: abs % 60 }
-      return <>{t('custody.produceBy', { time: fmt(r.produce_by) })}<div className="sub">{m < 0 ? t('custody.overHm', hm) : t('custody.leftHm', hm)}</div></>
+      return <>{t('custody.produceBy', { time: fmt(r.produce_by) })}<div className={m < 0 ? 'sub late' : 'sub'}>{m < 0 ? t('custody.overHm', hm) : t('custody.leftHm', hm)}</div></>
     }
     if (c.stage !== 'limit') return ''
     const n = c.left
-    return <>{t('custody.lastDay', { date: String(r.chargesheet_last_day) })}<div className="sub">{n < 0 ? t('dash.overdue', { n: -n }) : n === 0 ? t('dash.today') : t('dash.daysLeft', { n })}</div></>
+    return <>{t('custody.lastDay', { date: String(r.chargesheet_last_day) })}<div className={n < 0 ? 'sub late' : 'sub'}>{n < 0 ? t('dash.overdue', { n: -n }) : n === 0 ? t('dash.today') : t('dash.daysLeft', { n })}</div></>
   }
   return (
     <>
@@ -46,8 +46,8 @@ export default function Custody() {
         <p className="lede">{t('custody.intro')}</p>
       </div></div>
       {error && <p role="alert">{error}</p>}
-      {data && (rows.length === 0 ? <p className="empty">{t('custody.empty')}</p> : (
-        <div className="table-scroll"><table>
+      {data && (rows.length === 0 ? <p className="empty card">{t('custody.empty')}</p> : (
+        <div className="table-scroll"><table className="cards custody">
           <caption>{t('custody.caption', { n: rows.length })}</caption>
           <thead><tr>
             <th scope="col">{t('custody.colPerson')}</th><th scope="col">{t('custody.colArrested')}</th>
@@ -55,12 +55,12 @@ export default function Custody() {
           </tr></thead>
           <tbody>{rows.map(({ row: r, clock: c }) => (
             <tr key={r.arrest_id}>
-              <td><strong>{r.person_label ?? '—'}</strong>
+              <td data-label={t('custody.colPerson')}><strong>{r.person_label ?? '—'}</strong>
                 <div className="sub"><a href={`#/firs/${r.fir_id}/arrests`}>{t('fir.title', { no: r.fir_no, year: r.fir_year })}</a> · {r.station}</div></td>
-              <td>{fmt(r.arrested_at)}<div className="sub">{held(r)}</div></td>
-              <td><span className={`chip ${c.chip}`}>{t(CHIP[c.chip])}</span> {status(r, c)}
+              <td data-label={t('custody.colArrested')}>{fmt(r.arrested_at)}<div className="sub">{held(r)}</div></td>
+              <td data-label={t('custody.colStatus')}><span className={`chip ${c.chip}`}>{t(CHIP[c.chip])}</span> {status(r, c)}
                 {r.remand_after_24_hours && <div className="sub late">{t('custody.remandLate')}</div>}</td>
-              <td>{due(r, c)}</td>
+              <td data-label={t('custody.colDue')}>{due(r, c)}</td>
             </tr>
           ))}</tbody>
         </table></div>

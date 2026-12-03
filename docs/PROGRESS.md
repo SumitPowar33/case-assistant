@@ -333,12 +333,341 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | Area | State | Branch / PR |
 |---|---|---|
 | (a) Design tokens and base components | done 25 Nov 2026 | `ui/design-20261125` |
-| (b) Dashboard | done 26 Nov 2026 | `ui/design-20261126` (built on `ui/design-20261125`, not yet merged) |
-| (c) Forms | **next** | |
-| (d) Lists and tables | to do | |
-| (e) Case screen | to do | |
-| (f) Sign-in, header, sidebar | to do | |
-| (g) Remaining screens | to do | |
+| (b) Dashboard | done 26 Nov 2026 | `ui/design-20261126` (merged) |
+| (c) Forms | done 27 Nov 2026 | `ui/design-20261127` |
+| (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
+| (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
+| (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
+| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; **next** court calendar, then the district view and supervisor review | `ui/design-20261203` |
+
+### 3 Dec 2026: (g) Remaining screens, part 3: money holds and notice replies
+Branch `ui/design-20261203` from `ui/design-20261202` (areas c to f and parts 1 and 2 of g, their PRs not yet merged
+into `setup/seed`), with `setup/seed` merged in; this PR carries all of them and tonight's screens. Looked at both
+screens as IO at 1440 and 390 px on the demo case with three more fictional online-fraud FIRs (one not reported on
+1930, two with a hold and a BNSS 106 freeze, one of them overdue) and four late fictional BNSS 94 notices to three
+addressees (one partly answered, one with a follow-up drafted) (`docs/design/shots/2026-12-03/before-*`, `after-*`).
+
+What was weak:
+1. Phone, both screens: plain tables cut off at the right. The money holds' Freezes column (the one with the red
+   report) was a 50 px sliver with one word to a line; the notice replies' Follow-up button was half hidden.
+2. Money holds: no card; "Moved out: Rs / 42,000" broke the amount from "Rs"; the freezes list started lower than the
+   other cells (list margin); a freeze with its report overdue looked like one already reported; a late 1930 report
+   was as grey as an on-time one.
+3. Notice replies: each card said the addressee three times (h2, the line under it, the table caption), with three
+   different gaps; the columns were a different width in each card, so nothing lined up down the page; "Draft a
+   follow-up" broke over two lines in one card and not in the others; the link to the Notices part ran on after the
+   draft note.
+4. Empty states: one bare muted line on the ground (not the `p.empty.card` of the other station screens).
+
+What changed (`index.css` "station screens" and the phone block; DESIGN.md "Station screens"; markup: `MoneyHolds.tsx`
+`table.cards holds` with each cell's column as its `data-label`, the case's state line `hold-state`, the freezes
+`ul.freezes` with `crit`/`warn` on a freeze still waiting; `NoticeReplies.tsx` each group `section.late-group`,
+`table.cards replies` with `data-label`s, the caption `visually-hidden` (the table keeps its name for screen readers
+and tests), the late line `late-by`, the link under the draft note in a `.sub`; both empty lines `p.empty.card`; no
+text, label, role or behaviour changed):
+- Money holds: a card table with set column widths; the money on one line per amount; each freeze a sunken box with a
+  red, amber or grey edge; a late 1930 report and a late "minutes after" in red; on a phone labelled cards, the
+  freezes full width under their column name.
+- Notice replies: one card per addressee with the name and "n late" in its head and the table flush under a hairline;
+  the same fixed columns in every card; the chip and days late one semibold line; the follow-up a brand-text button
+  that never breaks; on a phone the head on the ground and one card per notice, the button full width.
+
+Tests: `scripts/test-all.sh` all PASS before (baseline, 8 of 8 suites) and after (see the PR); `test_layout.py`,
+`test_phone.py`, `test_money_holds.py` and `test_notice_replies.py` among the e2e; coverage gates unchanged; no test
+changed.
+
+Skipped / not checked: "1 accounts" and "reply(ies)" are texts of the 11 language files, not changed tonight (see the
+question); the demo case's own 1930 line reads "6304 minutes after the information" (the demo's report is days after
+its complaint), now red; English only, the Indian-script screens not looked at by eye.
+
+Next: (g) continued: the court calendar, then the district view and the supervisor review.
+
+Questions for Sumit:
+1. Money holds says "1 accounts" and notice replies "1 reply(ies)", "2 notice(s)". May the next session write proper
+   singular and plural texts in all 11 languages (a text change, not only a look)?
+2. A 1930 report made after its due time now shows "180 minutes after the information" in red. Is red right for a
+   report already made late, or should red stay only for what still needs doing (amber or grey for this)?
+
+### 2 Dec 2026: (g) Remaining screens, part 2: the 112 events and the custody clock
+Branch `ui/design-20261202` from `ui/design-20261201` (areas c to f and part 1 of g, their PRs not yet merged into
+`setup/seed`), with `setup/seed` merged in; this PR carries all of them and tonight's screens. Looked at the 112 events
+as SHO (duty officer) and as IO, and the custody clock as IO, at 1440 and 390 px on the demo case with four fictional 112
+events (one new, one acknowledged and sent to the IO on patrol, a woman in distress, one entered in the general diary)
+and two more fictional arrests (`docs/design/shots/2026-12-02/before-*`, `after-*`).
+
+What was weak:
+1. 112 events, head: a bare h1 and a full-width paragraph, not the page head of the other screens.
+2. "Write down a 112 call": the form sat loose on the ground with each label beside its field, so labels and fields ran
+   together over three ragged lines ("What the / caller said" broke around its box); the rule about victims' names was
+   ordinary body text.
+3. The events: a bullet list of five or six equal paragraphs each; a new event looked like a handled one; "Acknowledge"
+   was a secondary button; the send and open controls were labels beside lists running across the line, two buttons
+   glued together.
+4. Custody clock: the table had no card; on a phone its four columns were cut off at the right (the Due column, the
+   one that matters, half hidden) and the words broke one to a line; "Past the 24 hours" was as grey as "3 h left".
+
+What changed (`index.css` new 112-events block in "station screens" and the phone block; DESIGN.md "Station screens";
+markup: `Calls112.tsx` uses the page head, wraps the form and list in `.calls-grid`, gives the form `record-form`, the
+list `ul.plain.events`, the lines classes (`event-head`, `event-words`, `sub`, `opened`), Acknowledge `btn-p` and the two
+control groups `event-act`, and shows the live board's existing "Not acknowledged" chip on a new event; `Custody.tsx`
+`table.cards` with each cell's column as its `data-label` and the over-time line `sub late`; no label, role or behaviour
+changed, one existing text reused):
+- 112 events: events on the left, the duty officer's form as a 22 rem card on the right (one column below 1024 px, the
+  form first); labels above fields; the victims' rule an amber note box; Save event full width.
+- Each event a ruled line with an amber edge and chip while not acknowledged (grey edge after); caller's words 14 px, who
+  and when 13 px muted, how it was opened in green; Acknowledge filled; send and open as sunken boxes, labels over lists.
+- Custody clock: a card table on a desktop, labelled cards on a phone (nothing cut off); a time past its limit red.
+
+Tests: `scripts/test-all.sh` all PASS after the change (8 of 8 suites, `test_layout.py`, `test_phone.py`,
+`test_calls_112.py`, `test_custody.py` and `test_live_board.py` among the e2e). The baseline before the change had the
+gateway suite and 26 gateway-backed e2e tests red only because FastAPI was not installed in this session's Python (as on
+30 Nov); installed, everything passes. Coverage: web 99.98 % / 98.09 % / 99.47 %, core 99.15 % lines / 98.22 %
+branches, gateway 99 %; gates unchanged; no test changed.
+
+Skipped / not checked: the general diary table keeps its look (it was already a card table); on a desktop the open box
+wraps its second button to a new line (two lists and two buttons do not fit 650 px); the custody clock's phone link to the
+case is a text link (as on the other phone cards); English only, the Indian-script screens not looked at by eye.
+
+Next: (g) continued: money holds, then notice replies and the court calendar.
+
+Questions for Sumit:
+1. On the 112 events the form to write a call is now at the right of the list on a desktop. Would the duty officer rather
+   have it on top, full width, as before?
+2. A new 112 event now carries "Not acknowledged" in amber. Should a new event older than, say, 10 minutes turn red?
+   (That is a rule, not only a look; it would need your number.)
+
+### 1 Dec 2026: (g) Remaining screens, part 1: front desk, a complaint, the live board
+Branch `ui/design-20261201` from `ui/design-20261130b` (areas c, d, e and f, their PRs not yet merged into `setup/seed`),
+with `setup/seed` merged in; this PR carries areas c to f and tonight's screens. Looked at the front desk, an open
+signed complaint, the demo's closed complaint and the live board (as front desk and as SHO) at 1440 and 390 px on the
+demo case with two more fictional complaints and two 112 events (`docs/design/shots/2026-12-01/before-*`, `after-*`).
+
+What was weak:
+1. Front desk: "Take a complaint", the screen's main action, was a secondary button inside the list's card, above the
+   list's title; the open complaints were a card inside a card.
+2. A complaint: the whole page was one card holding three more cards (a card in a card in a card); no h1, the crumb an
+   underlined line inside the card, the title 15 px; the signed line looked like any paragraph though it is final.
+3. First steps: a browser-numbered list, the due chip wrapping to two lines on a phone, the steps running together.
+4. Outcome: "Register the FIR" and "Close without an FIR" stacked as two equal secondary buttons.
+5. AI fact check: the reason for the button flowed beside it and wrapped under it on a phone.
+6. Live board and "On duty now": four full-width cards stacked with half the width empty; each card's link to its
+   screen a separate underlined line at the bottom; rows with and without a chip not ruled apart, second lines as dark
+   as the first.
+
+What changed (`index.css` new "station screens" block and the phone block, `.read-back` edge in brand blue; DESIGN.md new
+"Station screens"; markup: the front desk head holds the form button and the list is no longer wrapped in a section;
+the complaint page uses the case screen's head (`.page-head.case-head`, crumb, h1, lede) and `section.sheet`, its card
+titles are h2 (axe asked for no skipped level), the signed line `p.signed`, steps `ol.steps`, the two outcome forms in
+`.actions`; `className="panel"` on the live board's and "On duty now"'s sections and a `.live-grid` wrapper; no text,
+label, role or behaviour changed):
+- Front desk: "Take a complaint" filled at the right of the head; the open complaints a card on the ground.
+- Complaint: a page of cards 20 px apart under a real head; the signed line a quiet green box; the informant's copy a
+  sunken box with a small-capitals title (print unchanged); the AI reason on its own quiet line.
+- Steps: a number in a brand-tinted round (a green tick once done), ruled lines, the chip on its own line on a phone.
+- Outcome: Register filled, Close secondary, side by side (full width, one to a row, on a phone).
+- Live board: two columns from 1024 px; each card's link at its top right; ruled rows with a quiet second line; 44 px
+  tap areas for the links on a phone without making the lines taller.
+
+Tests: `scripts/test-all.sh` all PASS before (baseline) and after; `test_layout.py`, `test_phone.py`, `test_front_desk.py`,
+`test_live_board.py` and `test_demo_case.py` pass; coverage gates unchanged; no test changed.
+
+Skipped / not checked: the 112 events screen and custody clock keep their old look apart from the shared "On duty now"
+card (next); the closed complaint's outcome line is still a plain sentence; English only, the Indian-script screens not
+looked at by eye; the duty roster had nobody on shift in the shots (the roster post did not take in the shot script).
+
+Next: (g) continued: the 112 events screen, then the custody clock, money holds and notice replies.
+
+Questions for Sumit:
+1. The live board puts its four cards in two columns on a desktop. Would you rather keep one column, with the 112
+   events always first, for a screen left open on a wall?
+2. On a complaint, "Register the FIR from this complaint" is now the filled button. Some complaints should close
+   without an FIR; should both stay equal instead?
+
+### 30 Nov 2026: (f) Sign-in, header and sidebar
+Branch `ui/design-20261130b` (a first push as `ui/design-20261130` went wrong; that branch can be deleted) from `ui/design-20261129` (areas c, d and e, their PRs not yet merged into `setup/seed`), with
+`setup/seed` merged in; this PR carries areas c, d, e and f. Looked at sign-in (empty and refused), the dashboard frame as
+IO and as SHO, the case screen's sidebar and the phone menu (closed and open, on the dashboard and on a case) at 1440
+and 390 px on the demo case (`docs/design/shots/2026-11-30/before-*`, `after-*`).
+
+What was weak:
+1. Phone, menu open: broken. The menu sat in a 90 px column beside the brand (`flex: 1` gave it a zero basis, so its
+   `width: 100%` never wrapped it under the brand): menu words broke one to a line ("Forensic / and / medical"), the
+   language lists were cut to "Englis", Sign out broke over two lines.
+2. Phone, sign-in: the screen and typing languages were hidden (the phone rule folding the menu hid them too), so an
+   officer on a phone could not pick Marathi before signing in.
+3. Desktop sidebar: on a 900 px high screen the languages, the officer's name and Sign out were below the fold for
+   every role (the whole sidebar scrolled as one); the brand had nothing closing it off from the menu.
+4. Top strip: "Take the tour" and "Help" were full bordered buttons, as heavy as the screen's own actions.
+5. Sign-in: the language lists floated loose under the card, not part of anything; the card had no brand accent.
+6. Phone header: the "Menu" button was filled blue, the loudest thing on every screen.
+
+What changed (`index.css` "the frame", "signed out" and the phone block; DESIGN.md "Frame" and new "Sign-in"; no
+markup, text or token changed):
+- Sidebar: brand head with a hairline; menu lines 36 px (`--control-sm`) and 16 px above each group; on a desktop at
+  least 600 px high the menu scrolls by itself and the foot (languages, then name and rank with Sign out beside them)
+  stays in view.
+- Top strip: Tour and Help are quiet brand-text buttons; Help is tinted while its chat is open.
+- Sign-in: one card with a 4 px brand line on top and the two languages in its tinted foot, one to a row; shown on a
+  phone too.
+- Phone: the open menu takes the whole width under the brand with a hairline above; "Menu" is a secondary button with
+  three bars, tinted while open; Sign out on the officer's line.
+
+Tests: `scripts/test-all.sh` all PASS before (the gateway suite first failed only because FastAPI was not installed in
+this session's Python; installed, it passes at 99.9 %) and after; `test_layout.py` and `test_phone.py` pass (the phone
+test now also checks the two sign-in language lists, now shown: 44 px, 16 px text); gates unchanged.
+
+Skipped / not checked: the open case part is not scrolled into view inside the sidebar's menu when it is far down the
+list (it needs a line of script; it was below the fold before too); the board's "Synced 2 min ago" line is not built
+(nothing to say it); the sign-in page has no line saying what the app is for (a new text in 11 languages); English only,
+the Indian-script menus not looked at by eye.
+
+Next: (g) the remaining screens one by one (start with the front desk complaint page and the live board).
+
+Questions for Sumit:
+1. Menu lines are now 36 px on a desktop (the board says 40) so more of the menu fits. Keep 36, or back to 40 and let
+   the menu scroll sooner?
+2. The sign-in page could carry one line under "Case Assistant" (for example "For police officers of <state>, FIR to
+   court"). Want it? It needs the words in every screen language.
+3. Should the sidebar scroll to the open part of a case by itself (e.g. "Ask the case file" at the bottom)?
+
+### 29 Nov 2026: (e) Case screen
+Branch `ui/design-20261129` from `ui/design-20261128` (areas c and d, their PRs not yet merged into `setup/seed`), with
+`setup/seed` merged in; this PR carries areas c, d and e. Looked at the case's whole file, details, people, arrests,
+deadlines, evidence, readiness and diary (plus notices, statements and money trail) at 1440 and 390 px on the demo case
+(`docs/design/shots/2026-11-29/before-*`, `after-*`).
+
+What was weak:
+1. Head: the section chips floated at the far right, level with the lede, far from the FIR number they belong to; no
+   line between the head and the parts, so the first card seemed to start the page.
+2. Sidebar: the 16 parts of "This case" looked like any other menu lines; the group did not read as one case, and on
+   a 900 px high screen the station and tools groups fell below the fold.
+3. Parts: blocks without a card of their own (the 90-day letter on Deadlines) sat on the ground touching the next card;
+   components with several cards (Statements, Case diary) had no gap between them; card titles were 17 or 15 px
+   depending on the heading level the part used.
+4. The 90-day letter's check boxes ran together on one line ("...recordedMaterial connected...").
+5. Lists (people, deadlines, arrests, checks) were bullet lists; an arrest's five actions were stacked one per line;
+   the reason under an AI button wrapped around the button; a short hash broke over two lines on a phone.
+6. Readiness check: every Link and Add link button was filled blue, so the screen was a column of primary buttons.
+
+What changed (`index.css` "the case screen", phone block, sidebar group; `FirDetail.tsx` adds `case-head` to the head;
+token `--control-sm` 36 px; DESIGN.md "Case screen"):
+- Head: chips under the lede on the left, hairline under the head.
+- Sidebar case group: tinted box with a blue left edge, 36 px lines (44 on a phone), the open part white with a ring.
+- Parts: cards 20 px apart everywhere, bare blocks get a card, titles one size; check boxes one to a line.
+- Lists: ruled lines, no bullets, quiet notes; actions side by side (full-width rows on a phone); AI notes under the
+  button; hashes unbroken.
+- Inline forms in a part: secondary buttons with brand text.
+- Phone: the part picker is a sticky bar with a small-capitals label and a brand-bordered list.
+
+Nothing a screen does or says changed: every label, role and text the tests read is the same.
+
+Tests: `scripts/test-all.sh` all PASS before and after; `test_layout.py` and `test_phone.py` pass; gates unchanged.
+
+Skipped / not checked: the board titles the page with the part ("FIR and facts", crumb "Dashboard / FIR 214/2026 /
+FIR and facts"); the app keeps the FIR number as h1 because the tests and the tour read it (question 1); the deadlines
+list is still text ("by 2027-01-25") and not the dashboard's calendar leaves (a markup change; question 2); parts only
+another role or a later case state shows (chargesheets with a draft, closure, final report signed, CDR with a file)
+were seen only empty; the Money trail part repeats its "Link to each accused" title (a text in the component, left as
+is); English only.
+
+Next: (f) sign-in, header and sidebar.
+
+Questions for Sumit:
+1. The board names the page after the part (h1 "FIR and facts", the FIR number in the breadcrumb). Switch to that, or
+   keep "FIR 1/2026" as the page title with the part as the card title?
+2. Show the case's deadlines as calendar leaves (red within 3 days, amber within 7) as on the dashboard?
+3. The sidebar's case group is now a tinted box with a blue edge. Clear, or too heavy beside the other groups?
+
+### 28 Nov 2026: (d) Lists and tables
+Branch `ui/design-20261128` from `ui/design-20261127` (area c, its PR not yet merged into `setup/seed`), so this PR
+also carries area c. Looked at the FIRs, front desk, case property (with an item picked) and court (with a case picked)
+at 1440 and 390 px on the demo case plus a few fictional rows (four more FIRs, three open complaints, three seized
+items, two cases in court) (`docs/design/shots/2026-11-28/before-*`, `after-*`).
+
+What was weak:
+1. Court's three tables (cases in court, timeline, summons) were bare tables: on a desktop the list floated on the
+   ground with no card. On a phone they stayed four squeezed columns with dates and words broken over three lines
+   ("2026-/12-10", "Not yet/served: 1").
+2. Phone cards: the column name and its value were the same size, weight and colour run together ("Received: 28 Nov"),
+   so the eye could not scan down the values; the card had no title, and the FIR number was just one more line.
+3. A picked row (property item, court case) was told apart only by a faint grey button: after scrolling down to its
+   hand-overs, the officer could not see which item was open.
+4. The row's own name was an underlined link that broke over two lines on the front desk ("28 Nov 2026, 10:00 am /
+   IST"); lines under a value (station, case number) were as loud as the value.
+5. Captions sat 16 px off their card on some screens and 0 on others.
+
+What changed (`index.css` tables block and phone block, `Court.tsx` gets `className="cards"` and `data-label`s;
+DESIGN.md "Lists and tables"; no new colour or size token):
+- Court's tables are card lists like the others (desktop card, phone cards).
+- Phone cards: the first value is the card's title (column name in small capitals above it), the others line up in two
+  columns, the column name muted on the left.
+- A picked row: filled pick button, lit row and a blue edge on the left (on a phone, a blue card border).
+- First-column links semibold, no underline until hover, kept on one line; `.sub` lines in tables 13 px muted.
+- Captions 12 px above their card everywhere.
+
+Nothing a screen does or says changed: every label, role and text the tests read is the same.
+
+Tests: `scripts/test-all.sh` all PASS before and after; `test_layout.py` and `test_phone.py` pass; gates unchanged.
+
+Skipped / not checked: the count chips above property and court (the board draws them as tiles; a markup change,
+left for the review pass); the "2 steps overdue" on the front desk is bold text, not a red chip (it would change what
+the screen shows; question 2); other card lists (policies, audit, AI use, glossary, law finder, supervisor, CDR) take
+the new phone cards and were checked only by the layout test, not by eye; English only.
+
+Next: (e) the case screen (header, the sidebar's "This case" group, the parts).
+
+Questions for Sumit:
+1. On a phone, each list card now has a title (the FIR number, the complaint's time) with its column name in small
+   capitals above it. Clear enough, or drop the small column name?
+2. On the front desk, should "2 steps overdue" be a red chip (as on the dashboard) instead of bold text?
+3. The property and court counts are small chips; the board draws them as large tiles like the dashboard's. Tiles?
+
+### 27 Nov 2026: (c) Forms
+Branch `ui/design-20261127` from `setup/seed` (areas a and b are merged there). Looked at the Add evidence, Add a person,
+Register a new FIR and Take a complaint panels, a panel with an error, and the always-open forms of the case diary,
+search and seizure, court and password, at 1440 and 390 px on the demo case (`docs/design/shots/2026-11-27/before-*`,
+`after-*`).
+
+What was weak:
+1. Errors were plain body text (`p role=alert`) at the foot of the form: after Save the officer could not tell an error
+   from a hint, and in a long panel it sat below the fold. Confirmations (`role=status`) looked the same.
+2. Four label styles: record forms 13 px semibold, the typing field 15 px regular with a larger (17.6 px) text, sign-in
+   14 px bold, small inline forms none. The typing field also had its own margins, so its label stood further off.
+3. Side panel: the title stuck to the top of a 72 px head with 40 px empty under it; the panel's shadow bled up into the
+   head; the Save button floated on a white halo with no edge, so fields seemed to slide under nothing.
+4. No visible state between "empty" and "typing" other than the border colour; a refused field was never marked.
+5. Long forms (search and seizure) had no grouping beyond bare fieldsets with stacked fields; group headings were the
+   browser's h4. A form standing on its own (Court) floated on the grey ground with no card.
+
+What changed (`index.css` "forms" and "messages", tokens `--focus-soft`, `--crit-ring`, `--info-line`, `--info-soft`;
+DESIGN.md "Forms"; no markup changed):
+- Errors are a red box with a red edge, confirmations a blue box; both 14 px, padded, the words unchanged.
+- One label style everywhere (14 px on a phone); the typing field inside a form matches the other fields.
+- Fields: 12 px inside, a soft ring while typing, a red border and ring once the browser refuses a value (`:user-invalid`,
+  only after a touch or Save); the file picker's button is drawn; text areas resize downwards only.
+- Check boxes: the box beside its words, the whole line clickable, 44 px on a phone.
+- Groups: `h4` in a form is a small-capitals title with a hairline above; repeated blocks are tinted fieldsets with
+  their fields side by side (one to a row in a panel).
+- Panel: the title is centred in the head (one to three lines), 17 px bold, with a 32 px close mark; the head carries the
+  panel's edge shadow and nothing bleeds; the Save button sits in a white bar with a straight hairline above it.
+- A form directly on the page is a card (Court's "Start a court record").
+
+Nothing a screen does or says changed: every label, role and text the tests read is the same.
+
+Tests: `scripts/test-all.sh` all PASS before and after; `test_layout.py` and `test_phone.py` pass; gates unchanged.
+(Baseline note: a first baseline run failed the two database suites only because this session's shell had an empty
+`DATABASE_URL`; run again without it, both PASS.)
+
+Skipped / not checked: required fields are not marked (it needs a word in every language, or a mark the tests' label
+lookups would read; question 1); forms only another role sees (admin, SHO roster, supervisor) and forms shown only in
+later case states were not screenshotted (the layout test opens the demo case's forms); checked in English only.
+
+Next: (d) lists and tables (FIRs, front desk, property, court) including the phone cards.
+
+Questions for Sumit:
+1. Mark required fields? Either "(required)" after the label in all 11 languages, or "optional" on the others. Which?
+2. Confirmations (saved, logged) are now a blue box. Would you prefer green for "done"?
+3. On a phone, labels are now 14 px (13 on a desktop). Large enough in daylight, or 15?
 
 ### 26 Nov 2026: (b) Dashboard
 Branch `ui/design-20261126` starts from `ui/design-20261125` (area a, PR not yet merged) with `setup/seed` merged in.
