@@ -42,7 +42,8 @@ class FirImport {
 
     private static final DateTimeFormatter[] DATES = {
             fmt("dd/MM/uuuu[ HH:mm[:ss]]"), fmt("dd-MM-uuuu[ HH:mm[:ss]]"), fmt("uuuu-MM-dd[['T'][ ]HH:mm[:ss]]")};
-    private static final Pattern SECTION = Pattern.compile("\\d{1,3}[A-Z]{0,2}(\\([0-9A-Za-z]+\\))*");
+    // clauses are counted: a repeated group takes stack for each repeat, and a cell of thousands overran it
+    private static final Pattern SECTION = Pattern.compile("\\d{1,3}[A-Z]{0,2}(\\([0-9A-Za-z]+\\)){0,10}");
     private static final Map<String, String> ACT_NAMES = Map.of("IPC", "IPC", "BNS", "BNS", "POCSO", "POCSO Act", "NDPS", "NDPS Act",
             "IT ACT", "IT Act", "ARMS", "Arms Act", "SC/ST", "SC/ST Act");
 
