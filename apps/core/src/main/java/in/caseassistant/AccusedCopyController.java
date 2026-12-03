@@ -345,7 +345,7 @@ class AccusedCopyController {
             unmarked.addAll(db.sql("""
                     select s.id, p.label from witness_statement s join person p on p.id = s.person_id
                     where s.fir_id = ? and s.language <> 'en'""").param(firId).query().listOfRows().stream().filter(r -> open.contains(r.get("id")))
-                    .map(r -> (String) r.get("label")).toList());
+                    .map(AccusedCopyController::who).toList());
             var cleanReport = without(paper, parts);
             var cleanFir = without(fir, parts);
             if (!cleanReport.equals(without(paper, List.of()))) also.add("report");
@@ -365,9 +365,9 @@ class AccusedCopyController {
                 String why = inTime == null ? null : !inTime ? "after_signing" : open.contains(s.get("id")) ? "not_marked"
                         : repeats ? "repeats" : !unmarked.isEmpty() ? "other_not_marked" : null;
                 if (repeats || translations && why == null && !Objects.equals(ownTranslation, s.get("translation")))
-                    also.add((String) s.get("label"));
+                    also.add(who(s));
                 if (translations && why != null)
-                    leftOut.add(Map.of("label", Objects.toString(s.get("label"), ""), "recorded_at", s.get("recorded_at"), "why", why));
+                    leftOut.add(Map.of("label", who(s), "recorded_at", s.get("recorded_at"), "why", why));
                 if (!translations || why != null) noTranslation(s);
             }
             accused.replaceAll((key, value) -> without(value, parts));
@@ -383,6 +383,11 @@ class AccusedCopyController {
         out.put("translationUnmarked", new ArrayList<>(unmarked));
         out.put("translationsLeftOut", leftOut);
         return out;
+    }
+
+    /** The person's label as the officer's lines name them; a person may have none. */
+    private static String who(Map<String, Object> statement) {
+        return Objects.toString(statement.get("label"), "—");
     }
 
     private static void noTranslation(Map<String, Object> statement) {

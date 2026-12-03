@@ -938,4 +938,20 @@ class AccusedCopyApiTest {
         // a control character that is no space keeps the words apart, as it did before
         assertThat(AccusedCopyController.cut("red\u0001van near the gate", parts)).isEqualTo("red\u0001van near the gate");
     }
+
+    @Test
+    void aWitnessWithNoLabelDoesNotBreakTheCopies() throws Exception {
+        UUID unnamed = person(fir, "witness", null, "Fictional Witness Unlabelled", false);
+        UUID s = marathi(unnamed, MARATHI, ENGLISH);
+        UUID said = statement(fir, witness, SAID);
+        UUID other = person(fir, "witness", null, "Fictional Witness Second Unlabelled", false);
+        statement(fir, other, SAID);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        asked(s, MARATHI_PART);
+        asked(said, PART);   // its words are repeated in the other unlabelled witness's statement
+        var c = copy(true);
+        assertThat(c.get("translationUnmarked").toString()).isEqualTo("[\"—\"]");
+        assertThat(c.get("alsoWithheldIn").toString()).contains("—");
+        assertThat(c.toString()).doesNotContain("Quill").doesNotContain(MARATHI_PART);
+    }
 }
