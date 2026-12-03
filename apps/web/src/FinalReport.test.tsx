@@ -122,6 +122,7 @@ test('the list of papers follows the law of the case', async () => {
   stub({ ...base, law: 'crpc', enclosures: [{ kind: 'statement', ref: 'W1', detail: null, on_date: null, state: 'wait', note: 'report_awaited' }] })
   render(<FinalReport firId="f1" me="u1" text="Fictional FIR text" victimProtected={false} />)
   expect(await screen.findByText(/Statement of W1 \(CrPC 161\)/)).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Final report under CrPC 173' })).toBeTruthy()
 })
 
 test('a request about the copies reads the report again, so its index of papers follows', async () => {

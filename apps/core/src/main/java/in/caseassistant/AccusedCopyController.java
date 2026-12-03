@@ -13,9 +13,11 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,6 +39,12 @@ import org.springframework.web.server.ResponseStatusException;
  * digits, quote marks or dashes, or with hidden characters inside), so neither the words nor the officer's reasons reach
  * a copy. The Magistrate decides (BNSS 230, first proviso).
  *
+ * <p>Where the statement has a checked English translation (V52), the officer marks in it the words that say the same
+ * (V80); they are taken out of every text of a copy as well. The translation itself goes into a copy only when asked for,
+ * only if it was checked by the signing, only once every standing request on every translated statement of the case has
+ * words marked (until then the English words are not known, so no translation can be searched for them), and not where
+ * words asked to be left out of another statement stand in this one: those are not marked in its translation.
+ *
  * <p>A copy is prepared only from a signed report, and holds the case as it stood at its signing: what is recorded later
  * goes with a further report (BNSS 193(9)). On a case that protects the victim's identity, or with a person masked by hand,
  * a copy holds the index only: no statement, report, FIR text or name (BNS 72, POCSO 23); the officer prepares the copies
@@ -52,6 +60,7 @@ class AccusedCopyController {
     record Part(@NotNull UUID statementId, @NotBlank @Size(max = 20000) String passage,
                 @NotBlank @Pattern(regexp = "not_relevant|not_essential") String ground, @NotBlank @Size(max = 2000) String reason) {}
     record TakeBack(@NotBlank @Size(max = 2000) String reason) {}
+    record Translated(@NotBlank @Size(max = 20000) String passage) {}
     record Given(@NotNull UUID personId, @NotBlank @Pattern(regexp = "court|accused") String to, @NotNull LocalDate on) {}
     record NotGiven(@NotBlank @Pattern(regexp = "wrong_accused|wrong_day|wrong_receiver|not_given") String reason) {}
 
@@ -76,9 +85,10 @@ class AccusedCopyController {
         team.requireTeam(me, firId);
         var rows = db.sql("""
                 select x.id, x.statement_id, p.label, s.recorded_at as statement_recorded_at, x.passage, x.ground, x.reason, x.recorded_at,
-                       u.full_name as recorded_by_name, w.reason as withdrawn_reason, w.withdrawn_at, wu.full_name as withdrawn_by_name
+                       u.full_name as recorded_by_name, w.reason as withdrawn_reason, w.withdrawn_at, wu.full_name as withdrawn_by_name,
+                       t.translated_text as translation
                 from statement_exclusion x join witness_statement s on s.id = x.statement_id join person p on p.id = s.person_id
-                join app_user u on u.id = x.recorded_by
+                join app_user u on u.id = x.recorded_by left join statement_translation t on t.statement_id = s.id
                 left join statement_exclusion_withdrawal w on w.exclusion_id = x.id left join app_user wu on wu.id = w.withdrawn_by
                 where x.fir_id = ? order by p.label, s.recorded_at, x.recorded_at, x.id""").param(firId).query().listOfRows();
         boolean withheld = report.namesWithheld(firId);
@@ -86,6 +96,13 @@ class AccusedCopyController {
         if (withheld && !rows.isEmpty()) reads.fir(me, firId, "statements");
         var out = new LinkedHashMap<String, Object>();
         out.put("exclusions", rows);
+        out.put("translationWords", db.sql("""
+                select m.exclusion_id, m.passage, m.recorded_at, u.full_name as recorded_by_name
+                from translation_exclusion m join statement_exclusion x on x.id = m.exclusion_id join app_user u on u.id = m.recorded_by
+                where x.fir_id = ? order by m.recorded_at, m.id""").param(firId).query().listOfRows());
+        out.put("translated", db.sql("""
+                select exists (select 1 from statement_translation t join witness_statement s on s.id = t.statement_id where s.fir_id = ?)""")
+                .param(firId).query(Boolean.class).single());
         out.put("head", db.sql("""
                 select f.fir_no, f.fir_year, s.name as station, io.full_name as io_name, io.rank as io_rank,
                        """ + FinalReportController.LAW + """
@@ -103,11 +120,15 @@ class AccusedCopyController {
         out.put("given", db.sql("""
                 select g.id, g.person_id, p.label, g.given_to, g.given_on, g.recorded_at, u.full_name as recorded_by_name,
                        w.reason as withdrawn_reason, w.withdrawn_at, wu.full_name as withdrawn_by_name,
-                       (select count(*) from statement_exclusion e where e.fir_id = g.fir_id
-                          and (e.recorded_at > g.recorded_at or ist_date(e.recorded_at) > g.given_on
-                               -- asked after the signing on the day of the copy: which came first that day is not kept, so say so
-                               or ist_date(e.recorded_at) = g.given_on
-                                  and e.recorded_at > (select r.updated_at from final_report_draft r where r.fir_id = g.fir_id and r.status = 'signed'))
+                       (select count(distinct e.id) from statement_exclusion e
+                          -- the day it was asked, and each day words of its translation were marked
+                          cross join lateral (select e.recorded_at as at union all
+                                              select m.recorded_at from translation_exclusion m where m.exclusion_id = e.id) a
+                          where e.fir_id = g.fir_id
+                          and (a.at > g.recorded_at or ist_date(a.at) > g.given_on
+                               -- after the signing on the day of the copy: which came first that day is not kept, so say so
+                               or ist_date(a.at) = g.given_on
+                                  and a.at > (select r.updated_at from final_report_draft r where r.fir_id = g.fir_id and r.status = 'signed'))
                           and not exists (select 1 from statement_exclusion_withdrawal x where x.exclusion_id = e.id)) as parts_asked_after
                 from accused_copy_given g join person p on p.id = g.person_id join app_user u on u.id = g.recorded_by
                 left join accused_copy_given_withdrawal w on w.given_id = g.id left join app_user wu on wu.id = w.withdrawn_by
@@ -123,11 +144,8 @@ class AccusedCopyController {
         String said = db.sql("select original_text from witness_statement where id = ? and fir_id = ?").params(x.statementId, firId)
                 .query(String.class).optional().orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         String passage = trimmed(x.passage), reason = reason(x.reason);
-        // counted as it is read and as it is searched for: a run of spaces is one space, a hidden character none
-        if (Math.min(length(passage), length(trimmed(fold(passage).text()))) < SHORTEST_PART)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Copy at least 10 characters of the statement.");
-        // a text box may send other line ends than the ones kept
-        if (!said.contains(passage)) passage = passage.replace("\r\n", "\n");
+        if (tooShort(passage)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Copy at least 10 characters of the statement.");
+        passage = asKept(said, passage);
         if (!said.contains(passage))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The words to leave out must be copied exactly from that statement.");
         if (db.sql("""
@@ -160,6 +178,44 @@ class AccusedCopyController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This request was already taken back.");
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", exclusionId));
+    }
+
+    /** Words of the statement's checked translation that say what the request asks to be left out (V80). */
+    @PostMapping("/exclusions/{exclusionId}/translation")
+    ResponseEntity<Map<String, Object>> mark(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID exclusionId,
+            @Valid @RequestBody Translated x) {
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
+        var request = db.sql("""
+                select t.translated_text, exists (select 1 from statement_exclusion_withdrawal w where w.exclusion_id = e.id) as taken_back
+                from statement_exclusion e left join statement_translation t on t.statement_id = e.statement_id
+                where e.id = ? and e.fir_id = ?""").params(exclusionId, firId).query().listOfRows().stream().findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        String translation = (String) request.get("translated_text");
+        if (translation == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "This statement has no checked translation.");
+        if ((Boolean) request.get("taken_back")) throw new ResponseStatusException(HttpStatus.CONFLICT, "This request was already taken back.");
+        String passage = trimmed(x.passage);
+        if (tooShort(passage)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Copy at least 10 characters of the translation.");
+        passage = asKept(translation, passage);
+        if (!translation.contains(passage))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The words must be copied exactly from the checked translation.");
+        try {
+            UUID id = db.sql("insert into translation_exclusion (exclusion_id, passage, recorded_by) values (?,?,?) returning id")
+                    .params(exclusionId, passage, me).query(UUID.class).single();
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
+        } catch (DuplicateKeyException twice) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "These words of the translation are already marked.");
+        }
+    }
+
+    /** Counted as it is read and as it is searched for: a run of spaces is one space, a hidden character none. */
+    private static boolean tooShort(String passage) {
+        return Math.min(length(passage), length(trimmed(fold(passage).text()))) < SHORTEST_PART;
+    }
+
+    /** A text box may send other line ends than the ones kept. */
+    private static String asKept(String text, String passage) {
+        return text.contains(passage) ? passage : passage.replace("\r\n", "\n");
     }
 
     private static ResponseStatusException alreadyAsked() {
@@ -231,7 +287,8 @@ class AccusedCopyController {
 
     /** Everything one accused's copy holds. {@code alsoWithheldIn} is for the officer's screen, never for the paper. */
     @GetMapping("/copies/{personId}")
-    Map<String, Object> copy(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID personId) {
+    Map<String, Object> copy(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID personId,
+            @RequestParam(defaultValue = "false") boolean translations) {
         team.requireTeam(CaseTeam.user(jwt), firId);
         var accused = db.sql("select label, full_name as name from person where id = ? and fir_id = ? and role = 'accused'")
                 .params(personId, firId).query().listOfRows().stream().findFirst()
@@ -248,29 +305,47 @@ class AccusedCopyController {
                 .query(Long.class).single());
         boolean withheld = (Boolean) paper.get("namesWithheld");
         var statements = db.sql("""
-                select s.id, p.label, p.role, p.full_name as name, s.recorded_at, u.full_name as recorded_by_name, s.language, s.medium, s.original_text as text
+                select s.id, p.label, p.role, p.full_name as name, s.recorded_at, u.full_name as recorded_by_name, s.language, s.medium, s.original_text as text,
+                       t.translated_text as translation, t.checked_at as translation_checked_at, tu.full_name as translation_checked_by_name,
+                       t.checked_at <= ? as translation_in_time
                 from witness_statement s join person p on p.id = s.person_id join app_user u on u.id = s.recorded_by
-                where s.fir_id = ? and s.recorded_at <= ? order by p.label, s.recorded_at, s.id""").params(firId, signedAt).query().listOfRows();
+                left join statement_translation t on t.statement_id = s.id left join app_user tu on tu.id = t.checked_by
+                where s.fir_id = ? and s.recorded_at <= ? order by p.label, s.recorded_at, s.id""").params(signedAt, firId, signedAt).query().listOfRows();
         long later = db.sql("select count(*) from witness_statement where fir_id = ? and recorded_at > ?").params(firId, signedAt)
                 .query(Long.class).single();
         var standing = db.sql("""
-                select e.statement_id, e.passage from statement_exclusion e
+                select e.id, e.statement_id, e.passage from statement_exclusion e
+                where e.fir_id = ? and not exists (select 1 from statement_exclusion_withdrawal w where w.exclusion_id = e.id)""")
+                .param(firId).query().listOfRows();
+        var marked = db.sql("""
+                select e.id as exclusion_id, e.statement_id, m.passage from translation_exclusion m join statement_exclusion e on e.id = m.exclusion_id
                 where e.fir_id = ? and not exists (select 1 from statement_exclusion_withdrawal w where w.exclusion_id = e.id)""")
                 .param(firId).query().listOfRows();
         var enclosures = paper.get("enclosures");
 
         var out = new LinkedHashMap<String, Object>();
         var also = new TreeSet<String>();
+        var unmarked = new TreeSet<String>();
+        var leftOut = new ArrayList<Map<String, Object>>();
         if (withheld) {
             accused.put("name", null);
             statements.forEach(s -> {
                 for (String hidden : List.of("name", "recorded_by_name", "text")) s.put(hidden, null);
+                noTranslation(s);
+                s.remove("translation_in_time");
             });
             out.put("report", null);
             out.put("fir", null);
             out.put("enclosures", enclosures);   // with no free text: the report's own rule
         } else {
-            var parts = standing.stream().map(e -> anySpacing((String) e.get("passage"))).toList();
+            var parts = Stream.concat(standing.stream(), marked.stream()).map(e -> anySpacing((String) e.get("passage"))).toList();
+            var done = marked.stream().map(m -> m.get("exclusion_id")).collect(Collectors.toSet());
+            // statements with a translation in which a standing request has no words marked yet: nothing was searched for them in English
+            var open = standing.stream().filter(e -> !done.contains(e.get("id"))).map(e -> e.get("statement_id")).collect(Collectors.toSet());
+            unmarked.addAll(db.sql("""
+                    select s.id, p.label from witness_statement s join person p on p.id = s.person_id join statement_translation t on t.statement_id = s.id
+                    where s.fir_id = ?""").param(firId).query().listOfRows().stream().filter(r -> open.contains(r.get("id")))
+                    .map(r -> (String) r.get("label")).toList());
             var cleanReport = without(paper, parts);
             var cleanFir = without(fir, parts);
             if (!cleanReport.equals(without(paper, List.of()))) also.add("report");
@@ -280,11 +355,20 @@ class AccusedCopyController {
             out.put("enclosures", without(enclosures, parts));   // an addressee or a detail of the index may repeat a part
             for (var s : statements) {
                 // told when words marked in another statement stood here too, beyond this statement's own parts
-                var own = standing.stream().filter(e -> e.get("statement_id").equals(s.get("id")))
+                var own = Stream.concat(standing.stream(), marked.stream()).filter(e -> e.get("statement_id").equals(s.get("id")))
                         .map(e -> anySpacing((String) e.get("passage"))).toList();
-                Object marked = without(s.get("text"), own);
+                Object ownText = without(s.get("text"), own), ownTranslation = without(s.get("translation"), own);
+                Boolean inTime = (Boolean) s.remove("translation_in_time");
                 s.replaceAll((key, value) -> without(value, parts));
-                if (!marked.equals(s.get("text"))) also.add((String) s.get("label"));
+                boolean repeats = !Objects.equals(ownText, s.get("text"));
+                // while the English words of any request are unknown, no translation can be searched for them, so none is added
+                String why = inTime == null ? null : !inTime ? "after_signing" : open.contains(s.get("id")) ? "not_marked"
+                        : repeats ? "repeats" : !unmarked.isEmpty() ? "other_not_marked" : null;
+                if (repeats || translations && why == null && !Objects.equals(ownTranslation, s.get("translation")))
+                    also.add((String) s.get("label"));
+                if (translations && why != null)
+                    leftOut.add(Map.of("label", Objects.toString(s.get("label"), ""), "recorded_at", s.get("recorded_at"), "why", why));
+                if (!translations || why != null) noTranslation(s);
             }
             accused.replaceAll((key, value) -> without(value, parts));
         }
@@ -296,7 +380,13 @@ class AccusedCopyController {
         out.put("laterStatements", later);
         out.put("withheldParts", standing.size());
         out.put("alsoWithheldIn", new ArrayList<>(also));
+        out.put("translationUnmarked", new ArrayList<>(unmarked));
+        out.put("translationsLeftOut", leftOut);
         return out;
+    }
+
+    private static void noTranslation(Map<String, Object> statement) {
+        for (String key : List.of("translation", "translation_checked_at", "translation_checked_by_name")) statement.put(key, null);
     }
 
     private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+", java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
