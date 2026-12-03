@@ -15,7 +15,7 @@ type Event = { at: string; action: string; note: string | null; ai_request: stri
 type Data = {
   draft: Draft | null; events: Event[]; readinessChecked: boolean; openGaps: number; canApprove: boolean
   particulars: { sections: string; accused: number; witnesses: number; statements_from: number; evidence_items: number }
-  enclosures: Enclosure[]
+  enclosures: Enclosure[]; law?: string
 }
 
 const STATUS_CHIP: Record<string, string> = { draft: 'c-neu', returned: 'c-warn', submitted: 'c-info', approved: 'c-ok', signed: 'c-ok' }
@@ -83,7 +83,7 @@ export default function FinalReport({ firId, me, text, victimProtected }: { firI
         </div>}
         {status === 'approved' && d?.submitted_by === me && <button type="button" onClick={() => void step(() => send(`/firs/${firId}/final-report/sign`, 'POST', null))}>{t('fr.sign')}</button>}
       </section>
-      {enclosures.length > 0 && <Enclosures list={enclosures} />}
+      {enclosures.length > 0 && <Enclosures list={enclosures} law={data.law} />}
       {/* keyed by the state of the report: what was opened before a signature is read again after it */}
       <AccusedCopies key={status} firId={firId} onChanged={() => setVersion((v) => v + 1)} />
       <section aria-labelledby="fr-history">

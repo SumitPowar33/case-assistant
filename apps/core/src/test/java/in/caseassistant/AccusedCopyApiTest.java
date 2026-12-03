@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,6 +35,7 @@ class AccusedCopyApiTest {
     static final String WHY = "Fictional reason: the neighbour has nothing to do with the matter.";
 
     @Autowired MockMvc mvc;
+    @Autowired javax.sql.DataSource dataSource;
     @Autowired JdbcClient db;
     @Autowired ObjectMapper json;
     @Autowired JwtEncoder tokens;
@@ -525,6 +528,176 @@ class AccusedCopyApiTest {
         var a1 = StreamSupport.stream(paper.get("people").spliterator(), false).filter(p -> p.get("label").asText().equals("A1")).findFirst().orElseThrow();
         assertThat(a1.get("arrested_at").isNull()).isFalse();
         assertThat(a1.get("first_remand_on").asText()).startsWith("2026-10-03");
+    }
+
+    ResultActions give(String who, UUID person, String to, Object on) throws Exception {
+        return call(post(url("/given")), who, Map.of("personId", person, "to", to, "on", String.valueOf(on)));
+    }
+
+    String given(UUID person, String to, Object on) throws Exception {
+        return json.readTree(give(io, person, to, on).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asText();
+    }
+
+    ResultActions ungive(String who, String id, String reason) throws Exception {
+        return call(post(url("/given/" + id + "/withdraw")), who, Map.of("reason", reason));
+    }
+
+    LocalDate today() {
+        return LocalDate.now(ZoneId.of("Asia/Kolkata"));
+    }
+
+    @Test
+    void aCopyGivenIsRecordedFromTheSignedReportListedAndTakenBack() throws Exception {
+        assertThat(read("/exclusions", io).get("given")).isEmpty();
+        assertThat(read("/exclusions", io).get("signedOn").isNull()).isTrue();
+        give(io, accused, "court", today()).andExpect(status().isConflict())
+                .andExpect(status().reason("A copy is recorded once the final report is signed."));
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        assertThat(read("/exclusions", io).get("signedOn").asText()).isEqualTo(today().toString());
+        String id = given(accused, "court", today());
+        given(accused, "accused", today());
+        give(io, accused, "court", today()).andExpect(status().isConflict()).andExpect(status().reason("This copy is already recorded."));
+        var g = read("/exclusions", sho).get("given").get(0);
+        assertThat(g.get("id").asText()).isEqualTo(id);
+        assertThat(g.get("person_id").asText()).isEqualTo(accused.toString());
+        assertThat(g.get("label").asText()).isEqualTo("A1");
+        assertThat(g.get("given_to").asText()).isEqualTo("court");
+        assertThat(g.get("given_on").asText()).isEqualTo(today().toString());
+        assertThat(g.get("recorded_by_name").asText()).isEqualTo("Fictional io");
+        assertThat(g.get("withdrawn_at").isNull()).isTrue();
+        assertThat(g.get("parts_asked_after").asInt()).isZero();
+        assertThat(g.toString()).doesNotContain("Fictional Accused One");   // the label only
+        ungive(io, id, "wrong_day").andExpect(status().isCreated());
+        ungive(io, id, "not_given").andExpect(status().isConflict()).andExpect(status().reason("This record was already taken back."));
+        var back = read("/exclusions", io).get("given").get(0);
+        assertThat(back.get("withdrawn_reason").asText()).isEqualTo("wrong_day");
+        assertThat(back.get("withdrawn_by_name").asText()).isEqualTo("Fictional io");
+        given(accused, "court", today());
+    }
+
+    @Test
+    void aRecordOfACopyIsCheckedAtTheDoor() throws Exception {
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        give(io, accused, "court", today().plusDays(1)).andExpect(status().isBadRequest())
+                .andExpect(status().reason("Give a day from the signing of the report up to today."));
+        give(io, accused, "court", today().minusDays(1)).andExpect(status().isBadRequest());
+        give(io, accused, "newspaper", today()).andExpect(status().isBadRequest());
+        give(io, accused, "court", "yesterday").andExpect(status().isBadRequest());
+        call(post(url("/given")), io, Map.of("personId", accused, "to", "court")).andExpect(status().isBadRequest());
+        UUID other = fir(2, "2026-10-01T10:00:00Z", "Fictional other information");
+        UUID theirs = person(other, "accused", "A1", "Fictional Accused Elsewhere", false);
+        for (UUID who : new UUID[] {witness, theirs, UUID.randomUUID()})
+            give(io, who, "court", today()).andExpect(status().isNotFound());
+        String id = given(accused, "court", today());
+        ungive(io, id, "Fictional free words").andExpect(status().isBadRequest());
+        ungive(io, UUID.randomUUID().toString(), "wrong_day").andExpect(status().isNotFound());
+        // a record of this case is not reached through another case of the same officer
+        call(post("/api/firs/" + other + "/final-report/given/" + id + "/withdraw"), io, Map.of("reason", "wrong_day")).andExpect(status().isNotFound());
+        assertThat(db.sql("select count(*) from accused_copy_given").query(Long.class).single()).isEqualTo(1);
+        assertThat(db.sql("select count(*) from accused_copy_given_withdrawal").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void onlyTheCaseTeamRecordsACopy() throws Exception {
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        String id = given(accused, "court", today());
+        for (String who : new String[] {outsider, desk, otherIo}) {
+            give(who, accused, "accused", today()).andExpect(status().isForbidden());
+            ungive(who, id, "wrong_day").andExpect(status().isForbidden());
+            call(get(url("/exclusions")), who, null).andExpect(status().isNotFound());
+        }
+        mvc.perform(post(url("/given"))).andExpect(status().isUnauthorized());
+        mvc.perform(post(url("/given/" + id + "/withdraw"))).andExpect(status().isUnauthorized());
+        assertThat(db.sql("select count(*) from accused_copy_given").query(Long.class).single()).isEqualTo(1);
+        assertThat(db.sql("select count(*) from accused_copy_given_withdrawal").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void aRecordSaysWhenWordsWereAskedToBeLeftOutAfterIt() throws Exception {
+        UUID s = statement(fir, witness, SAID);
+        asked(s, "I then went home.");
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        given(accused, "court", today());
+        assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isZero();
+        String later = asked(s, PART);
+        assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isEqualTo(1);
+        takeBack(io, later, WHY).andExpect(status().isCreated());
+        assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isZero();
+        // written down late: the request is older than the entry, but newer than the day the copy was given
+        db.sql("""
+                insert into statement_exclusion (fir_id, statement_id, passage, ground, reason, recorded_by, recorded_at)
+                values (?,?,?,'not_relevant',?,?, clock_timestamp() + interval '2 days')""").params(fir, s, PART, WHY, ioId).update();
+        db.sql("""
+                insert into accused_copy_given (fir_id, person_id, given_to, given_on, recorded_by, recorded_at)
+                values (?,?,'accused',?,?, clock_timestamp() + interval '3 days')""").params(fir, accused, today(), ioId).update();
+        var entered = StreamSupport.stream(read("/exclusions", io).get("given").spliterator(), false)
+                .filter(g -> g.get("given_to").asText().equals("accused")).findFirst().orElseThrow();
+        assertThat(entered.get("parts_asked_after").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void wordsAskedOnTheDayOfACopyAreWarnedAboutAlsoWhenTheEntryIsMadeLater() throws Exception {
+        UUID s = statement(fir, witness, SAID);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        // the copy may have gone out in the morning, the words asked for at noon, the copy written down in the evening
+        asked(s, PART);
+        given(accused, "court", today());
+        assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void aSaveWhileAnotherIsStillBeingKeptWaitsAndIsToldItIsAlreadyAsked() throws Exception {
+        UUID s = statement(fir, witness, SAID);
+        var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (var other = dataSource.getConnection()) {
+            other.setAutoCommit(false);
+            try (var add = other.prepareStatement(
+                    "insert into statement_exclusion (fir_id, statement_id, passage, ground, reason, recorded_by) values (?,?,?,'not_relevant',?,?)")) {
+                add.setObject(1, fir);
+                add.setObject(2, s);
+                add.setString(3, PART);
+                add.setString(4, WHY);
+                add.setObject(5, ioId);
+                add.executeUpdate();
+            }
+            var second = pool.submit(() -> ask(io, s, PART).andReturn().getResponse());
+            Thread.sleep(1500);   // the second save has looked, found nothing, and waits at the database
+            other.commit();
+            var answer = second.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(answer.getStatus()).isEqualTo(409);
+            assertThat(answer.getErrorMessage()).isEqualTo("These words of the statement are already asked to be left out.");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void twoSavesAtOnceKeepOneRequest() throws Exception {
+        UUID s = statement(fir, witness, SAID);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            var saves = java.util.stream.IntStream.range(0, 8).mapToObj(i -> pool.submit(() -> {
+                start.await();
+                return ask(io, s, PART).andReturn().getResponse().getStatus();
+            })).toList();
+            start.countDown();
+            var answers = new java.util.ArrayList<Integer>();
+            for (var save : saves) answers.add(save.get());
+            assertThat(answers).containsOnlyOnce(201).containsOnly(201, 409);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(db.sql("select count(*) from statement_exclusion").query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void theCourtsPaperOfAnFirBeforeJuly2024SaysCrpc() throws Exception {
+        assertThat(read("/print", io).get("head").get("law").asText()).isEqualTo("bnss");
+        assertThat(read("", io).get("law").asText()).isEqualTo("bnss");   // the Final report screen's own list of papers
+        db.sql("update fir set registered_at = '2024-06-30T18:29:00Z', information_received_at = '2024-06-30T17:00:00Z' where id = ?").param(fir).update();
+        assertThat(read("/print", io).get("head").get("law").asText()).isEqualTo("crpc");
+        assertThat(read("", io).get("law").asText()).isEqualTo("crpc");
     }
 
     @Test

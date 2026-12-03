@@ -8,7 +8,7 @@ import { useOnePaper } from './onePaper'
 
 type Head = { fir_no: number; fir_year: number; registered_at: string; station: string; district: string | null; state: string; io_name: string | null; io_rank: string | null
   sections: string; status: string | null; facts_text: string | null; evidence_text: string | null; approved_by: string | null; approved_rank: string | null
-  signed_by: string | null; signed_rank: string | null; signed_at: string | null; report_no: string | null; court: string | null; filed_on: string | null }
+  signed_by: string | null; signed_rank: string | null; signed_at: string | null; report_no: string | null; court: string | null; filed_on: string | null; law: string }
 type Person = { role: string; label: string | null; masked: boolean; name: string | null; parentage: string | null; age_years: number | null; gender: string | null
   address: string | null; arrested_at: string | null; first_remand_on: string | null; released_on: string | null; sent_up: boolean; has_statement: boolean }
 type Item = { label: string; kind: string; description: string; seized_at: string; seal_no: string | null; sha256: string | null }
@@ -76,7 +76,7 @@ export function ReportBody({ paper }: { paper: Paper }) {
     <>
       {h.status !== 'signed' && <p className="paper-draft">{t('paper.draft')}</p>}
       <h2>{t('paper.heading')}</h2>
-      <p className="paper-sub">{t('paper.under')}</p>
+      <p className="paper-sub">{t(h.law === 'crpc' ? 'paper.underCrpc' : 'paper.under')}</p>
       <p className="paper-court">{t('paper.court', { court: dash(h.court) })}</p>
       <ol className="paper-items">
         <li>{t('paper.district')} {dash(h.district)} · {t('paper.station')} {h.station} · {t('paper.year')} {h.fir_year} · {t('paper.firNo')} {h.fir_no} · {t('paper.date')} {fmt(h.registered_at)}</li>
@@ -104,7 +104,7 @@ export function ReportBody({ paper }: { paper: Paper }) {
           {paper.namesWithheld && sequence.length > 0 && <p>{t('paper.namesWithheld')}</p>}</li>
         <li>{t('paper.index')}
           {enclosures.length ? <table><thead><tr><th>{t('paper.colNo')}</th><th>{t('paper.colPaper')}</th><th>{t('paper.colDated')}</th><th>{t('paper.colOnFile')}</th></tr></thead>
-            <tbody>{enclosures.map((e, i) => <tr key={i}><td>{i + 1}</td><td>{paperName(e)}</td><td style={{ whiteSpace: 'nowrap' }}>{dash(e.on_date)}</td><td>{t.code('encl.note', e.note ?? 'ok')}</td></tr>)}</tbody></table> : ' —'}</li>
+            <tbody>{enclosures.map((e, i) => <tr key={i}><td>{i + 1}</td><td>{paperName(e, h.law)}</td><td style={{ whiteSpace: 'nowrap' }}>{dash(e.on_date)}</td><td>{t.code('encl.note', e.note ?? 'ok')}</td></tr>)}</tbody></table> : ' —'}</li>
       </ol>
       <div className="paper-signs">
         <p>{t('paper.forwarded')}<br />{h.approved_by ? `${h.approved_by} (${dash(h.approved_rank)})` : '—'}</p>

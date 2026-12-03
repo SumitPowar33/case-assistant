@@ -35,3 +35,15 @@ test('one line for each kind with its count; what is expected or not on file is 
   expect(within(items[5]).getByText(/Medical request and report: Fictional Hospital/)).toBeTruthy()
   expect(within(items[6]).getByText(/Medical examination report \(BNSS 193\(3\)\(i\)\(h\)\)/).textContent).toContain('Not on file')
 })
+
+test('an FIR registered before 1 July 2024 is listed under the CrPC, in the note and in each line (decision 76)', () => {
+  const list = [row({ state: 'wait', note: 'report_awaited' }), row({ kind: 'medical_report', ref: null, state: 'missing', note: 'no_medical' })]
+  const { rerender } = render(<Enclosures list={list} law="crpc" />)
+  expect(screen.getByText(/From the records of this case \(CrPC 173\(5\), \(7\)\)/)).toBeTruthy()
+  expect(screen.getByText(/Statement of W1 \(CrPC 161\)/)).toBeTruthy()
+  expect(screen.getByText(/Medical examination report \(CrPC 173\(2\)\(i\)\(h\)\)/)).toBeTruthy()
+  expect(screen.queryByText(/BNSS/)).toBeNull()
+  rerender(<Enclosures list={list} law="bnss" />)
+  expect(screen.getByText(/From the records of this case \(BNSS 193\(6\), \(8\)\)/)).toBeTruthy()
+  expect(screen.getByText(/Statement of W1 \(BNSS 180\)/)).toBeTruthy()
+})

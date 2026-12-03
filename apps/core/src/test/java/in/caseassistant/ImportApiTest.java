@@ -35,6 +35,7 @@ class ImportApiTest {
     @Autowired JwtEncoder tokens;
     @Autowired Modules modules;
     @Autowired Policies policies;
+    @Autowired javax.sql.DataSource dataSource;
     UUID s1, s2, s3, sx, ioUser;
     String sho1, sho2, sp, stateAdmin, platformAdmin, io, otherStateAdmin;
 
@@ -282,6 +283,31 @@ class ImportApiTest {
         send(sho1, "/api/imports/" + b + "/undo", Map.of("reason", "Wrong file uploaded")).andExpect(status().isConflict());
         assertThat(db.sql("select status from import_batch where id = ?").param(b).query(String.class).single()).isEqualTo("imported");
         assertThat(db.sql("select count(*) from fir").query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void undoRefusesOnceAnOfficerAddedASectionToAnImportedFir() throws Exception {
+        UUID b = stage(sho1, s1, GOOD);
+        commit(sho1, b);
+        UUID fir = db.sql("select id from fir where fir_no = 1").query(UUID.class).single();
+        db.sql("""
+                insert into fir_section (fir_id, act, section, chosen_by, added_at, reason)
+                values (?, 'IPC', '506', ?, clock_timestamp(), 'Fictional reason for the added section')""")
+                .params(fir, ioUser).update();
+        send(sho1, "/api/imports/" + b + "/undo", Map.of("reason", "Wrong file uploaded")).andExpect(status().isConflict())
+                .andExpect(status().reason("Sections were added to some of these FIRs, so the batch cannot be undone."));
+        assertThat(db.sql("select count(*) from fir_section where added_at is not null").query(Long.class).single()).isEqualTo(1);
+        assertThat(db.sql("select status from import_batch where id = ?").param(b).query(String.class).single()).isEqualTo("imported");
+    }
+
+    @Test
+    void undoWaitsForASectionAnOfficerIsAddingAtThatMomentAndThenRefuses() throws Exception {
+        UUID b = stage(sho1, s1, GOOD);
+        commit(sho1, b);
+        UUID fir = db.sql("select id from fir where fir_no = 1").query(UUID.class).single();
+        undoWhileWriting(b, "insert into fir_section (fir_id, act, section, chosen_by, added_at, reason) values (?, 'IPC', '506', '" + ioUser
+                + "', clock_timestamp(), 'Fictional reason for the added section')", fir, "Sections were added to some of these FIRs, so the batch cannot be undone.");
+        assertThat(db.sql("select count(*) from fir_section where fir_id = ? and added_at is not null").param(fir).query(Long.class).single()).isEqualTo(1);
     }
 
     @Test
@@ -873,6 +899,37 @@ class ImportApiTest {
         commit(sho1, b).andExpect(status().isOk()).andExpect(jsonPath("$.rows_imported").value(1));
         mvc.perform(get("/api/imports/" + b + "/rows?status=skipped").header("Authorization", sho1))
                 .andExpect(jsonPath("$[0].messages[*].text").value(org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.containsString("no longer an active officer"))));
+    }
+
+    @Test
+    void undoWaitsForAReplyBeingLoggedAtThatMomentAndThenRefuses() throws Exception {
+        commit(sho1, stage(sho1, s1, GOOD));
+        UUID b = stageNotices(sho1, s1, NHEAD + "1,CrPC 91,Fictional Bank Ltd,10/03/2024 11:00,Account statement,20/03/2024,pending,io.one\n");
+        commit(sho1, b).andExpect(status().isOk());
+        UUID notice = db.sql("select id from notice").query(UUID.class).single();
+        undoWhileWriting(b, "insert into notice_reply (notice_id, received_at, channel, checks) values (?, clock_timestamp(), 'post', '[]')", notice,
+                "Work has been recorded on some of these notices, so the batch cannot be undone.");
+        assertThat(db.sql("select count(*) from notice_reply").query(Long.class).single()).isEqualTo(1);
+    }
+
+    /** Another officer's row is written but not yet committed when the undo is asked for: the undo must wait and refuse. */
+    void undoWhileWriting(UUID batch, String insert, UUID parent, String refusal) throws Exception {
+        var pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try (var other = dataSource.getConnection()) {
+            other.setAutoCommit(false);
+            try (var add = other.prepareStatement(insert)) {
+                add.setObject(1, parent);
+                add.executeUpdate();
+            }
+            var undo = pool.submit(() -> send(sho1, "/api/imports/" + batch + "/undo", Map.of("reason", "Wrong file uploaded")).andReturn().getResponse());
+            Thread.sleep(1500);   // the undo has done its looking, or waits for the other writer
+            other.commit();
+            var answer = undo.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            assertThat(answer.getStatus()).isEqualTo(409);
+            assertThat(answer.getErrorMessage()).isEqualTo(refusal);
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

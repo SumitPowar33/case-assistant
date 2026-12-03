@@ -5,6 +5,7 @@ and asks for it to be left out, sees the note to the Magistrate, and prepares A1
 paper nor the printed pages hold the sentence or the officer's reason. A front desk officer is refused. Fits a desktop and a
 phone. Fictional data only."""
 import datetime as dt
+import re
 import shutil
 import subprocess
 import sys
@@ -80,7 +81,7 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
             card = page.get_by_role("region", name="Copies for the accused")
             card.get_by_role("button", name="Open the copies and the parts left out").click()
             card.get_by_role("button", name="Ask to leave out a part").click()
-            card.locator("form select").first.select_option(index=1)
+            card.get_by_role("combobox", name="Statement", exact=True).select_option(index=1)
             kept = card.get_by_label("The statement as kept (select the words)")
             expect(kept).to_have_value(SAID)
             kept.evaluate("(box, part) => { box.focus(); box.setSelectionRange(box.value.indexOf(part), box.value.indexOf(part) + part.length) }", PART)
@@ -120,12 +121,26 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
                 text = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True, text=True, check=True).stdout
                 pages = [t for t in text.split("\f") if t.strip()]
                 assert all("Copy for accused A1" in one for one in pages), [one[:200] for one in pages]
+                # BNSS 193(8), "duly indexed": the pages of the whole copy are numbered through, report, FIR and statements alike
+                numbers = [re.search(r"(\d+)\s*/\s*(\d+)\s*$", one) for one in pages]
+                assert [n and (int(n[1]), int(n[2])) for n in numbers] == [(i + 1, len(pages)) for i in range(len(pages))], [one[-200:] for one in pages]
                 flat = " ".join(text.split())
                 assert "[withheld]" in flat and "statements of witnesses" in flat.lower() and "I then went home." in flat   # headings are in capitals
                 for never in (DIARY, "Quill", "nothing to do with the matter", "Read the copy against the file", "Words asked to be left out also stand",
                               "Sign out", "Prepare a copy", "Print this paper"):
                     assert never.lower() not in flat.lower(), never
             page.emulate_media(media="screen")
+
+            # the record of the copy: which accused, where it went, which day (V79)
+            record = card.get_by_role("region", name="Copies submitted or handed over")
+            expect(record.get_by_text("No copy recorded yet for: A1 Fictional Account Holder Demo")).to_be_visible()
+            today = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date().isoformat()
+            record.get_by_label("Accused person").select_option(accused["id"])
+            record.get_by_label("Day of the copy").fill(today)
+            record.get_by_role("button", name="Record this copy").click()
+            expect(record.get_by_text(f"Copy for A1: Submitted to the court, {today}")).to_be_visible()
+            expect(record.get_by_text("No copy recorded yet", exact=False)).to_have_count(0)
+            record.screenshot(path=shots / "accused-copies-given-1280.png")
 
             # the court's own paper, opened after, takes the copy off the page
             page.get_by_role("button", name="Print for the court").click()
@@ -150,6 +165,19 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
             card.get_by_role("button", name="Prepare the copy for A1 Fictional Account Holder Demo").click()
             expect(paper).to_contain_text("Mrs Quill")
             expect(paper).not_to_contain_text("[withheld]")
+            # words asked to be left out after a copy went out are pointed out on its record
+            expect(record.get_by_text("or after the day of this copy", exact=False)).to_have_count(0)
+            call("POST", "/final-report/exclusions", {"statementId": call("GET", "/statements", None, io, 200)["statements"][0]["id"],
+                                                      "passage": PART, "ground": "not_relevant", "reason": REASON}, io, 201)
+            page.reload()
+            card.get_by_role("button", name="Open the copies and the parts left out").click()
+            expect(record.get_by_text("Words asked to be left out on or after the day of this copy: 1. Check the copy that was given.")).to_be_visible()
+            record.get_by_role("group").locator("summary").click()
+            record.get_by_label("Why the record is taken back").select_option("not_given")
+            record.get_by_role("button", name="Take back this record").click()
+            expect(record.get_by_text("The copy was not given", exact=False).first).to_be_visible()
+            expect(record.get_by_text("No copy recorded yet for: A1 Fictional Account Holder Demo")).to_be_visible()
+            record.screenshot(path=shots / "accused-copies-given-390.png")
             page.screenshot(path=shots / "accused-copies-page-390.png", full_page=True)
             assert page.evaluate("document.documentElement.scrollWidth") <= 390
             browser.close()

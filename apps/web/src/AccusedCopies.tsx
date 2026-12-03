@@ -5,6 +5,7 @@ import { ReportBody, type Paper } from './CourtPaper'
 import { FirCopyBody, type Copy } from './FirCopy'
 import { usePaperName, type Enclosure } from './paperIndex'
 import { useOnePaper } from './onePaper'
+import CopiesGiven, { type Given } from './CopiesGiven'
 import { get, send } from './api'
 import { fmt, istMinute } from './formats'
 import { useT } from './i18n'
@@ -12,7 +13,8 @@ import { useT } from './i18n'
 type Exclusion = { id: string; statement_id: string; label: string; statement_recorded_at: string; passage: string; ground: string; reason: string
   recorded_at: string; recorded_by_name: string; withdrawn_reason: string | null; withdrawn_at: string | null; withdrawn_by_name: string | null }
 type Head = { fir_no: number; fir_year: number; station: string; io_name: string | null; io_rank: string | null; law: string; court: string | null }
-type Requests = { exclusions: Exclusion[]; head: Head; accused: { id: string; label: string | null; name: string | null }[]; signed: boolean; namesWithheld: boolean }
+type Requests = { exclusions: Exclusion[]; head: Head; accused: { id: string; label: string | null; name: string | null }[]; signed: boolean; namesWithheld: boolean
+  signedOn: string | null; given: Given[] }
 type Said = { statements: { id: string; label: string | null; recorded_at: string; language: string; original_text: string }[] }
 type Statement = { label: string | null; name: string | null; recorded_at: string; recorded_by_name: string | null; language: string; text: string | null }
 type ForAccused = { accused: { label: string | null; name: string | null }; head: Pick<Head, 'fir_no' | 'fir_year' | 'station' | 'law'>; withheld: boolean
@@ -152,6 +154,8 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
           <button key={a.id} type="button" onClick={() => void prepare(a.id)}>{t('copies.prepare', { who: [a.label, a.name].filter(Boolean).join(' ') })}</button>
         ))}</p>}
 
+        {data.signedOn && <CopiesGiven firId={firId} accused={data.accused} given={data.given} signedOn={data.signedOn} supply={cite.supply} reload={load} />}
+
         {paper?.kind === 'note' && <article className="print-copy court-paper" aria-label={t('copies.noteLabel')}>
           <PaperPages head={t('paper.running', { no: head.fir_no, year: head.fir_year, station: head.station })}>
             <h2>{t('copies.noteHeading')}</h2>
@@ -213,10 +217,10 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
     const fir = c.enclosures.find((e) => e.kind === 'fir')
     return [
       { name: t('paper.heading'), dated: c.report?.head.signed_at ? istMinute(c.report.head.signed_at) : null, where: inCopy },
-      ...(fir ? [{ name: paperName(fir), dated: fir.on_date, where: inCopy }] : []),
-      ...c.statements.map((s) => ({ name: t('encl.row.statement', { ref: s.label ?? '' }), dated: istMinute(s.recorded_at), where: inCopy })),
+      ...(fir ? [{ name: paperName(fir, c.head.law), dated: fir.on_date, where: inCopy }] : []),
+      ...c.statements.map((s) => ({ name: paperName({ kind: 'statement', ref: s.label ?? '', detail: null }, c.head.law), dated: istMinute(s.recorded_at), where: inCopy })),
       ...c.enclosures.filter((e) => e.kind !== 'fir' && e.kind !== 'statement').map((e) => ({
-        name: paperName(e), dated: e.on_date,
+        name: paperName(e, c.head.law), dated: e.on_date,
         where: e.state !== 'ok' ? t.code('encl.note', e.note ?? 'ok') : t(c.withheld ? 'copies.byCourt' : 'copies.attach'),
       })),
     ]

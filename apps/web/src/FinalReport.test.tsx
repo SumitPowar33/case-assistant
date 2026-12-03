@@ -118,6 +118,12 @@ test('the papers that go with the report are listed under it', async () => {
   expect(await screen.findByRole('heading', { name: 'Papers that go with the report (1)' })).toBeTruthy()
 })
 
+test('the list of papers follows the law of the case', async () => {
+  stub({ ...base, law: 'crpc', enclosures: [{ kind: 'statement', ref: 'W1', detail: null, on_date: null, state: 'wait', note: 'report_awaited' }] })
+  render(<FinalReport firId="f1" me="u1" text="Fictional FIR text" victimProtected={false} />)
+  expect(await screen.findByText(/Statement of W1 \(CrPC 161\)/)).toBeTruthy()
+})
+
 test('a request about the copies reads the report again, so its index of papers follows', async () => {
   const request = { id: 'x1', label: 'W1', statement_recorded_at: '2026-11-02T04:30:00Z', passage: 'A fictional sentence to leave out.', ground: 'not_relevant', reason: 'Fictional reason.',
     recorded_at: '2026-11-02T05:30:00Z', recorded_by_name: 'SI Fictional', withdrawn_at: null }

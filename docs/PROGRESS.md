@@ -2,6 +2,119 @@
 
 Working branch: `setup/seed` (open a PR to `master` when ready: https://github.com/SumitPowar33/case-assistant/pull/new/setup/seed)
 
+## Tonight 2 Dec 2026 (night of 2 to 3 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
+
+### Builder (session 153, started 21:05 IST)
+Baseline on the branch (1e1b0ee): all 8 suites PASS.
+
+**Item:** item 18's left-overs (reached by priority 8 of the 16 Nov list), starting with the record of which accused was given a copy of the final report, with the reviewer's small points of session 152.
+
+**Acceptance criteria**
+1. The case team records that one accused's copy was submitted to the court (BNSS 193(8)) or handed to the accused (230): only after the report is signed, on a day from the signing to today (India time), kept as written, taken back once with a reason chosen from a list. The database refuses the rest.
+2. The record holds no free text and no deadline is computed. The officer sees which accused have no standing record, and a warning on a record made before words were later asked to be left out.
+3. Case team only (others 404 on reading, 403 on writing); another case's person or record is 404.
+4. Reviewer's points: the final report's paper cites the CrPC for an FIR registered before 1 July 2024; the undo of an import after work was recorded has a test; the second locks in `RecordsController` are tested or removed; two saves at once cannot keep the same left-out request twice.
+
+**Done** (decisions 72 to 74). Criteria 1 to 4 are met.
+- Record of copies given: a "Copies submitted or handed over" part under "Copies for the accused", shown once the report is signed. It names the accused with no standing record and warns on a record when words were asked to be left out afterwards.
+- The court's paper of a CrPC case is headed "section 173 of the Code of Criminal Procedure, 1973".
+- **Fault found and fixed** (test seen failing first, 200 instead of 409): undoing an FIR import deleted, with the FIRs, any section an officer had added by hand afterwards (`fir_section` goes with its FIR and was not looked for). The undo is now refused. The line the reviewer named (`ImportController`, the catch before 409 "Work has been recorded") can only run if work arrives between the checks and the delete; it stays untested.
+- The second locks in `RecordsController` are kept and now tested by calling the controller directly.
+- Two saves at once: V79 triggers lock the row and keep one standing request for the same words, and one standing record of the same copy.
+- "Numbered pages across a whole copy" (a left-over of session 150) was already there: the page style numbers every page "n / N". The browser test now checks it on the printed copy.
+
+Touched:
+- Endpoints: new `POST /api/firs/{id}/final-report/given` and `.../given/{givenId}/withdraw` (case team; others 403; another case's person or record 404). `GET .../exclusions` also gives `signedOn` and `given`. `GET .../print` and copies: the head gives `law`. `POST /api/imports/{id}/undo`: new 409 for added sections.
+- Permissions: none new. Migration: V79 (`accused_copy_given`, `accused_copy_given_withdrawal`, kept as written; one-at-a-time triggers, also on `statement_exclusion`). Pack files: none. AI prompts: none.
+- Screens: Final report part (`CopiesGiven.tsx`; `CourtPaper.tsx` heading). 19 texts in 11 languages (10 unreviewed drafts). Screenshots at 1280 and 390 px looked at; no board draws this part.
+- Tests: `test_accused_copy_given.py` (database, 6), 6 in `AccusedCopyApiTest`, 1 in `ImportApiTest`, 1 in `RecordsRefusalsApiTest`, `CopiesGiven.test.tsx` (8), `test_accused_copies.py` extended (record, warning, taken back, page numbers; one loose form selector in it made exact).
+- `scripts/test-all.sh` at the end: all 8 suites PASS. Core 99.26% lines / 98.34% branches (gates 98 / 96; `AccusedCopyController` and `FinalReportController` 100% / 100%), web 99.99% statements / 98.11% branches / 99.48% functions (gates 99 / 96 / 97), AI gateway unchanged (gate 98). After the full run only one web test and these notes changed; the web suite and the repo rules were run again and pass. No gate raised (nothing rose 2 points).
+
+**Left of item 18:** checked translations of statements in a copy (not built: the left-out words are found only in the language they were said in, so a translation could carry them; it needs the officer to mark the words in the translation too); the other papers inside a copy (listed "To be attached"; which papers the app may print into it needs Sumit's word, decision 68); each state's own form layout.
+
+**Skipped / not checked:** the BNSS 193(8) and 230 wording was not re-read from the gazette; no real printer; Ctrl+P on a copy still prints the screen without reading it again; a record of a copy is not on the Audit screen and not in the index of papers; who received the copy for the accused (the advocate, an acknowledgement) is not kept; the nine other languages' texts are drafts.
+
+**For the breaker**
+1. `V79` and `AccusedCopyController.given`: the day against the signing and today (India midnight, an FIR signed late at night), a person who is not an accused, another case's record, two saves at once, taken back and recorded again.
+2. `parts_asked_after`: a request taken back and asked again, a copy recorded for an earlier day than a request, whether the warning can be missing when the copy really held the words.
+3. Access to the two new routes: moved IO, acting SHO, SP, front desk; whether `signedOn`, `given` or a refusal tells anything on a protected case or with a masked person (only labels are sent).
+4. Import undo: other officer work that goes silently with an imported FIR, arrest or person (cascades, updates on imported rows such as masking a person by hand), not only sections.
+5. `statement_exclusion_once` and `accused_copy_given_check` (both lock a row `FOR NO KEY UPDATE`): any path that could now wait or deadlock (a statement or accused written while a request or record is kept).
+
+**Questions for Sumit** (session 153)
+1. Should the app print the other papers it holds (arrest memo, seizure and search memos, 63(4) certificates) into each accused's copy, or keep listing them "To be attached"? Default now: listed only.
+
+### Breaker (session 154, started 23:35 IST)
+The Builder entry was there. Baseline on a clean copy of c33709c: all 8 suites PASS.
+
+**Attacked:** the record of the accused's copies (the builder's five points), the CrPC heading of the court's paper, the import undo, the supply chain.
+
+**Broke and fixed** (3; each test seen failing first)
+1. **Import undo silently deleted work saved at the same moment.** A section being added to an imported FIR, or a reply being logged on an imported notice, went with its parent (the undo answered 200). The undo now locks the batch's rows (and an FIR batch's people) before it looks, so it waits and then refuses. `ImportApiTest.undoWaitsForASectionAnOfficerIsAddingAtThatMomentAndThenRefuses`, `undoWaitsForAReplyBeingLoggedAtThatMomentAndThenRefuses`.
+2. **A copy that could have held left-out words had no warning:** words asked to be left out after the signing, on the very day of the copy, with the copy written down afterwards (decision 75). `AccusedCopyApiTest.wordsAskedOnTheDayOfACopyAreWarnedAboutAlsoWhenTheEntryIsMadeLater`. The warning now says "on or after the day of this copy" (11 languages; `CopiesGiven.test.tsx` and `tests/e2e/test_accused_copies.py` follow the new words).
+3. **The paper index of a CrPC case cited BNSS** ("Statement of W1 (BNSS 180)", "Medical examination report (BNSS 193(3)(i)(h))") on the court's paper and in the accused's copy. Both now cite CrPC 161 and 173(2)(i)(h) for an FIR registered before 1 July 2024 (`paperIndex.ts` `CITE`). `AccusedCopies.test.tsx` "an FIR registered before 1 July 2024..." (it also showed that a witness with no label needs the same line; covered).
+
+**Held** (read in the code, with the builder's tests): a copy record only from the signed report, from the signing day to today, for an accused of this case; another case's person or record is 404; the two new routes are case team only (404 on reading, 403 on writing) and covered by the route walk; `given` carries labels only; no AI call in the new screen; the other links of an import (arrests, chargesheets, evidence, notices) are guarded from the database catalogue, and no route changes an imported person; the two new row locks conflict with nothing an officer writes at the same time (read, not load-tested). New test: a save of the same left-out words while another is still being kept waits and gets 409 (`aSaveWhileAnotherIsStillBeingKeptWaitsAndIsToldItIsAlreadyAsked`).
+
+**Scans:** `npm audit` shipped packages 0; development only: the same packages as last night (vitest 5 needed, a major change). `pip-audit` on the gateway's packages: no known vulnerabilities. pytest 8.3.4 (development) as noted in session 151. gitleaks over 600 commits: the same 2 fictional test passwords.
+
+**Open risks, not fixed**
+- The list of papers on the Final report screen (not the printed papers) still cites BNSS for a CrPC case ("Statement of ... (BNSS 180)" and its note "BNSS 193(6) and (8)"); the screen's answer does not carry the case's law.
+- CrPC 161 and 173(2)(i)(h) are from memory, not re-read from the gazette (add to the prosecutor's check).
+- A copy printed on a day before a request but handed over after it gets no warning: the record keeps the day it went, not when it was printed.
+- The older open risks of session 151 stand (paraphrase and translation in redaction, Ctrl+P, the database server's log settings).
+
+**Item work:** nothing new beyond these fixes; item 18's left-overs wait for Sumit (decision 68) or need new design (translations). No screen layout changed, so no new screenshots.
+
+**Tests:** `scripts/test-all.sh` on the final code: repo rules, packs, typing engine, AI gateway, web, database rules, core, browser: all 8 PASS. Core 99.27% lines / 98.34% branches (gates 98 / 96; `AccusedCopyController` 100% / 100%, `ImportController` 97.28% / 97.8%), web 99.99% statements / 98.11% branches / 99.48% functions (gates 99 / 96 / 97), AI gateway 99% (gate 98). No gate raised.
+
+**For the reviewer**
+1. The undo's `select ... for update` (`ImportController.undo`): check no other undo-like delete has cascading children (a notice's replies, a FIR's sections were the two found).
+2. The warning's new condition in `AccusedCopyController.list` and the new wording in the nine draft languages.
+3. Whether the Final report screen's paper list should follow the case's law too.
+
+### Reviewer (session 155, started 02:05 IST)
+The Breaker entry was there. Baseline on a clean copy of 51caaef: all 8 suites PASS. PostgreSQL, the role, both databases and the packages were set up in a fresh container; nothing in the repository changed for that.
+
+**Reviewed:** the whole night's diff (1e1b0ee..51caaef, 30 files), starting with the breaker's three points.
+1. The undo's row locks: the other deletes were read. No route but the import undo deletes a case record (the two other deletes clear case-file vectors and pack policies). Imported notices are never drafts, so no route changes one without writing a reply row, which the undo looks for. No new fault.
+2. The warning's new condition and wording: read against its tests; Hindi and Marathi read well as drafts. The nine other languages stay unreviewed.
+3. The Final report screen's paper list did not follow the case's law: **fixed** (below).
+
+**Fixed** (1; tests seen failing first on the web side): on a case registered before 1 July 2024 the "Papers that go with the report" list on screen cited BNSS ("BNSS 193(6) and (8)", "Statement of ... (BNSS 180)"). `GET /api/firs/{id}/final-report` now gives `law`, and the note and each line cite the CrPC (decision 76). The three copies of the SQL that decides the law are now one (`FinalReportController.LAW`). `encl.lede` in 11 languages now takes the sections as `{cite}`.
+
+**Tests added:** web `apiSession.test.ts` (a damaged kept session means signed out; storage that refuses still signs in and out), `Enclosures.test.tsx` and `FinalReport.test.tsx` (the CrPC list); core: an accused marked account holder with no transfer counts as money reached (`MoneyTrailApiTest`), a protected case with nobody to show logs no read (`StatementApiTest`), the screen's `law` (`AccusedCopyApiTest`).
+
+**Mutation check of the database rules** (not part of `test-all`): V79, 43 of 43 changes noticed; the keep-as-written rules of V64 to V78, 187 of 187 noticed. `mutate_legal_sql.py` (legal day counts) was not run.
+
+**Docs:** CLAUDE.md (every paper and list cites the case's law), TESTING.md (mutation results, tonight's core coverage), one stale comment in the CI file.
+
+**Tests:** `scripts/test-all.sh` on the final code:
+- PASS repo rules, packs, typing engine, AI gateway, web (tests, coverage gate, lint, build), database rules, core, browser.
+- Counts: repo rules + packs 82 / 82, typing engine 77 / 77, gateway 254 / 254, web 973 / 974 (1 runs only with a real model), database rules 483 / 483, core 578 / 578, browser 70 / 70 (3 of them, the HTTPS proxy ones, were skipped in the full run because nginx was missing; nginx was installed and the three then passed on their own).
+- Core 99.27% lines / 98.41% branches (gates 98 / 96; `AccusedCopyController`, `FinalReportController`, `FirCopyController` 100% / 100%). Web 99.98% statements / 98.15% branches / 99.47% functions (gates 99 / 96 / 97). Gateway 99% (gate 98).
+- Against the breaker's run: web statements and functions read 0.01 lower. The one statement missed is in `Readiness.tsx`, not touched tonight; not looked into further. Against last night's trend row nothing dropped.
+
+**Anything skipped / not checked:** the CrPC sections 173(5) and 173(7) are from memory, not re-read from the gazette; no new screenshot (only the cited sections changed in the list); the browser suite has no CrPC case on this screen (web and core tests cover it).
+
+**For tomorrow's builder**
+1. The Final report part's own headings still say BNSS for a CrPC case: `fr.title` ("Final report under BNSS 193") and the court paper card's `paper.lede` (`CourtPaper.tsx` has no `law` until the paper is opened). 11 language files each.
+2. Item 18's left-overs: checked translations of statements inside a copy (needs a design: the officer marks the left-out words in the translation too). The other papers inside a copy wait for question 1 of session 153.
+3. `accused_copy_given` has no index on `person_id`, which its trigger searches; add one with the next migration if the table can grow large.
+4. `scripts/mutate_legal_sql.py` on the legal numbers added since V64.
+5. Development dependencies still need vitest 5 (a major change); shipped packages have no known advisory.
+
+**Questions for Sumit** (session 155): none new.
+
+### Tonight in short (2 to 3 Dec: sessions 153, 154 and 155)
+- Session 153 (21:05, builder): the case team records which accused's copy of the signed final report went to the court or the accused, and when (V79); the court paper of a CrPC case is headed with the CrPC; fixed: undoing an FIR import deleted sections added by hand.
+- Session 154 (23:35, breaker): 3 faults fixed: an import undo silently deleted work saved at the same moment; a copy that may have held left-out words had no warning; the paper index of a CrPC case cited BNSS.
+- Session 155 (02:05, reviewer): the on-screen paper list of a CrPC case cites the CrPC too; a few tests for older code; the database rules since V64 held up under mutation.
+- Tests: all 8 suites PASS; see the trend table. No gate raised (nothing rose 2 points).
+- Blocked: item 18's other papers inside a copy (question 1 of session 153); each state's own form layout (needs the state); real models' download and scoring (deployment); more Maharashtra playbooks (a reviewer).
+- Next: the two screen headings above, then item 18's translations in a copy, or the first unblocked left-over under Next.
+- UI design pull requests waiting for Sumit's merge, oldest first: #8 (forms), #9 (lists and tables), #10 (case screen), #11 (sign-in, header, sidebar), #12 (front desk, complaint, live board), #13 (112 events, custody clock).
+
 ## Tonight 1 Dec 2026 (night of 1 to 2 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 150, started 21:05 IST)
@@ -113,8 +226,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 30 Nov to 1 Dec | not counted | not counted | not counted | not counted | not counted | not counted | not counted | 99.11 / 98.16 | 99.99 / 98.04 | 99 | general diary list, local model, hand-overs | not counted |
 | 1 to 2 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 959 / 960 (1 runs only with a real model) | 477 / 477 | 564 / 564 | 70 / 70 | 99.15 / 98.22 | 99.98 / 98.09 | 99 | accused's copies (item 18 part) | 4 recent (session 150: 3, session 151: 1) |
+| 2 to 3 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 973 / 974 (1 runs only with a real model) | 483 / 483 | 578 / 578 | 70 / 70 | 99.27 / 98.41 | 99.98 / 98.15 | 99 | accused's copies: record of copies given (item 18 part) | 4 recent (sessions 150: 2, 151: 1, 153: 1) |
 
-No drop against the night before (core +0.04 / +0.06, web line -0.01 and branch +0.05, gateway equal). The earlier rows did not count tests; the table starts here.
+2 to 3 Dec against the night before: no drop (core +0.12 / +0.19, web line equal and branch +0.06, gateway equal; every suite has as many tests or more). The first row did not count tests.
 
 ## Decisions taken for Sumit (reverse any of them by telling the next session)
 1. **Vectors are kept as `real[]` in PostgreSQL, not in a pgvector column** (session 106, item 17). You asked for pgvector; the CI database image (`postgres:16`) has none, and one case file has a few hundred pieces, so the core compares them for the one case asked about. Switching later is one migration (a `vector` column and an index on `case_passage_vector`) when a search across cases is built; see `docs/DEPLOY-EMBEDDINGS.md`. Reverse it now and the next session adds pgvector as a required extension.
@@ -204,6 +318,12 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 69. **A copy holds the case as it stood when the report was signed** (session 151, BNSS 193(9)): sections, statements, arrests, seized items, hand-overs and index papers recorded or dated later are left for a further report. The court's paper still shows the case as it is now. Reverse it by saying copies should show the case as it is on the day they are prepared.
 70. **Left-out words are also taken out where typed another way** (session 151): hidden characters, another Unicode form, other digits, quote marks or dashes. This can only take out more, never less. Reverse it by asking for exact words only (spacing and letter case aside).
 71. **The server log no longer says why a request was refused** (session 151): Spring's warning quoted what was typed, passwords included, and the database's error detail quoted the row. Reverse it by asking for a log line with the field names only.
+
+72. **The app keeps which accused's copy went to the court or to the accused, and the day** (session 153, V79; answers question 3 of session 150 and replaces the "no record" part of decision 68). No free text (the reason for taking a record back is from a list), and nobody beyond the case team reads it. Reverse it by saying no record should be kept.
+73. **No time limit is counted on a copy** (session 153). The 14 days of BNSS 230 are the Magistrate's and run from the accused's production or appearance, which the app does not record. Reverse: record the date of appearance and show the 14 days.
+74. **An FIR import is not undone once any section was added to one of its FIRs afterwards** (session 153). Reverse it only together with saying what should happen to the added section.
+75. **A copy record is warned about when words were asked to be left out after the signing on the day of the copy** (session 154): the app keeps only the day, so which came first is not known. Reverse it by warning only for later days (a copy that held the words may then show nothing).
+76. **The Final report screen's list of papers cites the law of the case** (session 155): CrPC 173(5), (7), 161 and 173(2)(i)(h) for an FIR registered before 1 July 2024 (India time). The wording is from memory; a prosecutor should confirm it. Reverse it by asking for BNSS citations on screen.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
@@ -791,7 +911,7 @@ Done in session 60 (2 Nov, Sumit present from 17:32 IST): the AI and screens pla
 16. **Station duty roster** (plan section 5). First part DONE (session 127, V66): shifts, posts, weekly offs and leave per station, who is on duty now, written by the SHO (`roster.manage`), kept as written and taken back with a reason (`#/roster`). Left for 16: each state's shift hours from its pack, 112 calls sent to the beat officer, a warning for a court date on a day with nothing rostered. Second part DONE (session 138, no migration): the court-date warning on the roster, everyone on duty now on the front desk, beat and patrol on the 112 screen. Third part DONE (session 139, V74): the warning on the Dashboard (decision 42) and swaps with approval (decision 43). Fourth part DONE (session 140, V75): a 112 event sent to an officer on beat or patrol duty (decision 44) and a warning for a court date on a day with nothing rostered (decision 45). Left: each state's shift hours from its pack (waits for the states' own hours).
 17. **Ask the case file as real RAG** (plan section 9; replaces the canned board answers; the eight fixes are the tests). First part DONE (session 92): BM25 ranking in the browser over this case's pieces (passage names searched too, "call" finds "caller"), each piece named by its lines (flaw 3, no pages: the documents are typed text), checked English translations of statements in the case file, and the evaluation set `askFile.eval.test.ts` (flaws 4, 6, 8: 12 questions with known answer pieces, a disagreement, 3 questions the file has no words for). Left: embeddings kept on state servers (needs an on-premises embedding model and where the index lives, question 1 of session 92), more documents (bank replies as text and 63(4) certificates; money trail DONE in session 94; 63(4) certificates DONE in session 95; searches, lab/hospital requests and court events DONE in session 93), opening a source on click, the AI's own answers judged on the set (needs a provider), questions in Indian languages beyond word matching, the "note in case diary" button.
    **Session 106 (hybrid RAG, V58):** gateway `POST /v1/embed` (local embedder only, `ai_embed` audit rows, 120 calls per officer per 10 minutes; `EMBED_BACKEND=fake` offline stand-in; the real model is a deployment step), vectors kept in PostgreSQL per case, model and text hash (`case_passage_vector`, `CaseVectorController`), BM25 and cosine fused by reciprocal rank in `askFile.ts`, a source opens as its whole passage with the piece marked, "Note in case diary" (editable, saved on the officer's click), Hindi and Marathi questions in the evaluation set, the answers scored on the set with a stand-in provider (the gateway's fake provider only echoes the prompt). Left: bank replies as text (decision 3), the real model (download, `EMBED_MIN_SIMILARITY` tuning, scoring with a real provider), Hindi and Marathi refusal guards beyond the draft word list (priority 4).
-18. **Printed papers in the court format** (plan section 8): FIR copy, BNSS 94 notice, seizure memo, 63(4) certificate, diary page, chargesheet. Informant's copy done (session 60); arrest memo (BNSS 36) done (session 128, from the Arrests part: "Show the arrest memo as paper", then print). The BNSS 94 notice (session 130), the seizure memo (session 129) and the 63(4) certificate (session 131) are done too; the FIR copy and the FIR number and station repeated on every page of the long papers (FIR copy, final report, diary page) are done (session 136). The chargesheet's index of enclosed papers and the custody sequence of electronic devices are done (session 138). Left: each state's own form layout and print face once a sample form is supplied; the accused's indexed copies of the final report, with the request to leave parts of statements out of them (BNSS 193(7), V78), are done (session 150, decisions 63 to 68); left of them: numbered pages across the copy, translations of statements in it, the other papers inside it (listed "To be attached"), and a record of which accused was given a copy and when.
+18. **Printed papers in the court format** (plan section 8): FIR copy, BNSS 94 notice, seizure memo, 63(4) certificate, diary page, chargesheet. Informant's copy done (session 60); arrest memo (BNSS 36) done (session 128, from the Arrests part: "Show the arrest memo as paper", then print). The BNSS 94 notice (session 130), the seizure memo (session 129) and the 63(4) certificate (session 131) are done too; the FIR copy and the FIR number and station repeated on every page of the long papers (FIR copy, final report, diary page) are done (session 136). The chargesheet's index of enclosed papers and the custody sequence of electronic devices are done (session 138). Left: each state's own form layout and print face once a sample form is supplied; the accused's indexed copies of the final report, with the request to leave parts of statements out of them (BNSS 193(7), V78), are done (session 150, decisions 63 to 68); left of them: numbered pages across the copy, translations of statements in it, the other papers inside it (listed "To be attached"), and a record of which accused was given a copy and when. The record of copies given is done (session 153, V79, decisions 72 and 73), and the pages of a copy were already numbered through.
 Real-time screens (plan section 10) after these, in that order.
 
 ## 22 Nov 2026, session 122 (02:05 IST weekend run, last of the night, Sumit away)
