@@ -37,7 +37,7 @@ export default function MoneyHolds() {
     const mine = n.filter((x) => x.noticeId === f.notice_id)
     const late = mine.some((x) => x.kind === 'report' && x.chip === 'c-crit')
     return (
-      <li key={f.notice_id}>
+      <li key={f.notice_id} className={late ? 'crit' : f.released_on || f.reported_on ? undefined : 'warn'}>
         <strong>{f.addressee}</strong> · {t('holds.accounts', { n: f.accounts })} · {t('holds.sent', { time: fmt(f.issued_at) })}
         <div className="sub">{t.code('holds.status', f.status)}{f.last_reply_at ? ` · ${t('holds.lastReply', { time: fmt(f.last_reply_at) })}` : ''}
           {f.reply_due_on && f.status !== 'complete' ? ` · ${t('holds.replyDue', { date: f.reply_due_on })}` : ''}
@@ -56,8 +56,8 @@ export default function MoneyHolds() {
         <p className="lede">{t('holds.intro')}</p>
       </div></div>
       {error && <p role="alert">{error}</p>}
-      {data && (rows.length === 0 ? <p className="empty">{t('holds.empty')}</p> : (
-        <div className="table-scroll"><table>
+      {data && (rows.length === 0 ? <p className="empty card">{t('holds.empty')}</p> : (
+        <div className="table-scroll"><table className="cards holds">
           <caption>{t('holds.caption', { n: rows.length })}</caption>
           <thead><tr>
             <th scope="col">{t('holds.colCase')}</th><th scope="col">{t('holds.col1930')}</th>
@@ -65,12 +65,12 @@ export default function MoneyHolds() {
           </tr></thead>
           <tbody>{rows.map(({ row: c, needs: n, chip }) => (
             <tr key={c.fir_id}>
-              <td><a href={`#/firs/${c.fir_id}/money`}><strong>{t('fir.title', { no: c.fir_no, year: c.fir_year })}</strong></a>
+              <td data-label={t('holds.colCase')}><a href={`#/firs/${c.fir_id}/money`}><strong>{t('fir.title', { no: c.fir_no, year: c.fir_year })}</strong></a>
                 <div className="sub">{c.station}</div>
-                <div><span className={`chip ${chip}`}>{t(CHIP[chip])}</span> {n.length ? t('holds.waiting', { n: n.length }) : t('holds.nothing')}</div></td>
-              <td>{r1930(c, n)}</td>
-              <td>{t('holds.moved', { amount: rupees(c.transferred_paise) })}<div className="sub">{t('holds.held', { amount: rupees(c.held_paise) })}</div></td>
-              <td>{c.freezes.length === 0 ? <span className="sub">{t('holds.noFreeze')}</span> : <ul className="plain">{c.freezes.map((f) => freeze(f, n))}</ul>}</td>
+                <div className="hold-state"><span className={`chip ${chip}`}>{t(CHIP[chip])}</span> {n.length ? t('holds.waiting', { n: n.length }) : t('holds.nothing')}</div></td>
+              <td data-label={t('holds.col1930')}>{r1930(c, n)}</td>
+              <td data-label={t('holds.colMoney')}>{t('holds.moved', { amount: rupees(c.transferred_paise) })}<div className="sub">{t('holds.held', { amount: rupees(c.held_paise) })}</div></td>
+              <td data-label={t('holds.colFreezes')}>{c.freezes.length === 0 ? <span className="sub">{t('holds.noFreeze')}</span> : <ul className="plain freezes">{c.freezes.map((f) => freeze(f, n))}</ul>}</td>
             </tr>
           ))}</tbody>
         </table></div>

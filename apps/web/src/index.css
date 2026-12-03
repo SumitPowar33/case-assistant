@@ -580,7 +580,39 @@ main ul.events > li > .event-act + .event-act { margin-top: var(--sp-2); }
 /* the general diary: its table flush in the card */
 .calls-diary > .note { margin: 0 0 var(--sp-3); }
 /* the custody clock: a time past its limit is red under the date */
-table.custody td .sub.late { color: var(--crit); font-weight: var(--fw-semi); }
+table.custody td .sub.late, table.holds td .sub.late { color: var(--crit); font-weight: var(--fw-semi); }
+/* the money holds: a card table; the case's state (chip and how many wait) on one line; the money in a column wide enough
+   for "Held by banks: Rs 15,000"; each freeze a sunken box with an edge: red when its report is overdue, amber while
+   something waits, grey once reported or released */
+table.holds th:nth-child(1) { width: 15%; }
+table.holds th:nth-child(2) { width: 24%; }
+table.holds th:nth-child(3) { width: 11rem; }
+table.holds .hold-state { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+table.holds .hold-state > .chip, table.holds td > .chip, table.holds .freezes .chip { margin-right: var(--sp-1); }
+table.holds td .sub { line-height: var(--lh-snug); margin-top: var(--sp-1); }
+main table.holds ul.freezes { margin: 0; gap: var(--sp-2); }
+main table.holds ul.freezes > li { margin: 0; padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--surface-2); border: 1px solid var(--line-soft);
+  border-radius: var(--r-md); box-shadow: inset 3px 0 0 var(--line-strong); line-height: var(--lh-snug); }
+main table.holds ul.freezes > li.warn { box-shadow: inset 3px 0 0 var(--warn); }
+main table.holds ul.freezes > li.crit { box-shadow: inset 3px 0 0 var(--crit); }
+main table.holds ul.freezes > li > .sub:last-child { margin-top: var(--sp-2); color: var(--text-2); }
+/* the notice replies: one card per bank or company, its name and how late in the head, the table flush with the card's
+   edges; the columns the same width in every card, so the cards line up down the page */
+main section.late-group { padding: 0; overflow: hidden; }
+main section.late-group > h2 { margin: 0; padding: var(--sp-4) var(--sp-5) 0; }
+main section.late-group > p.sub { margin: var(--sp-1) 0 0; padding: 0 var(--sp-5) var(--sp-4); font-size: var(--fs-sm); color: var(--muted); border-bottom: 1px solid var(--line); }
+section.late-group table.cards { border: 0; border-radius: 0; box-shadow: none; table-layout: fixed; }
+section.late-group table.cards thead th { border-radius: 0; }
+section.late-group table.cards th:first-child, section.late-group table.cards td:first-child { padding-left: var(--sp-5); }
+section.late-group table.cards th:last-child, section.late-group table.cards td:last-child { padding-right: var(--sp-5); }
+table.replies th:nth-child(1) { width: 17%; }
+table.replies th:nth-child(2) { width: 36%; }
+table.replies th:nth-child(3) { width: 24%; }
+table.replies td .sub { line-height: var(--lh-snug); margin-top: var(--sp-1); }
+table.replies .late-by { margin-top: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-semi); color: var(--text-2); }
+table.replies .late-by > .chip { margin-right: var(--sp-1); }
+table.replies td > button { white-space: nowrap; color: var(--primary); }
+table.replies td > .sub > a { font-weight: var(--fw-semi); }
 
 /* ---- the case screen (FirDetail.tsx; docs/DESIGN.md "Case screen") ---- */
 /* the head: where you are, the FIR, when and what, its sections; a hairline closes it off from the parts */
@@ -724,4 +756,18 @@ main section .card > h3:first-child, main section section > h3:first-child { mar
   main ul.events > li { padding-left: var(--sp-3); }
   main ul.events > li > button, .event-act > button { width: 100%; }
   .event-act > label { flex-basis: 100%; }
+  /* money holds: the freezes take the card's whole width, their column name above them */
+  table.holds td:last-child[data-label] { padding-left: 0; }
+  table.holds td:last-child[data-label]::before { float: none; display: block; width: auto; margin: 0 0 var(--sp-2); }
+  table.holds th, table.holds .hold-state { width: auto; white-space: normal; }
+  /* notice replies: the card goes, its head on the ground and its rows the usual cards; the follow-up button full width */
+  main section.late-group { padding: 0; background: none; border: 0; box-shadow: none; overflow: visible; }
+  main section.late-group > h2 { padding: 0; }
+  main section.late-group > p.sub { padding: 0; border: 0; }
+  section.late-group table.cards td:first-child, section.late-group table.cards td:last-child { padding-left: 0; padding-right: 0; }
+  section.late-group table.cards td[data-label] { padding-left: 38%; }
+  section.late-group table.cards tr > td:first-child { padding-left: 0; }
+  section.late-group table.replies td:last-child[data-label] { padding-left: 0; }
+  section.late-group table.replies td:last-child[data-label]::before { float: none; display: block; width: auto; margin: 0 0 var(--sp-1); }
+  table.replies td > button { width: 100%; }
 }
