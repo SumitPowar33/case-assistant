@@ -67,14 +67,12 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
     await send(`/firs/${firId}/final-report/exclusions/${id}/withdraw`, 'POST', { reason: back[id] ?? '' })
     await changed()
   })
+  // why the words were not kept goes back to the form, since its open side panel covers the part's own error line
   const mark = async (id: string, words: string) => {
-    let kept = false
-    await run(async () => {
-      await send(`/firs/${firId}/final-report/exclusions/${id}/translation`, 'POST', { passage: words })
-      kept = true
-      await changed()
-    })
-    return kept
+    setError('')
+    try { await send(`/firs/${firId}/final-report/exclusions/${id}/translation`, 'POST', { passage: words }) } catch (e) { return (e as Error).message }
+    await run(changed)
+    return ''
   }
   const prepare = (person: string, print = false) => run(async () => {
     setPaper(null)

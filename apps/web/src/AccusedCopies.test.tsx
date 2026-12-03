@@ -364,9 +364,16 @@ test('a refused marking keeps the typed words and shows why', async () => {
   fireEvent.change(words, { target: { value: SAYS } })
   words.closest('details')!.open = true
   click('Keep these words of the translation')
-  expect((await screen.findByRole('alert')).textContent).toBe('These words of the translation are already marked.')
+  const why = await screen.findByRole('alert')
+  expect(why.textContent).toBe('These words of the translation are already marked.')
+  expect(why.closest('form')).toBe(words.closest('form'))   // the open side panel covers the rest of the page
   expect(words.closest('details')!.open).toBe(true)
   expect(words.value).toBe(SAYS)
+  // sent again and kept, the line is gone
+  stub({ '/final-report/exclusions': translated })
+  click('Keep these words of the translation')
+  await waitFor(() => expect(words.value).toBe(''))
+  expect(screen.queryByRole('alert')).toBeNull()
 })
 
 test('marked words are shown with the request and in the note to the Magistrate', async () => {
