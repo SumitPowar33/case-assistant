@@ -60,8 +60,8 @@ class AccusedCopyController {
                 @NotBlank @Pattern(regexp = "not_relevant|not_essential") String ground, @NotBlank @Size(max = 2000) String reason) {}
     record TakeBack(@NotBlank @Size(max = 2000) String reason) {}
     record Translated(@NotBlank @Size(max = 20000) String passage) {}
-    record Given(@NotNull UUID personId, @NotBlank @Pattern(regexp = "court|accused") String to, @NotNull LocalDate on) {}
-    record NotGiven(@NotBlank @Pattern(regexp = "wrong_accused|wrong_day|wrong_receiver|not_given") String reason) {}
+    record Given(@NotNull UUID personId, @NotBlank @Pattern(regexp = "court|accused") String to, @NotNull LocalDate on, Boolean translations) {}
+    record NotGiven(@NotBlank @Pattern(regexp = "wrong_accused|wrong_day|wrong_receiver|not_given|wrong_translation") String reason) {}
 
     private final JdbcClient db;
     private final CaseTeam team;
@@ -116,8 +116,9 @@ class AccusedCopyController {
         var signedOn = signedOn(firId);
         out.put("signed", signedOn != null);
         out.put("signedOn", signedOn);
+        out.put("translationsAsked", mayHoldTranslations(firId));
         out.put("given", db.sql("""
-                select g.id, g.person_id, p.label, g.given_to, g.given_on, g.recorded_at, u.full_name as recorded_by_name,
+                select g.id, g.person_id, p.label, g.given_to, g.given_on, g.with_translations, g.recorded_at, u.full_name as recorded_by_name,
                        w.reason as withdrawn_reason, w.withdrawn_at, wu.full_name as withdrawn_by_name,
                        (select count(distinct e.id) from statement_exclusion e
                           -- the day it was asked, and each day words of its translation were marked
@@ -227,9 +228,15 @@ class AccusedCopyController {
                 .param(firId).query().listOfRows().stream().findFirst().map(r -> ((java.sql.Date) r.get("on_date")).toLocalDate()).orElse(null);
     }
 
+    /** Whether a checked translation could be in a copy of this case (V81): then a record of a copy says yes or no. */
+    private boolean mayHoldTranslations(UUID firId) {
+        return db.sql("select copy_may_hold_translations(?)").param(firId).query(Boolean.class).single();
+    }
+
     /**
      * Records that one accused's copy was submitted to the court (BNSS 193(8)) or handed to the accused (230), on a day
      * from the signing to today (V79). No free text, and no deadline: the 14 days of section 230 are the Magistrate's.
+     * Where a checked translation could be in the copy, the officer says whether the translations were (V81).
      */
     @PostMapping("/given")
     ResponseEntity<Map<String, Object>> given(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @Valid @RequestBody Given x) {
@@ -242,9 +249,16 @@ class AccusedCopyController {
         if (signedOn == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "A copy is recorded once the final report is signed.");
         if (x.on.isBefore(signedOn) || x.on.isAfter(LocalDate.now(INDIA)))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give a day from the signing of the report up to today.");
+        boolean may = mayHoldTranslations(firId);
+        if (may && x.translations == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Say whether the checked translations were in this copy.");
+        if (!may && Boolean.TRUE.equals(x.translations))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No checked translation can be in a copy of this case.");
         try {
-            UUID id = db.sql("insert into accused_copy_given (fir_id, person_id, given_to, given_on, recorded_by) values (?,?,?,?,?) returning id")
-                    .params(firId, x.personId, x.to, x.on, me).query(UUID.class).single();
+            UUID id = db.sql("""
+                    insert into accused_copy_given (fir_id, person_id, given_to, given_on, recorded_by, with_translations)
+                    values (?,?,?,?,?,?) returning id""")
+                    .params(firId, x.personId, x.to, x.on, me, x.translations).query(UUID.class).single();
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
         } catch (DuplicateKeyException twice) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This copy is already recorded.");

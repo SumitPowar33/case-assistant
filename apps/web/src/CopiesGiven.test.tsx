@@ -145,3 +145,34 @@ test('a refused taking back shows why inside its own form, which covers the part
   expect(why.value).toBe('wrong_day')
   expect(calls.filter((c) => c.method === 'GET').length).toBe(1)
 })
+
+test('where a translation could be in a copy the officer must say whether it was; nothing is chosen for them', async () => {
+  const calls = stub({ ...requests, translationsAsked: true, given: [] })
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  const said = within(section()).getByLabelText('Checked English translations in this copy') as HTMLSelectElement
+  expect([said.value, said.required]).toEqual(['', true])
+  for (const [value, translations] of [['yes', true], ['no', false]] as const) {
+    fireEvent.change(within(section()).getByLabelText('Accused person'), { target: { value: 'a1' } })
+    fireEvent.change(within(section()).getByLabelText('Day of the copy'), { target: { value: '2026-10-08' } })
+    fireEvent.change(said, { target: { value } })
+    fireEvent.submit(said.closest('form')!)
+    await waitFor(() => expect(said.value).toBe(''))
+    expect(calls.filter((c) => c.method === 'POST').slice(-1)[0].body).toEqual({ personId: 'a1', to: 'court', on: '2026-10-08', translations })
+  }
+})
+
+test('a record shows what was answered; one from before the question says nothing and offers no reason about translations', async () => {
+  const rows = [{ ...record, with_translations: true }, { ...record, id: 'g3', person_id: 'a2', label: 'A2', with_translations: false },
+    { ...record, id: 'g4', label: 'A3', with_translations: null }]
+  stub({ ...requests, given: rows })
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  expect(line(/^Copy for A1/).textContent).toContain('With the checked translations of statements')
+  expect(line(/^Copy for A2/).textContent).toContain('Without translations of statements')
+  const old = line(/^Copy for A3/)
+  expect(old.textContent).not.toContain('translations')
+  expect(within(old).queryByRole('option', { name: 'Wrong answer about the translations' })).toBeNull()
+  expect(within(line(/^Copy for A1/)).getByRole('option', { name: 'Wrong answer about the translations' })).toBeTruthy()
+  expect(within(section()).queryByLabelText('Checked English translations in this copy')).toBeNull()
+})

@@ -534,6 +534,10 @@ class AccusedCopyApiTest {
         return call(post(url("/given")), who, Map.of("personId", person, "to", to, "on", String.valueOf(on)));
     }
 
+    ResultActions give(String to, boolean translations) throws Exception {
+        return call(post(url("/given")), io, Map.of("personId", accused, "to", to, "on", today().toString(), "translations", translations));
+    }
+
     String given(UUID person, String to, Object on) throws Exception {
         return json.readTree(give(io, person, to, on).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asText();
     }
@@ -885,7 +889,7 @@ class AccusedCopyApiTest {
         UUID s = marathi(witness, MARATHI, ENGLISH);
         String x = asked(s, MARATHI_PART);
         sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
-        given(accused, "court", today());
+        give("court", false).andExpect(status().isCreated());
         assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isZero();
         mark(io, x, ENGLISH_PART).andExpect(status().isCreated());
         mark(io, x, "I saw the invented caller's vehicle.").andExpect(status().isCreated());
@@ -953,5 +957,48 @@ class AccusedCopyApiTest {
         assertThat(c.get("translationUnmarked").toString()).isEqualTo("[\"—\"]");
         assertThat(c.get("alsoWithheldIn").toString()).contains("—");
         assertThat(c.toString()).doesNotContain("Quill").doesNotContain(MARATHI_PART);
+    }
+
+    @Test
+    void aRecordOfACopySaysWhetherTheTranslationsWereInIt() throws Exception {
+        marathi(witness, MARATHI, ENGLISH);
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();   // not signed yet
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isTrue();
+        give(io, accused, "court", today()).andExpect(status().isBadRequest())
+                .andExpect(status().reason("Say whether the checked translations were in this copy."));
+        assertThat(db.sql("select count(*) from accused_copy_given").query(Long.class).single()).isZero();
+        give("court", true).andExpect(status().isCreated());
+        give("accused", false).andExpect(status().isCreated());
+        var rows = read("/exclusions", sho).get("given");
+        var said = StreamSupport.stream(rows.spliterator(), false)
+                .collect(java.util.stream.Collectors.toMap(g -> g.get("given_to").asText(), g -> g.get("with_translations").asBoolean()));
+        assertThat(said).isEqualTo(Map.of("court", true, "accused", false));
+        // a wrong answer: the record is taken back with its own reason and made again
+        String court = StreamSupport.stream(rows.spliterator(), false).filter(g -> g.get("given_to").asText().equals("court"))
+                .findFirst().orElseThrow().get("id").asText();
+        ungive(io, court, "wrong_translation").andExpect(status().isCreated());
+        give("court", false).andExpect(status().isCreated());
+    }
+
+    @Test
+    void whereNoTranslationCanBeInACopyNoAnswerIsAskedAndYesIsRefused() throws Exception {
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();
+        give("court", true).andExpect(status().isConflict())
+                .andExpect(status().reason("No checked translation can be in a copy of this case."));
+        given(accused, "court", today());
+        assertThat(read("/exclusions", io).get("given").get(0).get("with_translations").isNull()).isTrue();
+        give("accused", false).andExpect(status().isCreated());
+    }
+
+    @Test
+    void onAProtectedCaseNoCopyIsRecordedAsHoldingATranslation() throws Exception {
+        marathi(witness, MARATHI, ENGLISH);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();
+        give("court", true).andExpect(status().isConflict());
+        given(accused, "court", today());
     }
 }

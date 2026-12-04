@@ -16,7 +16,7 @@ type Exclusion = { id: string; statement_id: string; label: string; statement_re
   recorded_at: string; recorded_by_name: string; withdrawn_reason: string | null; withdrawn_at: string | null; withdrawn_by_name: string | null; translation: string | null }
 type Head = { fir_no: number; fir_year: number; station: string; io_name: string | null; io_rank: string | null; law: string; court: string | null }
 type Requests = { exclusions: Exclusion[]; head: Head; accused: { id: string; label: string | null; name: string | null }[]; signed: boolean; namesWithheld: boolean
-  signedOn: string | null; given: Given[]; translationWords: Marked[]; translated: boolean }
+  signedOn: string | null; given: Given[]; translationWords: Marked[]; translated: boolean; translationsAsked?: boolean }
 type Said = { statements: { id: string; label: string | null; recorded_at: string; language: string; original_text: string }[] }
 type Statement = { label: string | null; name: string | null; recorded_at: string; recorded_by_name: string | null; language: string; text: string | null
   translation: string | null; translation_checked_at: string | null; translation_checked_by_name: string | null }
@@ -167,7 +167,8 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
           <button key={a.id} type="button" onClick={() => void prepare(a.id)}>{t('copies.prepare', { who: [a.label, a.name].filter(Boolean).join(' ') })}</button>
         ))}</p>}
 
-        {data.signedOn && <CopiesGiven firId={firId} accused={data.accused} given={data.given} signedOn={data.signedOn} supply={cite.supply} reload={load} />}
+        {data.signedOn && <CopiesGiven firId={firId} accused={data.accused} given={data.given} signedOn={data.signedOn} supply={cite.supply}
+          askTranslations={data.translationsAsked} reload={load} />}
 
         {paper?.kind === 'note' && <article className="print-copy court-paper" aria-label={t('copies.noteLabel')}>
           <PaperPages head={t('paper.running', { no: head.fir_no, year: head.fir_year, station: head.station })}>

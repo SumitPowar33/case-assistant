@@ -271,9 +271,22 @@ def test_the_io_marks_the_words_in_the_checked_translation_and_adds_it_to_the_co
             expect(paper).not_to_contain_text("Mrs Quill")
             expect(paper).not_to_contain_text(MARATHI_PART)
             paper.screenshot(path=shots / "accused-translation-copy-1280.png")
+            # the record of this copy says whether the translations were in it (V81); the officer answers
+            record = card.get_by_role("region", name="Copies submitted or handed over")
+            accused = record.get_by_label("Accused person")
+            accused.select_option(index=1)
+            today = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date().isoformat()
+            record.get_by_label("Day of the copy").fill(today)
+            record.get_by_role("button", name="Record this copy").click()
+            expect(record.get_by_text("No copy recorded yet", exact=False)).to_be_visible()   # not answered: nothing is sent
+            record.get_by_label("Checked English translations in this copy").select_option("yes")
+            record.get_by_role("button", name="Record this copy").click()
+            expect(record.get_by_role("listitem")).to_contain_text("With the checked translations of statements")
+            record.screenshot(path=shots / "accused-translation-given-1280.png")
             page.set_viewport_size({"width": 390, "height": 844})
             assert page.evaluate("document.documentElement.scrollWidth") <= 390
             assert paper.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
             card.screenshot(path=shots / "accused-translation-390.png")
+            record.screenshot(path=shots / "accused-translation-given-390.png")
             browser.close()
         assert not errors, f"errors in the page: {errors}"
