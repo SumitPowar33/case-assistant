@@ -137,7 +137,7 @@ phone; 20 px between the cards of a screen.
   chooses the language before signing in, on a phone too. The demo chip sits under the card.
 - An error is the usual red message box inside the card, above the button.
 
-## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies; `index.css` "station screens")
+## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies, court calendar; `index.css` "station screens")
 - Front desk: the page head has "Take a complaint" at its right as the screen's one filled button (full width under the
   words on a phone); "On duty now" is a card; the open complaints are a `table.cards` straight on the ground (no card
   around the card); no open complaint is one muted, centred line in a card (`p.empty.card`).
@@ -176,6 +176,15 @@ phone; 20 px between the cards of a screen.
   Follow-up the rest) so the cards line up down the page. The chip and "n days late" on one semibold line; "Draft a
   follow-up" a secondary button with brand text, never broken; "Open the Notices part" on its own line under the draft
   note. On a phone the card goes: the head on the ground, the rows the usual cards, the button full width.
+- Court calendar (`#/court-calendar`, no board): "Open the court and trial tracker" at the right of the page head in
+  brand text (`.page-head > a.head-link`). One card per day (`section.court-day`): the date (h2, tabular figures) and
+  "today" / "in n day(s)" (13 px semibold, `--muted`; brand for today) in the head, a hairline, the table flush with the
+  card's edges; today's card has a 3 px brand line along its top. The table's caption is for screen readers only. Fixed
+  columns (Case 14 %, Stage 21 %, Officer 17 %, Summons 17 %, Duty roster the rest) so the days line up. A witness not
+  yet served or a roster clash (off, other duty, nothing rostered) is semibold in its row's chip colour (red or amber;
+  plain when the row is blue); "Open the duty roster" semibold under it. On a phone the day's head stays on the ground
+  with a hairline (brand for today), each court date a labelled card with the FIR, station and chip on its first line.
+  No court date is `p.empty.card`.
 
 ## Boards and screens
 

@@ -613,6 +613,31 @@ table.replies .late-by { margin-top: var(--sp-2); font-size: var(--fs-sm); font-
 table.replies .late-by > .chip { margin-right: var(--sp-1); }
 table.replies td > button { white-space: nowrap; color: var(--primary); }
 table.replies td > .sub > a { font-weight: var(--fw-semi); }
+/* the court calendar: one card per day, the date and how far off in its head, a hairline, then the table flush with the
+   card's edges (its caption for screen readers only: the head says it); the same columns every day, so the days line up.
+   Today's card has a brand line along its top. A clash or a witness not yet served is semibold in its row's chip colour */
+.page-head > a.head-link { font-weight: var(--fw-semi); text-decoration: none; white-space: nowrap; }
+.page-head > a.head-link:hover { text-decoration: underline; }
+main section.court-day { padding: 0; overflow: hidden; }
+main section.court-day.today { box-shadow: inset 0 3px 0 var(--primary), var(--shadow-1); }
+main section.court-day > h2 { margin: 0; padding: var(--sp-4) var(--sp-5) var(--sp-3); border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums; }
+main section.court-day > h2 > .sub { margin-left: var(--sp-2); font-size: var(--fs-sm); font-weight: var(--fw-semi); color: var(--muted); }
+main section.court-day.today > h2 > .sub { color: var(--primary); }
+section.court-day table.cards { border: 0; border-radius: 0; box-shadow: none; table-layout: fixed; }
+section.court-day table.cards thead th { border-radius: 0; }
+section.court-day table.cards th:first-child, section.court-day table.cards td:first-child { padding-left: var(--sp-5); }
+section.court-day table.cards th:last-child, section.court-day table.cards td:last-child { padding-right: var(--sp-5); }
+table.court-days th:nth-child(1) { width: 14%; }
+table.court-days th:nth-child(2) { width: 21%; }
+table.court-days th:nth-child(3) { width: 17%; }
+table.court-days th:nth-child(4) { width: 17%; }
+table.court-days td .sub { line-height: var(--lh-snug); margin-top: var(--sp-1); }
+table.court-days .row-chip { margin-top: var(--sp-2); }
+table.court-days .state.flag-crit, table.court-days .state.flag-warn { font-weight: var(--fw-semi); }
+table.court-days .state.flag-crit { color: var(--crit); }
+table.court-days .state.flag-warn { color: var(--warn); }
+table.court-days .to-roster > a { font-weight: var(--fw-semi); }
 
 /* ---- the case screen (FirDetail.tsx; docs/DESIGN.md "Case screen") ---- */
 /* the head: where you are, the FIR, when and what, its sections; a hairline closes it off from the parts */
@@ -770,4 +795,15 @@ main section .card > h3:first-child, main section section > h3:first-child { mar
   section.late-group table.replies td:last-child[data-label] { padding-left: 0; }
   section.late-group table.replies td:last-child[data-label]::before { float: none; display: block; width: auto; margin: 0 0 var(--sp-1); }
   table.replies td > button { width: 100%; }
+  /* court calendar: the day's head stays a card head; its rows the usual labelled cards, the case at the top of each */
+  main section.court-day { padding: 0; background: none; border: 0; box-shadow: none; overflow: visible; }
+  main section.court-day.today { box-shadow: none; }
+  main section.court-day > h2 { padding: 0 0 var(--sp-2); }
+  main section.court-day.today > h2 { border-bottom-color: var(--primary); }
+  section.court-day table.cards td:first-child, section.court-day table.cards td:last-child { padding-right: 0; }
+  section.court-day table.cards td[data-label] { padding-left: 38%; }
+  section.court-day table.cards tr > td:first-child { padding-left: 0; }
+  table.court-days th { width: auto; }
+  table.court-days tr > td:first-child .sub { display: inline; margin: 0 0 0 var(--sp-2); }
+  table.court-days tr > td:first-child .row-chip { display: inline; margin: 0 0 0 var(--sp-2); }
 }
