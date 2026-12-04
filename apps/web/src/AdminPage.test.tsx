@@ -275,3 +275,25 @@ test('the sign-in log can be narrowed to one username, and says when it has none
   expect(await screen.findByText('No sign-in attempts.')).toBeTruthy()
   expect(asked).toEqual(['/api/sign-ins', '/api/sign-ins?username=nobody%20%26%20co'])
 })
+
+test('a refusal of a side form is shown inside it, which covers the page, and what was typed stays', async () => {
+  stub({ status: 409, body: { message: 'Fictional refusal.' } })
+  render(<AdminPage />)
+  const row = (await screen.findByText('SI Fictional (SI)')).closest('tr')!
+  const forms = [
+    { form: within(row).getByRole('button', { name: 'Change SI Fictional' }).closest('form')!, field: /^Reason \(for example/, value: 'Fictional transfer order 12', button: 'Change SI Fictional' },
+    { form: screen.getByRole('button', { name: 'Add station' }).closest('form')!, field: 'Station name', value: 'Demo Harbour PS', button: 'Add station' },
+  ]
+  for (const f of forms) {
+    type(f.field, f.value, within(f.form))
+    if (f.button === 'Add station') type('District', 'Demo District', within(f.form))
+    fireEvent.click(within(f.form).getByRole('button', { name: f.button }))
+    expect((await within(f.form).findByRole('alert')).textContent).toBe('Fictional refusal.')
+    expect((within(f.form).getByLabelText(f.field) as HTMLInputElement).value).toBe(f.value)
+  }
+  const add = screen.getByRole('button', { name: 'Create account' }).closest('form')!
+  type('First password again', 'fictional-pass-124', within(add))
+  type(/^First password \(/, 'fictional-pass-123', within(add))
+  fireEvent.submit(add)
+  expect((await within(add).findByRole('alert')).textContent).toBe('The two passwords are not the same.')
+})

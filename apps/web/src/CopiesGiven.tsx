@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { send } from './api'
+import { Form } from './Forms'
 import { fmt, istToday } from './formats'
 import { useT } from './i18n'
 
@@ -31,7 +32,8 @@ export default function CopiesGiven({ firId, accused, given, signedOn, supply, r
     await send(`/firs/${firId}/final-report/given`, 'POST', { personId: person, to, on })
     setPerson(''); setOn('')
   })
-  const takeBack = (id: string) => run(() => send(`/firs/${firId}/final-report/given/${id}/withdraw`, 'POST', { reason: why[id] }))
+  // a refusal is shown inside the open form (Forms.tsx), which covers the part's own error line
+  const takeBack = (id: string) => send(`/firs/${firId}/final-report/given/${id}/withdraw`, 'POST', { reason: why[id] })
 
   const who = (a: Accused) => [a.label, a.name].filter(Boolean).join(' ')
   const none = accused.filter((a) => !given.some((g) => g.person_id === a.id && !g.withdrawn_at))
@@ -49,18 +51,14 @@ export default function CopiesGiven({ firId, accused, given, signedOn, supply, r
           {!g.withdrawn_at && g.parts_asked_after > 0 && <p><span className="chip c-warn">{t('copies.askedAfter', { n: g.parts_asked_after })}</span></p>}
           {g.withdrawn_at
             ? <p className="note">{t('copies.takenBack', { name: g.withdrawn_by_name ?? '', date: fmt(g.withdrawn_at), reason: t.code('copies.why', g.withdrawn_reason ?? '') })}</p>
-            : <details>
-              <summary>{t('copies.undo')}</summary>
-              <form className="record-form" onSubmit={(e) => { e.preventDefault(); void takeBack(g.id) }}>
-                <label>{t('copies.undoWhy')}
-                  <select required value={why[g.id] ?? ''} onChange={(e) => setWhy((w) => ({ ...w, [g.id]: e.target.value }))}>
-                    <option value="">—</option>
-                    {WHY.map((r) => <option key={r} value={r}>{t.code('copies.why', r)}</option>)}
-                  </select>
-                </label>
-                <button type="submit" disabled={busy}>{t('copies.undo')}</button>
-              </form>
-            </details>}
+            : <Form title={t('copies.undo')} button={t('copies.undo')} submit={() => takeBack(g.id)} onSaved={() => void run(async () => {})}>
+              <label>{t('copies.undoWhy')}
+                <select required value={why[g.id] ?? ''} onChange={(e) => setWhy((w) => ({ ...w, [g.id]: e.target.value }))}>
+                  <option value="">—</option>
+                  {WHY.map((r) => <option key={r} value={r}>{t.code('copies.why', r)}</option>)}
+                </select>
+              </label>
+            </Form>}
         </li>
       ))}</ul>
       {accused.length > 0 && <form className="record-form" onSubmit={(e) => { e.preventDefault(); void keep() }}>

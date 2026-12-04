@@ -110,7 +110,10 @@ test('a request is taken back with a reason; a refusal of the server is shown', 
   await open()
   fireEvent.change(screen.getByLabelText('Why it is taken back'), { target: { value: 'Fictional reason to take it back' } })
   click('Take back this request')
-  expect((await screen.findByRole('alert')).textContent).toBe('This request was already taken back.')
+  // inside the form: its open side panel covers the part's own line
+  const form = screen.getByLabelText('Why it is taken back').closest('form')!
+  expect((await within(form).findByRole('alert')).textContent).toBe('This request was already taken back.')
+  expect((screen.getByLabelText('Why it is taken back') as HTMLTextAreaElement).value).toBe('Fictional reason to take it back')
   expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ reason: 'Fictional reason to take it back' })
   cleanup()
   const more = stub()

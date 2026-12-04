@@ -158,6 +158,14 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
 
             # taken back with a reason: the paper goes, and the request stays on the list
             card.get_by_role("group").filter(has_text="Take back this request").locator("summary").click()
+            # a refusal is read inside the open panel, which covers the whole phone screen; the typed words stay
+            card.get_by_label("Why it is taken back").fill("short")
+            card.get_by_role("button", name="Take back this request").click()
+            refused = card.locator("form").filter(has=page.get_by_label("Why it is taken back")).get_by_role("alert")
+            expect(refused).to_have_text("Give a reason of at least 10 characters.")
+            expect(refused).to_be_in_viewport()
+            expect(card.get_by_label("Why it is taken back")).to_have_value("short")
+            page.screenshot(path=shots / "accused-copies-refused-390.png")
             card.get_by_label("Why it is taken back").fill("Fictional: the sentence may be given after all.")
             card.get_by_role("button", name="Take back this request").click()
             expect(card.get_by_text("Taken back", exact=True)).to_be_visible()

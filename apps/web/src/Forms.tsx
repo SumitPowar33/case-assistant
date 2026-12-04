@@ -6,8 +6,8 @@ import { istIso, parseSections, text } from './formats'
 import { useT } from './i18n'
 import { LANGUAGE_NAMES } from './statementTranslate'
 
-export function Form({ title, submit, onSaved, children }: {
-  title: string; submit: (f: FormData) => Promise<unknown>; onSaved: (result: unknown) => void; children: ReactNode
+export function Form({ title, button, inline, submit, onSaved, children }: {
+  title: ReactNode; button?: string; inline?: boolean; submit: (f: FormData) => Promise<unknown>; onSaved: (result: unknown) => void; children: ReactNode
 }) {
   const t = useT()
   const [error, setError] = useState('')
@@ -41,12 +41,12 @@ export function Form({ title, submit, onSaved, children }: {
     return attempt(new FormData(form), form)
   }
   return (
-    <details>
+    <details className={inline ? 'inline' : undefined}>
       <summary>{title}</summary>
       <form className="record-form" onSubmit={go}>
         {children}
         {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>{t(busy ? 'form.saving' : 'form.save')}</button>
+        <button type="submit" disabled={busy}>{busy ? t('form.saving') : button ?? t('form.save')}</button>
       </form>
     </details>
   )

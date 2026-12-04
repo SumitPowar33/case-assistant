@@ -112,7 +112,8 @@ test('without a file nothing is sent; a loaded file refreshes a shown analysis; 
   const again = (await screen.findByLabelText('Number whose records these are')).closest('form')!
   fireEvent.change(screen.getByLabelText('CDR file (CSV)'), { target: { files: [file] } })
   fireEvent.submit(again)
-  expect((await screen.findByRole('status')).textContent).toBeTruthy()
+  // inside the form: its open side panel covers the rest of the part
+  expect((await within(again).findByRole('alert')).textContent).toBeTruthy()
   expect(screen.queryByText(/records loaded/)).toBeNull()
   expect(refused.some((c) => c.method === 'POST')).toBe(true)
 })

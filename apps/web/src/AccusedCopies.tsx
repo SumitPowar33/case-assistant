@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import TypingField from './TypingField'
+import { Form } from './Forms'
 import PaperPages from './PaperPages'
 import { ReportBody, type Paper } from './CourtPaper'
 import { FirCopyBody, type Copy } from './FirCopy'
@@ -63,10 +64,8 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
     setStatements(null); setChosen(''); setPassage(''); setReason('')
     await changed()
   })
-  const takeBack = (id: string) => run(async () => {
-    await send(`/firs/${firId}/final-report/exclusions/${id}/withdraw`, 'POST', { reason: back[id] ?? '' })
-    await changed()
-  })
+  // a refusal is shown inside the open form (Forms.tsx), which covers the part's own error line
+  const takeBack = (id: string) => send(`/firs/${firId}/final-report/exclusions/${id}/withdraw`, 'POST', { reason: back[id] ?? '' })
   // why the words were not kept goes back to the form, since its open side panel covers the part's own error line
   const mark = async (id: string, words: string) => {
     setError('')
@@ -124,13 +123,9 @@ export default function AccusedCopies({ firId, onChanged }: { firId: string; onC
             {x.translation && !x.withdrawn_at && <TranslationWords translation={x.translation} marked={wordsOf(x.id)} onMark={(words) => mark(x.id, words)} />}
             {x.withdrawn_at
               ? <p className="note">{t('copies.takenBack', { name: x.withdrawn_by_name ?? '', date: fmt(x.withdrawn_at), reason: x.withdrawn_reason ?? '' })}</p>
-              : <details>
-                <summary>{t('copies.takeBack')}</summary>
-                <form className="record-form" onSubmit={(e) => { e.preventDefault(); void takeBack(x.id) }}>
-                  <TypingField label={t('copies.takeBackReason')} value={back[x.id] ?? ''} onChange={(v) => setBack((b) => ({ ...b, [x.id]: v }))} multiline />
-                  <button type="submit">{t('copies.takeBack')}</button>
-                </form>
-              </details>}
+              : <Form title={t('copies.takeBack')} button={t('copies.takeBack')} submit={() => takeBack(x.id)} onSaved={() => void run(changed)}>
+                <TypingField label={t('copies.takeBackReason')} value={back[x.id] ?? ''} onChange={(v) => setBack((b) => ({ ...b, [x.id]: v }))} multiline />
+              </Form>}
           </li>
         ))}</ul>
         {!statements

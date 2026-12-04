@@ -133,3 +133,15 @@ test.each([['crpc', 'Under section 173 of the Code of Criminal Procedure, 1973']
     fireEvent.click(screen.getByRole('button', { name: 'Print for the court' }))
     expect((await screen.findByText(heading)).className).toBe('paper-sub')
   })
+
+test('a refused taking back shows why inside its own form, which covers the part, and keeps the chosen reason', async () => {
+  const calls = stub(requests, 'This record was already taken back.')
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  const why = within(line(/^Copy for A1/)).getByRole('combobox') as HTMLSelectElement
+  fireEvent.change(why, { target: { value: 'wrong_day' } })
+  fireEvent.submit(why.closest('form')!)
+  expect((await within(why.closest('form')!).findByRole('alert')).textContent).toBe('This record was already taken back.')
+  expect(why.value).toBe('wrong_day')
+  expect(calls.filter((c) => c.method === 'GET').length).toBe(1)
+})
