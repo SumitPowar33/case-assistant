@@ -338,7 +338,54 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
 | (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
-| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; **next** court calendar, then the district view and supervisor review | `ui/design-20261203` |
+| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; court calendar done 4 Dec 2026; **next** the district view, then the supervisor review | `ui/design-20261204` |
+
+### 4 Dec 2026: (g) Remaining screens, part 4: the court calendar
+Branch `ui/design-20261204` from `ui/design-20261203` (areas c to f and parts 1 to 3 of g, their PRs not yet merged into
+`setup/seed`; `ui/design-20261130` is superseded by `ui/design-20261130b`, which is in it); this PR carries all of them
+and tonight's screen. Looked at the court calendar as the demo IO at 1440 and 390 px on the demo case with three more
+fictional FIRs, six court dates over 21 days (today, two in 2 days, 5, 12, 21), three fictional summons (two not yet
+served) and three roster entries for the IO (court duty today, weekly off in 2 days, bandobast in 5)
+(`docs/design/shots/2026-12-04/before-calendar-*`, `after-calendar-*`).
+
+What was weak:
+1. Phone: a plain table cut off at the right; Summons and Duty roster, the two columns that say what is wrong, were
+   out of sight, and the words broke one or two to a line.
+2. Each day said its date twice (the h2 and the table caption, "Court dates on 2026-12-06: 2") in two weights, with a
+   loose gap between; "today" looked like any "in n day(s)".
+3. The columns were a different width each day, so nothing lined up down the page; "Duty roster that day" wrapped.
+4. A clash ("Off or on leave that day") or a witness not yet served read exactly like "On court duty" or "No summons
+   recorded": only the chip in the first column said a row was red.
+5. "Open the court and trial tracker" an underlined line after the last day; the empty state a bare muted line.
+
+What changed (`index.css` "station screens" and the phone block; DESIGN.md "Station screens"; markup in
+`CourtCalendar.tsx` only: `section.court-day` (`today` for today), `table.cards court-days` with each cell's column as
+its `data-label`, the caption `visually-hidden` (the table keeps its name for screen readers and tests), the chip in a
+`.row-chip`, the summons and roster words in a `span.state` with `flag-crit`/`flag-warn` from the row's chip when there
+is a clash or a witness not yet served, the roster link `.to-roster`, the tracker link moved into the page head as
+`a.head-link`, the empty line `p.empty.card`; no text, label, role or behaviour changed):
+- One card per day: the date and "in n day(s)" in the head over a hairline, the table flush; today's card with a brand
+  line along its top and "today" in brand blue; fixed columns, the same every day.
+- What is wrong is semibold in its row's colour (red or amber), always with its words; the roster link semibold.
+- On a phone: the day's head on the ground over a hairline, one labelled card per court date with the FIR, station and
+  chip on its first line; nothing cut off.
+
+Tests: `scripts/test-all.sh` before: all suites PASS except database rules and core, which failed only because this
+session's own shell set an empty `DATABASE_URL`; run again without it both PASS. After: see the PR. `test_layout.py`,
+`test_phone.py` and `test_court_calendar.py` among the e2e; coverage gates unchanged; no test changed.
+
+Skipped / not checked: the dates stay ISO ("2026-12-06"), and "in 2 day(s)" and "witness(es)" are texts of the 11
+language files (see the questions); the red or amber of a cause follows the row's chip, so in a red row a witness not yet
+served 5 days out is also red (the chip's own rule is unchanged); English only, the Indian-script screens not looked at
+by eye.
+
+Next: (g) continued: the district view, then the supervisor review.
+
+Questions for Sumit:
+1. The calendar shows dates as "2026-12-06". May a later session show "Sun 6 Dec" (the day of the week matters for
+   court and roster), in all 11 languages? It is a text change, and the e2e test reads the ISO date.
+2. In a red row, both a clash and a witness not yet served are red, even when only one of them makes the row red. Keep
+   it simple like this, or colour each cause by its own rule (a little more code in `courtCalendar.ts`)?
 
 ### 3 Dec 2026: (g) Remaining screens, part 3: money holds and notice replies
 Branch `ui/design-20261203` from `ui/design-20261202` (areas c to f and parts 1 and 2 of g, their PRs not yet merged
