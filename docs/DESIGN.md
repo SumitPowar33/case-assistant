@@ -18,13 +18,13 @@ never written inline. The tokens keep the board's colours and give each a role.
 | Field | `--field` `#808C99` (hover `--field-hover` `#5B6775`) | text fields, lists, check boxes: 3.4:1 on white (WCAG 1.4.11) |
 | Text | `--text` `#16202A`, `--text-2` `#3B4754`, `--muted` `#5B6775` (5.3:1 on the ground) | body; secondary; captions, hints |
 | Primary | `--primary` `#1F4E8C`, hover `--primary-dark` `#163B6B`, pressed `--primary-press` `#102C52`, `--selected` `#DCE7F5`, `--on-primary` white | the one main action, links, the selected menu item |
-| Focus | `--focus` `#2B6CD4` | the keyboard ring, 3 px with a 2 px gap; 5:1 on white and on the ground |
+| Focus | `--focus` `#2B6CD4`, `--focus-soft` (it at 18 %) | the keyboard ring, 3 px with a 2 px gap; 5:1 on white and on the ground; the soft ring around a field being typed in |
 | Hover | `--hover` `#EEF2F6` | a neutral control or menu item under the pointer |
 | Scrim | `--scrim` (text colour at 45 %) | the page dimmed behind a side panel |
 
 Status pairs (background / ink, each 6:1 or more): critical `#FBE7E5/#9B1C13` (border `--crit-line`, soft box
-`--crit-soft`), warning `#FDF0DC/#8A4B06` (border `--warn-line`, `--warn-ink` `#6E3B05` for the demo chip), ok `#E6F4EC/#155D35`, info
-`#E3ECF7/#163B6B`, neutral `#EEF1F4/#3B4754`, AI `#EEE9FA/#4B2E91` (border `--ai-line`, draft box `--ai-soft`).
+`--crit-soft`, ring of a refused field `--crit-ring`), warning `#FDF0DC/#8A4B06` (border `--warn-line`, `--warn-ink` `#6E3B05` for the demo chip), ok `#E6F4EC/#155D35`, info
+`#E3ECF7/#163B6B` (border `--info-line`, message box `--info-soft`), neutral `#EEF1F4/#3B4754`, AI `#EEE9FA/#4B2E91` (border `--ai-line`, draft box `--ai-soft`).
 Colour never carries meaning alone: the chip always has a word.
 
 **Type** (`--fs-*`): 11 menu group and calendar month, in capitals (`2xs`), 12 caption and table head (`xs`), 13 label (`sm`), 14 control and table (`md`), 15 body (`body`),
@@ -41,7 +41,8 @@ phone; 20 px between the cards of a screen.
 `--shadow-1` (a card or a button on the ground, barely there), `--shadow-2` (floating: the tour, the sign-in card),
 `--shadow-3` (the side panel). A card inside a card has no shadow.
 
-**Controls**: `--control` 40 px high on a desktop, `--touch` 44 px on a phone (and every tap target there).
+**Controls**: `--control` 40 px high on a desktop, `--touch` 44 px on a phone (and every tap target there); `--control-sm`
+36 px for a line inside a menu group (the case's parts) and the sidebar's language lists on a desktop.
 - Buttons, 8 px radius: secondary (default) white with a `--line-strong` border, hover `--hover`; primary
   (`button[type=submit]`, `.btn-p`) filled `--primary`, hover darker, pressed darkest; disabled at 55 %.
 - Text fields and lists: `--field` border, darker on hover, `--primary` while typing, `--surface-2` when read-only or
@@ -49,7 +50,57 @@ phone; 20 px between the cards of a screen.
 - Chips (`.chip` + `.c-crit` `.c-warn` `.c-ok` `.c-info` `.c-neu` `.c-ai`): pill, 12 px semibold, 22 px high; critical
   and AI chips carry a hairline border of their colour.
 - Tables: head in `--surface-2`, 12 px capitals in `--muted`; rows divided by `--line-soft`; the row under the pointer
-  in `--surface-2`; `table.cards` is a card (and one card per row on a phone).
+  in `--surface-2`; `table.cards` is a card (and one card per row on a phone; see "Lists and tables").
+
+## Lists and tables (`index.css` "tables", phone block; FIRs, front desk, property, court)
+- Every list an officer reads is a `table.cards` with a `data-label` on each cell (Court's three tables too): a card on
+  a desktop, one card per row on a phone. Its caption is the list's title, 12 px above the card.
+- The first column names the row: its link (FIR 1/2026, a complaint's time) is semibold, not underlined until the
+  pointer is on it, and never broken over two lines.
+- A second line under a value (`.sub`: a station, a court and case number, a description) is 13 px `--muted`.
+- A row picked to open below the list (a property item, a court case) shows it three ways: its button is filled in
+  `--selected` with a `--primary` border and text, the row is in `--info-soft`, and a 3 px `--primary` edge runs down
+  its left side. The pick button is 32 px high in a desktop row, 44 px on a phone.
+- Phone cards: 12 px radius, 16 px sides. The first value is the card's title: its column name in 11 px capitals above
+  it, the value at 15 px, a hairline under it. Every other value has its column name in a 13 px `--muted` column on
+  the left (38 % of the card) and the value beside it; a long column name wraps in its column and makes the row
+  taller. A picked row's card has a `--primary` border and edge.
+
+## Forms (`index.css` "forms", `Forms.tsx` `Form`)
+- One label style everywhere (record forms, the typing field, sign-in, the tour, small inline forms): 13 px semibold
+  `--text-2` above its field, 14 px on a phone. The field's own text is in the body weight.
+- Fields: 12 px inside; while typing a `--primary` border with a soft 3 px ring (`--focus-soft`); a field the browser or
+  server refused (`:user-invalid`, `aria-invalid`) has a `--crit` border and a red ring (`--crit-ring`) only after the
+  officer touched it or pressed Save, never on a form just opened. File pickers draw their button like a small secondary
+  button. Text areas grow downwards only.
+- The typing field (`TypingField.tsx`) inside a form has the same label and text size as the other fields (it was larger).
+- Check boxes and radios: the box first, the words beside it in the body text, the whole line clickable; 44 px on a phone.
+- Help text: `small`, `.note`, `.sub` inside a form are 13 px `--muted`; a paragraph is 14 px `--text-2`.
+- Groups: an `h4` inside a form is a group title (12 px capitals, a hairline above); each repeated block (a witness, an
+  item) is a `fieldset` in `--surface-2` with its fields side by side (one to a row in a panel).
+- Messages: an error (`p[role=alert]`) is a red box with a 4 px red edge (`--crit-soft`, `--crit-line`); a confirmation
+  (`p[role=status]`) is a blue one (`--info-soft`, `--info-line`). The words always say what happened.
+- Save: the one filled button, at least 128 px wide, a little apart from the fields. A form that stands on the page by
+  itself (`main > form.record-form`, e.g. Court) is a card.
+- Side panel: 480 px from the right (the whole width on a phone), page dimmed; a 72 px head with the title (17 px bold)
+  centred on one to three lines and a 32 px close mark; 24 px sides (16 on a phone); the Save button sits in a white
+  bar with a hairline above it, always in view at the foot of the panel.
+
+## Case screen (boards 2 to 10, `FirDetail.tsx`, `index.css` "the case screen")
+- Head (`.case-head`): the breadcrumb (All FIRs / part), the FIR number (h1), registered and action on one line, the
+  section chips under it on the left; a hairline closes the head off from the parts.
+- Sidebar "This case" group: a tinted box (`--surface-2`) with a 3 px `--primary` edge on the left, its title in
+  `--primary-dark`, lines 36 px (`--control-sm`; 44 px on a phone); the open part is white with a thin blue ring.
+- Parts: a column of cards 20 px apart; a block a part puts there without a card (the 90-day letter) gets one; a
+  component that brings several cards keeps the same gap. A card's title is 17 px bold whether the part used h2 or h3.
+- Lists of a part (people, deadlines, arrests, checks): ruled lines, no bullets; `small` notes 13 px `--muted`; a
+  short hash in `code` never breaks. A line's actions (show the memo, record a release, correct ...) sit side by side
+  under it, one full-width button to a row on a phone.
+- A button that sends something to the AI gateway: the sentence saying what it sends is a quiet 13 px line under it.
+- Check boxes in a fieldset outside a form: one to a line, the box beside its words.
+- Small inline forms repeated down a list (Link, Add link) use a secondary button with brand text, so the readiness
+  check is not a column of filled blue; the panel's Save stays the one filled button.
+- Phone: the part picker is a sticky bar under the head, its label in small capitals and the list with a brand border.
 
 ## Dashboard (board 1, `Dashboard.tsx`)
 - Page head: the date, "Welcome, ..." (h1) and one sentence with the count due in 7 days.
@@ -63,12 +114,77 @@ phone; 20 px between the cards of a screen.
   with the card's edges. On a phone the card goes and its rows are the usual row cards.
 - Empty lists say so in one muted, centred line (`.empty`).
 
-## Frame (every signed-in screen)
-- Left sidebar (white, 220–248 px): the "CA" tile, "Case Assistant" and the user's station; the menu in groups; at the
-  bottom the officer's name and role, and Sign out. On a phone it folds behind the Menu button.
-- When a FIR is open, the sidebar shows a "CASE FIR n/yyyy" group with the parts of the case as separate pages.
-- Top strip over the content: the "demo, fictional data" chip and quick links (Type in Marathi, Old to new law).
+## Frame (every signed-in screen; `index.css` "the frame", "signed out", phone block)
+- Left sidebar (white, 248 px): the brand head ("CA" tile, "Case Assistant", the user's station) closed off by a hairline;
+  the menu in groups (11 px capitals, 16 px above each group); the foot: the screen and typing languages, then the
+  officer's name and rank with Sign out beside them (a 36 px secondary button).
+- Menu lines are 36 px on a desktop (`--control-sm`; the board draws 40), 44 px on a phone; the open screen is filled
+  `--selected` with `--primary-dark` semibold text.
+- On a desktop window at least 600 px high the menu scrolls on its own between the brand and the foot, so the languages
+  and Sign out are always in view; a shorter window scrolls the whole sidebar.
+- When a FIR is open, the sidebar shows a "This case" group (tinted, see "Case screen") with the parts of the case as separate pages.
+- Top strip over the content: the "demo, fictional data" chip on the left; "Take the tour" and "Help" on the right as
+  quiet buttons with brand text and no border (Help, while open, filled `--selected`), so they do not compete with the
+  screen's own buttons.
+- Phone (up to 640 px): the brand and a secondary "Menu" button with three bars (brand-tinted while open); the open
+  menu takes the whole width under the brand, with a hairline above it; Sign out sits on the officer's line.
 - Content column up to 1180 px, 24–32 px padding; each screen opens with a breadcrumb, an h1 and one plain sentence.
+
+## Sign-in (`LoginPage.tsx`, `.signed-out`)
+- Centred column, 420 px at most: the 56 px brand tile and name, then one card. The card has a 4 px `--primary` line
+  along its top; the form (Sign in h1 22 px, username, password, a full-width 44 px Sign in button); its foot, tinted
+  `--surface-2` behind a hairline, holds the screen language and the typing language, one to a row, so an officer
+  chooses the language before signing in, on a phone too. The demo chip sits under the card.
+- An error is the usual red message box inside the card, above the button.
+
+## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies, court calendar; `index.css` "station screens")
+- Front desk: the page head has "Take a complaint" at its right as the screen's one filled button (full width under the
+  words on a phone); "On duty now" is a card; the open complaints are a `table.cards` straight on the ground (no card
+  around the card); no open complaint is one muted, centred line in a card (`p.empty.card`).
+- A complaint (`section.sheet`): a page of cards on the ground, not one card holding the others. Its head is the case
+  screen's: the crumb (Front desk), the complaint's title as h1, the kind, mode, time and officer as the lede, a hairline.
+  Cards, 20 px apart, each with a 17 px h2: the words (large read-back quote with a brand edge; the signed line a quiet
+  green box, because it is final; the informant's copy a sunken box with a small-capitals title), AI fact check (the
+  reason under its button), First steps, Outcome.
+- First steps (`ol.steps`): each step on a ruled line with its number in a 28 px brand-tinted round (a tick in green when
+  done), the due chip after its words (on its own line on a phone) and Mark as done under them.
+- Outcome (`.actions`): "Register the FIR from this complaint" filled, "Close without an FIR" secondary, side by side
+  (one to a row, full width, on a phone).
+- A card that links to its full screen (`section.panel`: On duty now, the live board's lists): the title on the left,
+  the link at the top right in brand text; its list in ruled lines, the second line 13 px `--muted`; on a phone each link
+  keeps its line's height but takes a 44 px tap area.
+- Live board: the four cards in two columns from 1024 px up (`.live-grid`), one column below.
+- 112 events (`#/calls-112`, no board): the usual page head; "On duty now" a card; then the events card on the left and,
+  for the duty officer, "Write down a 112 call" as a 22 rem card on the right (`.calls-grid`; one column below 1024 px,
+  the form first). The form's rule about victims' names is an amber note box at its top; Save event full width.
+  Each event (`ul.events`) is a ruled line with a 3 px edge: amber and an amber "Not acknowledged" chip while new, grey
+  after. Order: time (bold), kind and place; the caller's words (14 px; withheld ones muted italic); who wrote and
+  acknowledged it and where it was sent (13 px `--muted`); how it was opened (green, semibold); then Acknowledge, the
+  filled button. Sending to an officer and opening as a complaint or diary entry are sunken boxes (`.event-act`) with the
+  labels over their lists (full width, one to a row, on a phone). The general diary is a card with its `table.cards`.
+- Custody clock (`#/custody`): a `table.cards` (cards on a phone, each field labelled); a time past its limit (past the
+  24 hours, chargesheet day overdue) is red and semibold under its date; none in custody is `p.empty.card`.
+- Money holds (`#/money-holds`, no board): a `table.cards holds` (cards on a phone); columns Case 15 %, 1930 report
+  24 %, Money 11 rem (so "Held by banks: Rs 15,000" stays on one line), Freezes the rest. Under the case its chip and
+  "n waiting" on one 13 px line; a 1930 report made after its due time says so in red. Each freeze (`ul.freezes`) is a
+  sunken box (`--surface-2`) with a 3 px edge: red while its report to the Magistrate is overdue, amber while it waits,
+  grey once reported or released; its last line (the report) in `--text-2`. On a phone the freezes take the card's whole
+  width with their column name above them. None open is `p.empty.card`.
+- Notice replies (`#/notice-replies`, no board): one card per addressee (`section.late-group`): its name (h2) and "n
+  late, the oldest n days" (13 px `--muted`) in the head, a hairline, then the table flush with the card's edges; the
+  table's caption is read by screen readers only (the head says it). Fixed columns (Case 17 %, Notice 36 %, Reply 24 %,
+  Follow-up the rest) so the cards line up down the page. The chip and "n days late" on one semibold line; "Draft a
+  follow-up" a secondary button with brand text, never broken; "Open the Notices part" on its own line under the draft
+  note. On a phone the card goes: the head on the ground, the rows the usual cards, the button full width.
+- Court calendar (`#/court-calendar`, no board): "Open the court and trial tracker" at the right of the page head in
+  brand text (`.page-head > a.head-link`). One card per day (`section.court-day`): the date (h2, tabular figures) and
+  "today" / "in n day(s)" (13 px semibold, `--muted`; brand for today) in the head, a hairline, the table flush with the
+  card's edges; today's card has a 3 px brand line along its top. The table's caption is for screen readers only. Fixed
+  columns (Case 14 %, Stage 21 %, Officer 17 %, Summons 17 %, Duty roster the rest) so the days line up. A witness not
+  yet served or a roster clash (off, other duty, nothing rostered) is semibold in its row's chip colour (red or amber;
+  plain when the row is blue); "Open the duty roster" semibold under it. On a phone the day's head stays on the ground
+  with a hairline (brand for today), each court date a labelled card with the FIR, station and chip on its first line.
+  No court date is `p.empty.card`.
 
 ## Boards and screens
 
@@ -86,7 +202,7 @@ phone; 20 px between the cards of a screen.
 | 10 | Draft chargesheet and sign | FIR part "Final report": draft, submit, approve or return, sign (V41); AI draft (A6, session 91); court print with the custody sequence and the index of papers; "Papers that go with the report" is the board's annexures card (session 138): one line per kind, open ones named with their chip. Differences: no Export Word or PDF buttons (the browser prints), no "I have read every AI paragraph" tick (sentences are ticked one by one as they are taken), no AI paragraph shown blocked. The accused's copies (session 150: the requests to leave a part out, the note to the Magistrate and one copy per accused, below the papers list) are on no board; they use the shared form, card, chip and paper classes. On a phone a paper's words now wrap and only a wide table scrolls inside it. "Copies submitted or handed over" (session 153, V79) is on no board either: the same card, form and chip classes, checked at 1280 and 390 px | built (sessions 66, 91, 138) |
 | 11 | Supervisor review | `#/supervisor` (permission `chargesheet.approve`): open cases by nearest deadline, open gaps, final report waiting; AI briefing per case (A9, session 100) | built (session 67; A9 session 100); the board's "AI use in this case" counts are not built (they need a gateway read route) |
 | 12 | Court and trial tracker | `#/court` (`Court.tsx`) | built (session 71): dates and witness summons; no ICJS feed, prosecutor brief or victim-update button |
-| 13 | Front desk: voice complaint, golden hour | `#/front-desk`, `#/complaints/{id}` | restyled |
+| 13 | Front desk: voice complaint, golden hour | `#/front-desk`, `#/complaints/{id}` | restyled; page head with the action, complaint as a page of cards, numbered steps (UI design 1 Dec 2026) |
 | 14 | Case diary (BNSS 192) | FIR part "Case diary" (`#/firs/{id}/diary`, V39) | built 2 Nov (session 59) |
 | 15 | Case property with QR custody | custody inside Evidence | own screen to build |
 | 16 | Forensic and medical requests | `#/expert` | built (session 70) |
@@ -98,12 +214,12 @@ phone; 20 px between the cards of a screen.
 
 Screens the board does not have (kept, in the same look): Policies, Load data, Protected reads, Admin, AI settings,
 Change password.
-The 112 events list (`#/calls-112`) has no board either: sending an event to the beat officer (session 140) uses the
-shared field, button, note and chip classes, and the dashboard shows a sent event as a row of "Needs your attention".
+The 112 events list (`#/calls-112`) has no board either (its look is under "Station screens"), and the dashboard shows a sent event as a row of "Needs your attention".
 
 ## Differences on purpose
 - A form opened from its button is a panel from the right (one field to a row), not a box inside the page; the board draws forms inline.
 - Fonts: Noto, not Plex (above).
+- Sidebar menu lines are 36 px on a desktop, not the board's 40, and the menu scrolls inside the sidebar, so the languages and Sign out stay in view (the board has no languages there and a "Synced" line the app does not have).
 - Text-field borders are darker than the board's `#C3CCD6` (`--field` `#808C99`), and the keyboard ring is blue, not amber: the board's values are under 3:1 on white (WCAG 1.4.11). Secondary buttons keep `#C3CCD6`.
 - The board's numbers and names are examples; the app shows only what the case file holds. A board panel whose data the
   app does not have yet is left out rather than faked.
