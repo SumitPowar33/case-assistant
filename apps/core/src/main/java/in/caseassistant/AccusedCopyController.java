@@ -272,6 +272,9 @@ class AccusedCopyController {
         team.requireTeam(me, firId);
         if (!db.sql("select exists (select 1 from accused_copy_given where id = ? and fir_id = ?)").params(givenId, firId).query(Boolean.class).single())
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (x.reason.equals("wrong_translation")
+                && db.sql("select with_translations is null from accused_copy_given where id = ?").param(givenId).query(Boolean.class).single())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This record has no answer about translations to correct.");
         try {
             db.sql("insert into accused_copy_given_withdrawal (given_id, reason, withdrawn_by) values (?,?,?)").params(givenId, x.reason, me).update();
         } catch (DuplicateKeyException twice) {

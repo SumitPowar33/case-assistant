@@ -2077,6 +2077,7 @@
  "server.partTakenBack": "This request was already taken back.",
  "server.copyTrSay": "Say whether the checked translations were in this copy.",
  "server.copyTrNone": "No checked translation can be in a copy of this case.",
+ "server.copyTrNoAnswer": "This record has no answer about translations to correct.",
  "server.copiesSigned": "The copies for the accused are prepared from the signed final report.",
  "server.partNoTranslation": "This statement has no checked translation.",
  "server.partTranslationShort": "Copy at least 10 characters of the translation.",

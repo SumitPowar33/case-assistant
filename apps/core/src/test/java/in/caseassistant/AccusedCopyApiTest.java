@@ -987,8 +987,11 @@ class AccusedCopyApiTest {
         assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();
         give("court", true).andExpect(status().isConflict())
                 .andExpect(status().reason("No checked translation can be in a copy of this case."));
-        given(accused, "court", today());
+        String unasked = given(accused, "court", today());
         assertThat(read("/exclusions", io).get("given").get(0).get("with_translations").isNull()).isTrue();
+        // no answer was given, so none can have been wrong
+        ungive(io, unasked, "wrong_translation").andExpect(status().isConflict())
+                .andExpect(status().reason("This record has no answer about translations to correct."));
         give("accused", false).andExpect(status().isCreated());
     }
 
@@ -1000,5 +1003,38 @@ class AccusedCopyApiTest {
         assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();
         give("court", true).andExpect(status().isConflict());
         given(accused, "court", today());
+    }
+
+    @Test
+    void oneMomentOfSigningRulesTheCopyAndItsRecordAlike() throws Exception {
+        UUID s = marathi(witness, MARATHI, null);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        // checked a microsecond after the signing, before the signing's own history line was written
+        db.sql("""
+                insert into statement_translation (statement_id, translated_text, ai_text, ai_request_id, checked_by, checked_at)
+                select ?, ?, 'Fictional AI draft', ?, ?, updated_at + interval '1 microsecond' from final_report_draft where fir_id = ?""")
+                .params(s, ENGLISH, UUID.randomUUID(), ioId, fir).update();
+        var c = copy(true);
+        assertThat(of(c, "W1").get("translation").isNull()).isTrue();
+        assertThat(why(c)).containsExactly("W1 after_signing");
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();
+    }
+
+    @Test
+    void onlyTrueOrFalseAnswersWhetherTheTranslationsWereInACopy() throws Exception {
+        marathi(witness, MARATHI, ENGLISH);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        String start = "{\"personId\":\"" + accused + "\",\"to\":\"court\",\"on\":\"" + today() + "\"";
+        for (String answer : List.of("", ",\"translations\":null", ",\"translations\":\"\"", ",\"translations\":\"yes\"", ",\"translations\":[true]",
+                ",\"translations\":{}"))
+            call(post(url("/given")), io, start + answer + "}").andExpect(status().isBadRequest());
+        assertThat(db.sql("select count(*) from accused_copy_given").query(Long.class).single()).isZero();
+        // one standing record of the same copy: a second answer does not stand beside the first
+        give("court", true).andExpect(status().isCreated());
+        give("court", false).andExpect(status().isConflict());
+        // another case's accused through this case's address, and this accused through another case's
+        UUID other = fir(2, "2026-10-02T10:00:00Z", "Fictional other information");
+        call(post("/api/firs/" + other + "/final-report/given"), io,
+                Map.of("personId", accused, "to", "accused", "on", today().toString(), "translations", false)).andExpect(status().isNotFound());
     }
 }
