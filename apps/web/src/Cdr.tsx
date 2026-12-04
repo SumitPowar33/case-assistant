@@ -52,8 +52,8 @@ export default function Cdr({ firId, version = 0 }: { firId: string; version?: n
     setBusy(false)
   }
 
+  // the line below is left alone: after a load it says which lines of the file could not be read
   async function show() {
-    setNote('')
     setSummary(null)
     try { setData(await get<Analysis>(`/firs/${firId}/cdr`)) } catch (err) { setNote((err as Error).message) }
   }
@@ -92,7 +92,7 @@ export default function Cdr({ firId, version = 0 }: { firId: string; version?: n
         )}
       </details>
       {note && <p role="status">{note}</p>}
-      {!data ? <p><button type="button" onClick={show}>{t('cdr.show')}</button> <small>{t('cdr.logged')}</small></p>
+      {!data ? <p><button type="button" onClick={() => { setNote(''); void show() }}>{t('cdr.show')}</button> <small>{t('cdr.logged')}</small></p>
         : !data.files.length ? <p>{t('cdr.none')}</p> : <>
           {data.files.map((f) => (
             <section key={f.id} className="card" aria-label={t('cdr.fileTitle', { evidence: f.evidence, target: who(f.target, f.target_person) })}>
