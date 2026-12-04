@@ -15,6 +15,31 @@ Baseline on the branch (4095162): all 8 suites PASS.
 3. The answer is kept as written and shown with the record; the database refuses "yes" without such a translation or on a protected case or with a masked person; older records say nothing.
 4. A wrong answer is undone by taking the record back with its own listed reason.
 
+**Done** (decision 81). Criteria 1 to 4 are met.
+- Side forms: `Form` (`Forms.tsx`) now takes its own button text and is used for taking back a request, taking back a record of a copy, and the Admin screen's change account, add account and add station panels; the call-record load form shows its refusal in the form. The Admin screen's one-line forms (disable, enable, unlock) are no side panels and keep the page's error line.
+- Copy record: V81 `accused_copy_given.with_translations` (null on older rows), SQL `copy_may_hold_translations`, a trigger that refuses "yes" elsewhere, take-back reason `wrong_translation`. A required choice with nothing selected; the record shows the answer.
+
+**Touched:** `POST /api/firs/{id}/final-report/given` takes `translations` (400 where it must be said and is not; 409 on "yes" where no translation can be in a copy); `.../given/{givenId}/withdraw` takes `wrong_translation`; `GET .../exclusions` adds `translationsAsked` and per record `with_translations`. Migration V81. No permission, pack file or AI prompt changed; no AI call added. Screens: Final report part (`AccusedCopies.tsx`, `CopiesGiven.tsx`), Admin (`AdminPage.tsx`), Call records (`Cdr.tsx`), `Forms.tsx`. 6 new texts in 11 catalogs.
+
+**Tests:** `test_copy_given_translations.py` (database, 8), 3 in `AccusedCopyApiTest` (one older test now answers the new question), 4 web tests (`CopiesGiven`, `AdminPage`) and stronger refusal checks in `AccusedCopies.test.tsx` and `Cdr.test.tsx`; browser: a refused taking back read inside the open panel at 390 px, a copy recorded with its translations, and `test_cdr.py` now reads the refusal in the form. `MigrationTest` expects V81.
+- `scripts/test-all.sh` on the final production code: 7 of 8 PASS; the browser suite failed on one line of `test_cdr.py` that looked for the refusal in its former place. After that one test line the browser suite was run again whole: 71 / 71 PASS. All 8 PASS.
+- Counts: repo rules + packs 82 / 82, typing engine 77 / 77, gateway 254 / 254, web 985 / 986 (1 runs only with a real model), database rules 501 / 501, core 592 / 592, browser 71 / 71.
+- Core 99.27% lines / 98.44% branches (gates 98 / 96; `AccusedCopyController` 100% / 100%). Web 99.98% statements / 98.23% branches / 99.48% functions (gates 99 / 96 / 97). Gateway 99% (gate 98). No gate raised.
+- Screenshots at 390 px looked at (`accused-copies-refused-390.png`, `accused-translation-given-390.png`): same side form, cards and fields as the rest of the part; no board shows either. The refusal in a panel is a plain line, not coloured (left to the UI design session).
+
+**Left of item 18:** the other papers inside a copy (question 1 of session 153); each state's own form layout.
+
+**Skipped / not checked:** the nine other languages' new texts are drafts, Hindi and Marathi included; the Admin and call-record panels were not looked at in a browser screenshot (web tests, and the browser test of call records); `scripts/mutate_legal_sql.py` and a mutation run on V81 were not run; vitest 5 not started.
+
+**Open risks:** the answer about translations is the officer's word, not checked against any paper; a person masked after a copy with translations went out can then be recorded only without an answer; the answer does not say which translations were in the copy.
+
+**For the breaker**
+1. `copy_may_hold_translations` against `AccusedCopyController.copy`: any way a copy holds a translation while the record is refused "yes", or the other way (a translation checked at the very moment of signing; a statement after the signing; masking or a section added after the list was read).
+2. `POST .../given` with `translations`: missing, null, a word instead of true or false; "no" where nothing is asked; another case's FIR; the same copy recorded twice with different answers.
+3. `Form` now on the Admin screen: an offline save of a new account is sent again when the network is back (the password stays in memory only); a double send; the role/station checks still refuse before anything is sent.
+4. Other places where a refusal or a result lands behind an open side panel (a panel that is not `.record-form`, a status line outside the form).
+5. The warning "words asked to be left out on or after the day of this copy" against a record answered "with translations".
+
 ## Tonight 3 Dec 2026 (night of 3 to 4 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 156, started 21:05 IST)
@@ -461,6 +486,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 78. **No translation is added while words of any request on a translated statement are not marked, nor where another statement's left-out words stand in the original** (session 156). Until then the English words are not known. Reverse: check each statement's own requests only.
 79. **A marking of translation words is kept as written and has no taking back of its own** (session 156, V80). A wrong one is undone by taking the request back and asking again. Reverse: add a withdrawal with a reason.
 80. **A statement not made in English with no checked translation also holds translations back** while words are asked to be left out of it (session 157; widens decision 78): its English words are not known either. Reverse: count only statements that have a checked translation (the officer would then not be told).
+81. **The record of a copy asks whether the checked translations were in it, and the officer must answer** (session 159, V81), only where one could be in a copy; nothing is chosen for them and the app infers nothing. Older records say nothing. Reverse: make the field optional or remove it from the form.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
@@ -615,7 +641,6 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
-In progress: item 18 left-over and the side-form errors (session 159, started 21:05 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
@@ -668,6 +693,7 @@ Done in session 121 (22 Nov, weekend run, Sumit away): item 14, A2: the report t
 Done in session 118 (20 Nov, scheduled run, Sumit away): item 14, A1: a complaint's confirmed facts carry over to the FIR registered from it (no migration).
 Done in session 117 (20 Nov, scheduled run, Sumit away): item 14, A1: the AI fact check also on a signed complaint at the front desk (V61).
 Done in session 116 (19 Nov, 02:05 IST scheduled run, last of the night): item 14, A2: a section outside the playbooks, added by the officer with a reason (V60).
+Done in session 159 (4 Dec, 21:05 IST scheduled run, Sumit away): refusals of side forms shown inside the open form; item 18 left-over: the record of a copy says whether the checked translations were in it (V81).
 Done in session 32 (31 Oct, 02:05 IST run): upgrade test, web-to-core route contract test, a date-dependent test fixed, more tests for old code. The rest of the MH pack waits for answers (questions 1 and 2 below).
 Done in session 33 (31 Oct, Saturday run at about 14:20 IST): hard-coded role names replaced by permissions from the packs (web and gateway); bug fixed: the admin screen made every new state admin an all-state admin.
 Done in session 34 (31 Oct, on-demand run from 14:34 IST): screen language, part 1 (header, menu, sign-in, password in English + 10 draft translations, kept per officer).
