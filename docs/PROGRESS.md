@@ -2,6 +2,19 @@
 
 Working branch: `setup/seed` (open a PR to `master` when ready: https://github.com/SumitPowar33/case-assistant/pull/new/setup/seed)
 
+## Tonight 4 Dec 2026 (night of 4 to 5 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
+
+### Builder (session 159, started 21:05 IST)
+Baseline on the branch (4095162): all 8 suites PASS.
+
+**Item:** the reviewer's points 1 and 2 for tonight's builder, which are the next of the 16 Nov list's priority 8 (item 18 left-over): refusals of side forms shown inside the form; the record of a copy says whether the checked translations were in it.
+
+**Acceptance criteria**
+1. Every side form (`details > .record-form`) shows a refusal inside the open panel and keeps what was typed; it closes only on success: taking back a request, taking back a record of a copy, changing an account, adding an account, adding a station, loading call records.
+2. Where the signed report has a statement with a translation checked by the signing, and the case is not protected and nobody is masked, the officer must say yes or no whether the translations were in the copy; nothing is chosen for them.
+3. The answer is kept as written and shown with the record; the database refuses "yes" without such a translation or on a protected case or with a masked person; older records say nothing.
+4. A wrong answer is undone by taking the record back with its own listed reason.
+
 ## Tonight 3 Dec 2026 (night of 3 to 4 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 156, started 21:05 IST)
@@ -602,6 +615,7 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
+In progress: item 18 left-over and the side-form errors (session 159, started 21:05 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
