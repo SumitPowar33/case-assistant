@@ -239,3 +239,60 @@ test('if the network is still down when "online" fires, the form waits for the n
   window.dispatchEvent(new Event('online'))
   await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
 })
+
+/** fetch that is down until `net.down` is cleared; each answered body is kept. */
+function flaky() {
+  const net = { down: true, sent: [] as Record<string, unknown>[], hold: null as Promise<void> | null }
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (net.down) throw new TypeError('Failed to fetch')
+    net.sent.push(JSON.parse(init!.body as string))
+    await net.hold
+    return { ok: true, status: 201, json: async () => ({}) }
+  }))
+  return net
+}
+async function savedOffline(saved = vi.fn()) {
+  const net = flaky()
+  const view = render(<AddPersonForm firId="f1" onSaved={saved} />)
+  type('Label', 'A9')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('alert')
+  net.down = false
+  return { net, saved, form: view.container.querySelector('form')! }
+}
+
+test('after the automatic send the form is reset as after a pressed save, so its panel closes and nothing typed stays to be saved twice', async () => {
+  const { saved, form } = await savedOffline()
+  const reset = vi.fn()
+  form.addEventListener('reset', reset)   // App.tsx closes the open panel on this
+  window.dispatchEvent(new Event('online'))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  expect(reset).toHaveBeenCalledTimes(1)
+  expect((screen.getByLabelText('Label') as HTMLInputElement).value).toBe('')
+})
+
+test('a field changed after the network dropped cancels the automatic send, so an older copy never goes in place of what is on the screen', async () => {
+  const { net, saved } = await savedOffline()
+  type('Label', 'A10')
+  expect(screen.queryByRole('alert')).toBeNull()   // the note that it will be sent again no longer holds
+  window.dispatchEvent(new Event('online'))
+  await Promise.resolve()
+  expect(net.sent).toHaveLength(0)
+  expect((screen.getByLabelText('Label') as HTMLInputElement).value).toBe('A10')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  expect(net.sent).toMatchObject([{ label: 'A10' }])
+})
+
+test('"online" arriving while a pressed save is on its way sends nothing a second time', async () => {
+  const { net, saved } = await savedOffline()
+  let answer = () => {}
+  net.hold = new Promise<void>((done) => { answer = done })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => expect(net.sent).toHaveLength(1))
+  window.dispatchEvent(new Event('online'))
+  await Promise.resolve()
+  expect(net.sent).toHaveLength(1)
+  answer()
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+})
