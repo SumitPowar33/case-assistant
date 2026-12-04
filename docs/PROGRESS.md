@@ -74,6 +74,59 @@ Also tightened: taking a record of a copy back as `wrong_translation` is refused
 3. The new refusal phrases: whether any refuses an ordinary question about a file.
 4. `FinalReportController.paper` `signed_at`.
 
+### Reviewer (session 161, started 02:05 IST)
+The Breaker entry was there. Baseline on ace1981, run in a separate clean copy: all 8 suites PASS. PostgreSQL, the role, both databases and the packages were set up in a fresh container; the repository was already there and `git fetch` and `git push` worked.
+
+**Reviewed:** the night's diff (4095162..ace1981), starting with the breaker's four points.
+1. `Forms.tsx` offline rule (decision 82): one gap (below).
+2. Other edit forms whose drop-down starts from a record: only the sign form's read-back language (`FrontDesk.tsx`) is built the same way; no screen changes a complaint's language after it is shown, so not changed.
+3. The new refusal phrases: ordinary questions about opinions in the file and rates of interest go on. Two could refuse a rare ordinary question ("rate ... out of 100" about money; "आपके हिसाब से"). Left: a refusal too many is the safer side.
+4. `FinalReportController.paper` `signed_at`: read against V79 and V81; right.
+Also read: V81 and its trigger, the copy routes, the side forms, the Admin and call-record changes, the Hindi and Marathi texts.
+
+**Fixed** (1; test seen failing first)
+- After a dropped network, words the app itself puts into a field (speech, a picked suggestion) did not cancel the automatic re-send, so a record could be saved while the officer was still dictating. The form now compares what its fields show with what they showed at the failure. `Forms.test.tsx` "words the app itself puts into a field...".
+
+**Tests added:** repo rules: the browser and the gateway remove the same invisible characters (compared over every code point, using `node`) and read the same look-alike letters.
+
+**Mutation checks of the database rules** (not part of `test-all`): V81, 3 of 3 noticed. Legal numbers, only the two functions changed since V56: 10 of 23 run, all noticed; stopped for time.
+
+**Coverage:** no more tests for older files: what the core misses in its lowest files is mostly catch blocks that cannot be reached, and the web's missed branches are mostly empty-value fallbacks.
+
+**Docs:** TESTING.md (mutation results), decision 82 below. README, PLAN and ARCHITECTURE: nothing of tonight's makes them wrong.
+
+**Tests:** `scripts/test-all.sh` on the final code:
+- PASS repo rules, packs, typing engine, AI gateway, web (tests, coverage gate, lint, build), database rules, core, browser.
+- Counts: repo rules + packs 83 / 83, typing engine 77 / 77, gateway 270 / 270, web 1009 / 1010 (1 runs only with a real model), database rules 501 / 501, core 594 / 594, browser 71 / 71.
+- Core 99.28% lines / 98.44% branches (gates 98 / 96). Web 99.99% statements / 98.26% branches / 99.49% functions (gates 99 / 96 / 97). Gateway 99% (gate 98). No gate raised (nothing rose 2 points).
+
+**Nothing further built:** the 16 Nov list is finished except its blocked parts, and the time went to the review and the checks.
+
+**For tomorrow's builder**
+1. The 16 Nov list has only blocked parts left, so take the first unblocked item under Next; say in your entry which and why.
+2. The other 13 changes of `case_deadline` in `scripts/mutate_legal_sql.py` (about an hour).
+3. A field edited while a save is still on its way, which then fails offline, is re-sent as it was when pressed (breaker's open risk).
+4. Development dependencies still need vitest 5 or a newer Stryker; shipped packages have no known advisory (breaker's scan). gitleaks still could not be installed.
+5. The Admin and call-record side panels have not been looked at in a screenshot.
+
+**Blocked:** item 18's other papers inside a copy (question 1 of session 153); each state's own form layout (needs the state); real models' download and scoring (deployment); more Maharashtra playbooks and the Hindi and Marathi word lists (a reviewer); duty shifts (the states' hours).
+
+**Decisions taken for Sumit:** tonight's are 81 to 83 below (82 widened by the reviewer's fix).
+
+**Questions for Sumit** (session 161): none new. Still unanswered, most important first:
+1. May the checked English translation go into the accused's copy at all (session 156)? Default: only when the officer ticks it.
+2. On a CrPC case, should court papers cite Evidence Act 65B(4) and IPC 228A instead of BSA 63(4) and BNS 72 (session 157)? Default: left as they are.
+3. Should the app print its other papers into each accused's copy (session 153)? Default: no.
+4. Your 16 Nov list is finished except blocked parts: what should be built next? Default: the first unblocked item under Next.
+Also still open: the question of session 151 and the two of session 150.
+
+### Tonight in short (4 to 5 Dec: sessions 159, 160 and 161)
+- Session 159 (21:05, builder): a refusal now shows inside the open side form and what was typed stays; the record of an accused's copy says whether the checked translations were in it (V81).
+- Session 160 (23:35, breaker): 7 faults fixed, the most serious: a second correction of an arrest could silently put the old punishment class back (it decides 60 or 90 days).
+- Session 161 (02:05, reviewer): 1 fault fixed: after a dropped network, dictated words could still be saved by the automatic re-send.
+- Tests: all 8 suites PASS; core and web coverage level or slightly up; no gate raised.
+- UI design pull requests waiting for Sumit's merge: #8 to #15. #15 (`ui/design-20261204`) contains all the earlier ones and merges cleanly with the working branch.
+
 ## Tonight 3 Dec 2026 (night of 3 to 4 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 156, started 21:05 IST)
@@ -417,6 +470,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 | 1 to 2 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 959 / 960 (1 runs only with a real model) | 477 / 477 | 564 / 564 | 70 / 70 | 99.15 / 98.22 | 99.98 / 98.09 | 99 | accused's copies (item 18 part) | 4 recent (session 150: 3, session 151: 1) |
 | 2 to 3 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 973 / 974 (1 runs only with a real model) | 483 / 483 | 578 / 578 | 70 / 70 | 99.27 / 98.41 | 99.98 / 98.15 | 99 | accused's copies: record of copies given (item 18 part) | 4 recent (sessions 150: 2, 151: 1, 153: 1) |
 | 3 to 4 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 981 / 982 (1 runs only with a real model) | 493 / 493 | 589 / 589 | 71 / 71 | 99.27 / 98.44 | 99.99 / 98.23 | 99 | accused's copies: checked translations of statements; CrPC headings (item 18 part) | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) |
+| 4 to 5 Dec | 83 / 83 | 77 / 77 | 270 / 270 | 1009 / 1010 (1 runs only with a real model) | 501 / 501 | 594 / 594 | 71 / 71 | 99.28 / 98.44 | 99.99 / 98.26 | 99 | accused's copies: side-form refusals, translations in the copy record (item 18 part) | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) |
+
+4 to 5 Dec against the night before: no drop (core line +0.01 and branch equal, web statements equal and branch +0.03, gateway equal; every suite has as many tests or more).
 
 3 to 4 Dec against the night before: no drop (core line equal and branch +0.03, web statements +0.01 and branch +0.08, gateway equal; every suite has as many tests or more).
 
@@ -521,7 +577,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 79. **A marking of translation words is kept as written and has no taking back of its own** (session 156, V80). A wrong one is undone by taking the request back and asking again. Reverse: add a withdrawal with a reason.
 80. **A statement not made in English with no checked translation also holds translations back** while words are asked to be left out of it (session 157; widens decision 78): its English words are not known either. Reverse: count only statements that have a checked translation (the officer would then not be told).
 81. **The record of a copy asks whether the checked translations were in it, and the officer must answer** (session 159, V81), only where one could be in a copy; nothing is chosen for them and the app infers nothing. Older records say nothing. Reverse: make the field optional or remove it from the form.
-82. **A field changed after the network dropped cancels the automatic re-send** (session 160): the officer presses Save again, so an older copy is never sent beside what is on the screen. Reverse: send the saved copy anyway and leave the edited form open.
+82. **A field changed after the network dropped cancels the automatic re-send** (session 160; since session 161 also when the app itself puts the words in, by dictation or a picked suggestion): the officer presses Save again, so nothing is sent while the officer is still changing it. Reverse: send the saved copy anyway and leave the edited form open.
 83. **"Ask the case file" refuses questions asking for an opinion ("who do you think", "in your opinion", "आपकी राय", "तुमच्या मते") and requests to rate a person** (session 160). Reverse: remove those phrases from `askFile.ts` and the gateway's `REFUSED_QUESTIONS` (they must stay the same).
 
 ## UI design

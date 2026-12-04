@@ -62,4 +62,6 @@ The gate fails the build below the number. When coverage rises by 2 points or mo
    - V79 (the record of the accused's copies; 3 Dec, session 155): `mutate_trigger_sql.py`'s changes of V79 only, run against `test_accused_copy_given.py` alone: 43 of 43 noticed.
    - Keep-as-written rules of V64 to V78 (3 Dec, session 155): the same script's 187 changes of those migrations, each run against the database tests that name the migration's tables: 187 of 187 noticed. `mutate_legal_sql.py` was not run that night.
    - V80 (translation words marked for a request; 4 Dec, session 158): the same script's 13 changes of V80, run against `test_translation_exclusion.py` and `test_accused_copy_given.py`: 13 of 13 noticed. `mutate_legal_sql.py` was not run that night.
+   - V81 (whether the translations were in a copy; 5 Dec, session 161): the script's 3 changes of its trigger function, all database tests: 3 of 3 noticed.
+   - Legal numbers (5 Dec, session 161): `mutate_legal_sql.py` limited to the two functions changed since V56, `identity_protected_case` and `case_deadline` (23 changes); stopped for time after 10, all 10 noticed (the 8 of `identity_protected_case` and 2 of `case_deadline`). Left: the other 13 of `case_deadline`, about 5 minutes each.
 Until these exist, a session notes in PROGRESS.md what it checked by hand in a browser.
