@@ -40,6 +40,40 @@ Baseline on the branch (4095162): all 8 suites PASS.
 4. Other places where a refusal or a result lands behind an open side panel (a panel that is not `.record-form`, a status line outside the form).
 5. The warning "words asked to be left out on or after the day of this copy" against a record answered "with translations".
 
+### Breaker (session 160, started 23:35 IST)
+Baseline on the builder's head (423b556), run in a separate clean copy of the tree: all 8 suites PASS.
+
+**Attacked:** the builder's five points (`copy_may_hold_translations` against the copy, `translations` on `.../given`, `Form` offline and on the Admin screen, results behind or after an open side panel, the copy record's warning); edit forms that start from the record; the "Ask the case file" refusals with hidden characters and with questions asking for an opinion or a rating, in English, Hindi and Marathi; dependency and secret scans.
+
+**Broke and fixed** (7 problems; each had a failing test first)
+1. **A second correction of an arrest could silently put the old punishment class back** (older than tonight; it decides 60 or 90 days, BNSS 187(3)): the "Correct the remand, punishment or release" form kept the first value of its two drop-downs after a save, so correcting only the remand date sent the earlier class and way of release again. Test `after a saved correction the form starts again from the newest facts...` (`Arrests.test.tsx`).
+2. **The same on the closure report's ground** (`ClosureReport.test.tsx`) and
+3. **on the Admin screen's change account panel**: after a promotion, a later change of rank sent the old role, station or gender (`AdminPage.test.tsx`). Each such drop-down is now drawn anew when the record changes (`key`).
+4. **After a dropped network, the automatic re-send did not reset the form**: the side panel stayed open with everything typed (a new account's passwords included) and a Save button, inviting a second record. A change of a field after the failure was not sent, yet the note still promised it; and "online" arriving during a pressed save sent a second copy. Now the automatic send resets and closes like a pressed save; changing a field drops the waiting copy and its note (decision 82). 3 tests in `Forms.test.tsx`.
+5. **Two moments of signing**: the copy compared times with the signing's history line, the database (V79, V81) with the signed report's own time, written just before it. A translation checked in between could enter a copy while its record refused "yes". The paper now takes the report's own time. Test `oneMomentOfSigningRulesTheCopyAndItsRecordAlike`.
+6. **Call records:** with the analysis already shown, the line saying how many lines of a new file could not be read was erased at once by the refresh (`Cdr.test.tsx`).
+7. **"Ask the case file" refusals could be slipped past** (browser and gateway): invisible characters outside the old short list (U+034F, direction marks, variation selectors, tags), "Who do you think committed it?", "In your opinion...", the Hindi and Marathi "in your opinion", "Rate the witness", "Rate W1 out of 10". All of Unicode's default ignorable characters are now removed before matching (the two lists were checked to be the same 4,174 code points) and the phrases are refused (decision 83). Tests in `askFile.test.ts` and `test_gateway.py`.
+
+Also tightened: taking a record of a copy back as `wrong_translation` is refused (409) where the record holds no answer about translations (API only; the screen never offered it; 1 new text in 11 catalogs).
+
+**Held** (new permanent tests where there was none): `translations` missing, null, empty, "yes", a list or an object is 400 and nothing is kept; the same copy cannot be recorded twice with different answers; an accused through another case's address is 404. By reading: the case team check on all the copy routes, V81's trigger, the "asked after this copy" warning for a record answered yes, the Admin role and station checks still refusing before anything is sent.
+
+**Scans:** `npm audit` shipped packages 0; development only (vitest, vite, tinypool, minimatch, zod and Stryker among the high and critical) need vitest 5 or a newer Stryker, not changed. `pip-audit`: the gateway's packages clean; pytest 8.3.4 (development, PYSEC-2026-1845) as before. gitleaks could not be installed (no route to the Go module proxy); a pattern search for keys and private keys over the tree and tonight's commits found none.
+
+**Tests:** `scripts/test-all.sh` on the final code: all 8 PASS (a first final run stopped on a lint error of mine in the new character list, fixed, then run whole again). Web 1008 / 1009 (1 needs a real model), gateway 270, core 594. Core 99.28% lines / 98.44% branches (gates 98 / 96; `AccusedCopyController` and `FinalReportController` 100% / 100%). Web 99.98% statements / 98.25% branches / 99.49% functions (gates 99 / 96 / 97). Gateway 99% (gate 98). No gate raised.
+
+**Built on the item:** nothing beyond the fixes; item 18's rest waits for question 1 of session 153 and the states' form layouts.
+
+**Skipped / not checked:** no new screenshot (no layout change; the browser suite passes); the new Hindi and Marathi phrases and the new text in the other languages are drafts; mutation runs not run.
+
+**Open risks:** the refusals are word lists, so another wording can still pass them (spaces or dots inside a word, "कौन सही है"); a field edited while a send is in flight which then fails offline is re-sent as it was when pressed; the arrest, closure and account history may already hold a value put back by faults 1 to 3 in any installation that ran the earlier screens (the correction lines show each value and who saved it).
+
+**For the reviewer**
+1. `Forms.tsx`: the changed offline rule (decision 82), since every shared form uses it.
+2. Any other edit form whose drop-down starts from a record (I changed Arrests, Closure report, Admin).
+3. The new refusal phrases: whether any refuses an ordinary question about a file.
+4. `FinalReportController.paper` `signed_at`.
+
 ## Tonight 3 Dec 2026 (night of 3 to 4 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 156, started 21:05 IST)
@@ -487,6 +521,8 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 79. **A marking of translation words is kept as written and has no taking back of its own** (session 156, V80). A wrong one is undone by taking the request back and asking again. Reverse: add a withdrawal with a reason.
 80. **A statement not made in English with no checked translation also holds translations back** while words are asked to be left out of it (session 157; widens decision 78): its English words are not known either. Reverse: count only statements that have a checked translation (the officer would then not be told).
 81. **The record of a copy asks whether the checked translations were in it, and the officer must answer** (session 159, V81), only where one could be in a copy; nothing is chosen for them and the app infers nothing. Older records say nothing. Reverse: make the field optional or remove it from the form.
+82. **A field changed after the network dropped cancels the automatic re-send** (session 160): the officer presses Save again, so an older copy is never sent beside what is on the screen. Reverse: send the saved copy anyway and leave the edited form open.
+83. **"Ask the case file" refuses questions asking for an opinion ("who do you think", "in your opinion", "आपकी राय", "तुमच्या मते") and requests to rate a person** (session 160). Reverse: remove those phrases from `askFile.ts` and the gateway's `REFUSED_QUESTIONS` (they must stay the same).
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
@@ -641,7 +677,6 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
-In progress: item 18 left-over, the breaker on session 159 (session 160, started 23:35 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
