@@ -98,11 +98,12 @@ export default function AdminPage() {
               {a.id !== currentSession()?.user.id && (
                 <Form inline title={<>{t('admin.colChange')}<span className="visually-hidden"> {a.full_name}</span></>} button={t('admin.changeWho', { name: a.full_name })}
                   submit={(f) => changeAccount(a, f)} onSaved={(r) => saved(String(r))}>
-                    <label>{t('admin.newRoleFor', { name: a.full_name })} <select name="role" defaultValue={a.role}>{roleOptions}</select></label>
+                    {/* the keys: a select keeps its first default for good, so it is drawn anew when the account changes */}
+                    <label>{t('admin.newRoleFor', { name: a.full_name })} <select key={a.role} name="role" defaultValue={a.role}>{roleOptions}</select></label>
                     <label>{t('admin.rank')} <input name="rank" required maxLength={60} defaultValue={a.rank} /></label>
-                    <label>{t('common.policeStation')} <select name="station" defaultValue={a.station_id ?? ''}><option value="">{t('admin.noneOption')}</option>
+                    <label>{t('common.policeStation')} <select key={a.station_id} name="station" defaultValue={a.station_id ?? ''}><option value="">{t('admin.noneOption')}</option>
                       {stations.map((s) => <option key={s.id} value={s.id}>{s.name}, {s.district} ({s.state_code})</option>)}</select></label>
-                    <label>{t('admin.gender')} <select name="gender" defaultValue={a.gender ?? ''}><option value="">{t('admin.noneOption')}</option>
+                    <label>{t('admin.gender')} <select key={a.gender} name="gender" defaultValue={a.gender ?? ''}><option value="">{t('admin.noneOption')}</option>
                       {['female', 'male', 'other'].map((g) => <option key={g} value={g}>{t.code('adminGender', g)}</option>)}</select></label>
                     <label>{t('admin.changeReason')} <input name="reason" minLength={10} maxLength={2000} required /></label>
                 </Form>)}

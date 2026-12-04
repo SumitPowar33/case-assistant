@@ -51,7 +51,7 @@ export default function ClosureReport({ firId, version, onSaved }: { firId: stri
             <label>{t('common.filedOn')} <input name="filed" type="date" required defaultValue={c.filed_on} /></label>
             <label>{t('common.court')} <input name="court" required maxLength={200} defaultValue={c.court} /></label>
             <label>{t('closure.number')} <input name="no" required maxLength={60} defaultValue={c.report_no} /></label>
-            <label>{t('closure.ground')} <select name="ground" defaultValue={c.ground}>{grounds}</select></label>
+            <label>{t('closure.ground')} <select key={c.ground} name="ground" defaultValue={c.ground}>{grounds}</select></label>
             <label>{t('closure.reason')} <textarea name="reason" required minLength={10} maxLength={2000} defaultValue={c.reason} /></label>
             <label>{t('closure.informedOn')} <input name="informed" type="date" defaultValue={c.informant_informed_on ?? ''} /></label>
             <label>{t('common.whyCorrect')} <input name="why" required minLength={10} /></label>

@@ -297,3 +297,26 @@ test('a refusal of a side form is shown inside it, which covers the page, and wh
   fireEvent.submit(add)
   expect((await within(add).findByRole('alert')).textContent).toBe('The two passwords are not the same.')
 })
+
+test('after a saved change the panel starts from the account as it now is, so the next change cannot put the old role back', async () => {
+  const writes = stub({ status: 200, body: { changed: 'role', firsAsIo: 0 } })
+  const before = accounts[1]
+  try {
+    render(<AdminPage />)
+    const panel = (await screen.findByRole('button', { name: 'Change SI Fictional' })).closest('details')!
+    const field = (label: string | RegExp) => within(panel).getByLabelText(label) as HTMLSelectElement
+    const save = (why: string) => {
+      type('Reason (for example the transfer order)', why, within(panel))
+      fireEvent.click(within(panel).getByRole('button', { name: 'Change SI Fictional' }))
+    }
+    fireEvent.change(field('New role for SI Fictional'), { target: { value: 'sho' } })
+    accounts[1] = { ...before, role: 'sho' }
+    save('Fictional promotion to station head')
+    await screen.findByText('Station House Officer', { selector: 'td' })
+    await vi.waitFor(() => expect(field('New role for SI Fictional').value).toBe('sho'))
+    type('Rank', 'PI', within(panel))
+    save('Fictional rank correction after promotion')
+    await vi.waitFor(() => expect(writes).toHaveLength(2))
+    expect(writes[1].body).toMatchObject({ role: 'sho', rank: 'PI' })
+  } finally { accounts[1] = before }
+})

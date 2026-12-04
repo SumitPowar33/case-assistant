@@ -303,3 +303,29 @@ test('the arrest memo is shown as a court-format paper for one arrest only and p
   expect(within(second).getAllByRole('listitem')).toHaveLength(3)
   expect(within(second).queryByText(/Arrested by/)).toBeNull()
 })
+
+test('after a saved correction the form starts again from the newest facts, so a second correction cannot put the old class back', async () => {
+  const lists: Record<string, unknown> = { '/firs/f1/arrests': [
+    { ...base, id: 'a1', first_remand_on: '2026-09-12', chargesheet_last_day: '2026-11-10', released_on: '2026-09-20', release_basis: 'bail', corrected: false }] }
+  const writes = stub(lists)
+  const view = render(<Arrests firId="f1" people={people} version={0} onSaved={() => {}} />)
+  const form = (await screen.findByText('Correct the remand, punishment or release')).closest('details')!
+  const field = (label: RegExp) => within(form).getByLabelText(label) as HTMLSelectElement
+  const save = () => fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
+  fireEvent.change(field(/Highest punishment/), { target: { value: 'life' } })
+  fireEvent.change(field(/How released/), { target: { value: 'default_bail' } })
+  type(/Why this is being corrected/, 'the section carries life imprisonment', within(form))
+  lists['/firs/f1/arrests'] = [{ ...base, id: 'a1', max_punishment: 'life', first_remand_on: '2026-09-12', chargesheet_last_day: '2026-12-10',
+    released_on: '2026-09-20', release_basis: 'default_bail', corrected: true }]
+  save()
+  await vi.waitFor(() => expect(writes).toHaveLength(1))
+  view.rerender(<Arrests firId="f1" people={people} version={1} onSaved={() => {}} />)
+  await screen.findByText('2026-12-10')
+  expect(field(/Highest punishment/).value).toBe('life')
+  expect(field(/How released/).value).toBe('default_bail')
+  type(/Date of first remand/, '2026-09-13', within(form))
+  type(/Why this is being corrected/, 'remand order shows the 13th', within(form))
+  save()
+  await vi.waitFor(() => expect(writes).toHaveLength(2))
+  expect(writes[1].body).toMatchObject({ firstRemandOn: '2026-09-13', maxPunishment: 'life', releaseBasis: 'default_bail' })
+})
