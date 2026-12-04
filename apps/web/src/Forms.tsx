@@ -6,6 +6,9 @@ import { istIso, parseSections, text } from './formats'
 import { useT } from './i18n'
 import { LANGUAGE_NAMES } from './statementTranslate'
 
+const fieldValues = (form: HTMLFormElement) =>
+  JSON.stringify(Array.from(form.querySelectorAll<HTMLInputElement>('input, select, textarea'), (f) => [f.value, f.checked]))
+
 export function Form({ title, button, inline, submit, onSaved, children }: {
   title: ReactNode; button?: string; inline?: boolean; submit: (f: FormData) => Promise<unknown>; onSaved: (result: unknown) => void; children: ReactNode
 }) {
@@ -15,7 +18,7 @@ export function Form({ title, button, inline, submit, onSaved, children }: {
   // A dropped network (fetch throws a TypeError before any answer): the typed values stay in the page, nothing goes to the
   // phone's storage, and the form is sent once more when the browser says the network is back (decision 1 of 2 Nov 2026).
   // Only while the fields stay as sent: a change or a pressed save drops the waiting copy, so it is never sent beside them.
-  const waiting = useRef<{ data: FormData; form: HTMLFormElement } | null>(null)
+  const waiting = useRef<{ data: FormData; form: HTMLFormElement; shown: string } | null>(null)
   const submitRef = useRef(submit)
   submitRef.current = submit
   async function attempt(data: FormData, form: HTMLFormElement) {
@@ -26,12 +29,14 @@ export function Form({ title, button, inline, submit, onSaved, children }: {
       form.reset()   // App.tsx closes the open panel on this
       onSaved(result)
     } catch (err) {
-      if (err instanceof TypeError) { waiting.current = { data, form }; setError(t('form.offline')) }
+      if (err instanceof TypeError) { waiting.current = { data, form, shown: fieldValues(form) }; setError(t('form.offline')) }
       else setError((err as Error).message)
     }
     setBusy(false)
   }
   useEffect(() => {
+    // dictation and a picked suggestion put words in without the field's change event; the redraw shows them
+    if (waiting.current && fieldValues(waiting.current.form) !== waiting.current.shown) changed()
     const again = () => { if (waiting.current) void attempt(waiting.current.data, waiting.current.form) }
     window.addEventListener('online', again)
     return () => window.removeEventListener('online', again)

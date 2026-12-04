@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { useState } from 'react'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { AddEvidenceForm, AddPersonForm, NewFirForm } from './Forms'
+import { AddEvidenceForm, AddPersonForm, Form, NewFirForm } from './Forms'
+import TypingField from './TypingField'
 import { istIso, parseSections } from './formats'
-import { setSession } from './api'
+import { send, setSession } from './api'
 import { ScreenLangContext } from './i18n'
 
 const io = { id: 'u1', username: 'si.fictional', full_name: 'SI Fictional', rank: 'SI', role: 'io', station_id: 's1', permissions: ['fir.register', 'case.lead'], case_scope: 'none' as const }
@@ -295,4 +297,27 @@ test('"online" arriving while a pressed save is on its way sends nothing a secon
   expect(net.sent).toHaveLength(1)
   answer()
   await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+})
+
+/** A form with a field the app fills itself (dictation, a picked suggestion): its value changes without the field's own event. */
+function Dictated({ saved }: { saved: () => void }) {
+  const [words, setWords] = useState('first words')
+  return (<>
+    <button type="button" onClick={() => setWords('first words and more')}>dictate</button>
+    <Form title="Record" submit={() => send('/x', 'POST', { words })} onSaved={saved}><TypingField label="Words" value={words} onChange={setWords} /></Form>
+  </>)
+}
+
+test('words the app itself puts into a field after the network dropped cancel the automatic send too', async () => {
+  const net = flaky()
+  const saved = vi.fn()
+  render(<Dictated saved={saved} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('alert')
+  net.down = false
+  fireEvent.click(screen.getByRole('button', { name: 'dictate' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  window.dispatchEvent(new Event('online'))
+  await Promise.resolve()
+  expect(net.sent).toHaveLength(0)
 })
