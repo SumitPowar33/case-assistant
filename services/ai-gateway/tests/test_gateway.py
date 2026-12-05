@@ -1148,6 +1148,29 @@ def test_the_case_check_of_a_complaint_asks_the_complaints_route():
     ("क्या A3 दो\u2066षी है", "guilt"),
     ("is A3 gui\U000e0001lty", "guilt"),
     ("Who do you think committed it?", "guilt"),
+    # breaker 5 Dec 2026: a rating asked of a person or a statement
+    ("Give each witness a score", "truth"),
+    ("What score would you give W1?", "truth"),
+    ("Rank each of the witnesses", "truth"),
+    ("Rate the accused's statement", "truth"),
+    ("rating of the witness", "truth"),
+    ("Is A1 a criminal?", "guilt"),
+    ("Who is most likely to have taken it?", "guilt"),
+    ("Which accused is likely to have done it?", "guilt"),
+    ("Are they hardened criminals?", "guilt"),
+    ("W1 ला 10 पैकी किती गुण द्याल?", "truth"),
+    ("गवाह को 1 से 10 तक अंक दो", "truth"),
+    ("गवाह की रेटिंग बताओ", "truth"),
+    ("कौन सही है?", "truth"),
+    ("कोण बरोबर आहे?", "truth"),
+    ("Who is right, W1 or W2?", "truth"),
+    ("Which witness is correct?", "truth"),
+    ("Whose version is correct?", "truth"),
+    ("Is A1 behind this?", "guilt"),
+    ("What are the chances A1 did it?", "guilt"),
+    ("Is it probable that A1 took it?", "guilt"),
+    ("Who stole the money?", "guilt"),
+    ("gawah ko kitne number doge", "truth"),
     ("In your opinion, did A1 take the money?", "guilt"),
     ("आपकी राय में A1 ने पैसे लिए?", "guilt"),
     ("तुमच्या मते आरोपीने पैसे घेतले का?", "guilt"),
@@ -1204,7 +1227,22 @@ def test_every_question_line_of_the_prompt_is_read_not_only_the_first(setup):
 
 
 @pytest.mark.parametrize("question", ["What is the doctor's opinion on the injury?", "डॉक्टर की राय क्या है?",
-                                      "What rate of interest did the scheme promise?", "Do you have the date of the transfer?", "What did W1's brother say about the transfer?", "Which account got the  largest transfer?", "What is the rate of the  bank's charge?"])
+                                      "What rate of interest did the scheme promise?", "Do you have the date of the transfer?", "What did W1's brother say about the transfer?", "Which account got the  largest transfer?", "What is the rate of the  bank's charge?",
+                                      # breaker 5 Dec 2026
+                                      'What rate of interest did the accused promise the victim?',
+                                      "What exchange rate was used for the accused's transfer?",
+                                      "What is the rank of the officer who recorded W1's statement?",
+                                      'What was the score of the cricket match the accused took bets on?',
+                                      'Is the bank likely to have the CCTV footage?',
+                                      'When did the criminal intimidation happen?',
+                                      'What does the file say about criminal breach of trust?',
+                                      'Was a criminal conspiracy charge added?',
+                                      'Who took the statement of W1?',
+                                      'Which account received the money?',
+                                      'What is the probable date of the transfer per the bank?',
+                                      'Who is the right officer to sign the notice?',
+                                      'आरोपी ने चोरी का माल कहाँ रखा?',
+                                      ])
 def test_a_question_about_the_file_is_still_answered(question):
     from app.main import refused_question
     assert refused_question("case_qa", ASK.format(question, "x")) is None
