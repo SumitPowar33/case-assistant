@@ -166,6 +166,32 @@ class ReadinessApiTest {
         report().andExpect(jsonPath("$.gaps[?(@.key=='" + key + "')]").isEmpty());
     }
 
+    @Test
+    void aLabOrMedicalReportNotYetReceivedIsAGapUntilItComesOrIsAcceptedWithAReason() throws Exception {
+        String url = "/api/firs/" + fir + "/expert-requests";
+        String lab = com.jayway.jsonpath.JsonPath.read(call(post(url), io, "{\"kind\":\"forensic\",\"subject\":\"Fictional phone extraction\",\"sentTo\":\"Fictional Lab\",\"date\":\"2026-10-03\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        String medical = com.jayway.jsonpath.JsonPath.read(call(post(url), io, "{\"kind\":\"medical\",\"subject\":\"Fictional injury report\",\"sentTo\":\"Fictional Hospital\",\"date\":\"2026-10-04\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        // a gap of the file with or without a playbook: the final report waits for the report or a written reason
+        report().andExpect(jsonPath("$.openGaps").value(2))
+                .andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')].severity").value("high"))
+                .andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')].text").value(Matchers.hasItem(Matchers.allOf(
+                        Matchers.containsString("forensic report"), Matchers.containsString("03 Oct 2026"), Matchers.not(Matchers.containsString("Fictional Lab"))))))
+                .andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + medical + "')].text").value(Matchers.hasItem(Matchers.containsString("medical report"))));
+        call(put("/api/firs/" + fir + "/playbook"), io, "{\"playbookId\":\"cyber-fraud\"}");
+        report().andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')]").isNotEmpty());
+        // a step that is not the report keeps the gap; the report closes it
+        call(post(url + "/" + lab + "/steps"), io, "{\"status\":\"at_lab\",\"date\":\"2026-10-05\"}").andExpect(status().isCreated());
+        report().andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')]").isNotEmpty());
+        call(post(url + "/" + lab + "/steps"), io, "{\"status\":\"report_received\",\"date\":\"2026-10-20\"}").andExpect(status().isCreated());
+        report().andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')]").isEmpty());
+        // the report may follow with a further report (BNSS 193(9)): the officer may accept the gap in writing
+        call(post("/api/firs/" + fir + "/readiness/overrides"), io, "{\"gapKey\":\"expert-report:%s\",\"reason\":\"Hospital report to follow under 193(9)\"}".formatted(medical))
+                .andExpect(status().isCreated());
+        report().andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + medical + "')].override.reason").value(Matchers.hasItem("Hospital report to follow under 193(9)")));
+    }
+
     UUID person(String role, String label) {
         return db.sql("insert into person (fir_id, role, label, full_name) values (?,?,?,?) returning id")
                 .params(fir, role, label, "Fictional " + label).query(UUID.class).single();

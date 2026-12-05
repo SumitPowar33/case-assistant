@@ -8,7 +8,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 const row = (over: object) => ({
   id: 'f1', fir_no: 7, fir_year: 2026, sections: 'BNS 318(4)', io_name: 'SI Fictional Asha', io_rank: 'SI',
-  deadline_kind: 'chargesheet_custody', due_on: '2026-11-11', days_left: 7, open_gaps: 0, report_status: null, can_decide: false, ...over,
+  deadline_kind: 'chargesheet_custody', due_on: '2026-11-11', days_left: 7, open_gaps: 0, reports_awaited: 0, report_status: null, can_decide: false, ...over,
 })
 
 function stub(status: number, body: unknown) {
@@ -17,10 +17,10 @@ function stub(status: number, body: unknown) {
 
 test('lists the cases by deadline with the IO, open gaps and the state of the final report, linked to the report', async () => {
   stub(200, {
-    waiting_approval: 1, due_in_21_days: 2,
+    waiting_approval: 1, due_in_21_days: 2, reports_awaited_cases: 1,
     io_left: [],
     cases: [
-      row({ open_gaps: 3, report_status: 'submitted', can_decide: true }),
+      row({ open_gaps: 3, reports_awaited: 2, report_status: 'submitted', can_decide: true }),
       row({ id: 'f2', fir_no: 8, io_name: null, io_rank: null, deadline_kind: 'notice_reply:Fictional Bank', days_left: -2, open_gaps: 0, report_status: 'returned' }),
       row({ id: 'f3', fir_no: 9, deadline_kind: null, due_on: null, days_left: null, report_status: 'weird' }),
       row({ id: 'f4', fir_no: 10, days_left: 0 }),
@@ -45,10 +45,14 @@ test('lists the cases by deadline with the IO, open gaps and the state of the fi
   expect(rows[4].textContent).toContain('Not started')
   expect(screen.getByText('1 waiting for your decision')).toBeTruthy()
   expect(screen.getByText('2 due within 21 days')).toBeTruthy()
+  // lab or hospital reports awaited with the final report due within 15 days: the SHO is told on the row and in the counts
+  expect(within(rows[1]).getByText('2 lab or hospital report(s) awaited; the final report is due within 15 days')).toBeTruthy()
+  expect(rows[2].textContent).not.toContain('report(s) awaited')
+  expect(screen.getByText('1 with a lab or hospital report awaited and the final report due within 15 days')).toBeTruthy()
 })
 
 test('an empty queue says so', async () => {
-  stub(200, { waiting_approval: 0, due_in_21_days: 0, cases: [], io_left: [] })
+  stub(200, { waiting_approval: 0, due_in_21_days: 0, reports_awaited_cases: 0, cases: [], io_left: [] })
   render(<Supervisor />)
   expect(await screen.findByText('No open cases.')).toBeTruthy()
   expect(screen.queryByRole('table')).toBeNull()
@@ -84,7 +88,7 @@ test('the cases whose IO has left the station are listed with where the IO went 
 })
 
 test('no section for IOs who left when there are none', async () => {
-  stub(200, { waiting_approval: 0, due_in_21_days: 0, cases: [], io_left: [] })
+  stub(200, { waiting_approval: 0, due_in_21_days: 0, reports_awaited_cases: 0, cases: [], io_left: [] })
   render(<Supervisor />)
   await screen.findByText('No open cases.')
   expect(screen.queryByText('Cases whose IO has left the station')).toBeNull()

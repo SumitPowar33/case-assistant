@@ -107,6 +107,32 @@ class ExpertRequestApiTest {
         mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[?(@.id=='" + late + "')].status").value("sent"));
     }
 
+    ResultActions policy(String who, int days) throws Exception {
+        return mvc.perform(post("/api/policy-settings").header("Authorization", who).contentType(MediaType.APPLICATION_JSON).content(
+                "{\"level\":\"station\",\"stateCode\":\"IN\",\"stationId\":\"" + station + "\",\"key\":\"expert_reminder_days\",\"value\":" + days
+                        + ",\"reason\":\"Fictional station order 12\"}"));
+    }
+
+    @Test
+    void aStationMayAskForTheReminderEarlierButNotLaterAndEachRequestFollowsItsOwnStation() throws Exception {
+        UUID thirty = send(io, fir, "forensic", 30), ten = send(io, fir, "forensic", 10), nine = send(io, fir, "medical", 9);
+        UUID far = send(otherIo, otherFir, "forensic", 10);
+        mvc.perform(get("/api/expert-requests").header("Authorization", io))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + thirty + "')].reminder_due").value(true))      // the 30th day is the first day due
+                .andExpect(jsonPath("$.requests[?(@.id=='" + ten + "')].reminder_due").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + ten + "')].reminder_days").value(30));
+        policy(sho, 31).andExpect(status().isBadRequest());   // a unit may only choose fewer days than the national 30
+        policy(io, 10).andExpect(status().isForbidden());
+        policy(sho, 10).andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.counts.reminder_due").value(2))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + ten + "')].reminder_due").value(true))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + nine + "')].reminder_due").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + ten + "')].reminder_days").value(10));
+        mvc.perform(get("/api/expert-requests").header("Authorization", otherIo))   // another station keeps the national 30 days
+                .andExpect(jsonPath("$.requests[?(@.id=='" + far + "')].reminder_due").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + far + "')].reminder_days").value(30));
+    }
+
     @Test
     void refusalsAreFriendly400sAnd403sAnd404s() throws Exception {
         UUID e = item(otherFir, "F-01", "physical");

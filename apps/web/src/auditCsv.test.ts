@@ -100,7 +100,8 @@ test('the notes of a file are its own lines, and an entry that is no accepted ga
 })
 
 test('each gap about one record keeps its stored key beside the name when the record is gone', () => {
-  for (const key of ['second-link:p9', 'notice-certificate:n1', 'section-report:BNS 66', 'pocso-step:medical'])
+  for (const key of ['second-link:p9', 'notice-certificate:n1', 'expert-report:r1', 'section-report:BNS 66', 'pocso-step:medical'])
     expect(gapName('en', key, null)).toMatch(new RegExp(`\\(${key}\\)$`))
+  expect(gapName('en', 'expert-report:r1', '5 Oct 2026')).toBe('Lab or hospital report not received, asked for on: 5 Oct 2026')
   expect(gapName('mr', 'protected_read', null)).toBe('protected_read')
 })

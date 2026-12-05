@@ -18,7 +18,7 @@ export function csvCell(value: string): string {
 export const courtTime = (iso: string) => new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 19).replace('T', ' ') + ' IST'
 
 /** The gaps that are about one record or step; without what they were about, the stored key is shown beside their name. */
-const ABOUT_ONE = ['ingredient', 'second-link', 'certificate', 'notice-certificate', 'section-report', 'pocso-step']
+const ABOUT_ONE = ['ingredient', 'second-link', 'certificate', 'notice-certificate', 'expert-report', 'section-report', 'pocso-step']
 
 /** An accepted readiness gap in words: the kind of its stored key ("certificate:<id>") and what the server says it was
  *  about (a label, a day, a section, a POCSO step, an ingredient). A kind no catalog knows shows its key. */

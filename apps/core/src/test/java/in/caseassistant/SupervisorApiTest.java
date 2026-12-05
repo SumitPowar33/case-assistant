@@ -90,6 +90,34 @@ class SupervisorApiTest {
                 .andExpect(jsonPath("$.waiting_approval").value(0));
     }
 
+    /** An FIR with one accused remanded {@code remandDaysAgo} days ago (an offence under 10 years: 60 days, BNSS 187(3)) and an open lab request. */
+    UUID remanded(int remandDaysAgo) {
+        UUID f = fir(station, ioId, remandDaysAgo + 1);
+        UUID a = db.sql("insert into person (fir_id, role, label, full_name) values (?, 'accused', 'A1', 'Fictional Accused') returning id").param(f).query(UUID.class).single();
+        db.sql("""
+                insert into arrest (person_id, arrested_at, place, grounds, informed_name, arresting_officer, max_punishment, first_remand_on, remand_recorded_by, remand_recorded_at)
+                values (?, now() - make_interval(days => ?), 'Fictional place', array['Fictional ground'], 'Fictional relative', ?, 'less_than_10_years',
+                        ist_date(now()) - ?, ?, now() - make_interval(days => ?))""").params(a, remandDaysAgo, ioId, remandDaysAgo, ioId, remandDaysAgo).update();
+        db.sql("insert into expert_request (fir_id, kind, subject, sent_to, sent_on, recorded_by) values (?, 'forensic', 'Fictional extraction', 'Fictional Lab', ist_date(now()) - ?, ?)")
+                .params(f, remandDaysAgo, ioId).update();
+        return f;
+    }
+
+    @Test
+    void aCaseWhoseFinalReportIsDueWithinFifteenDaysWhileALabReportIsAwaitedIsMarked() throws Exception {
+        UUID tight = remanded(44), roomy = remanded(43);   // the 60 days (the remand day is the first) end in 15 and in 16 days
+        UUID done = db.sql("insert into expert_request (fir_id, kind, subject, sent_to, sent_on, recorded_by) values (?, 'medical', 'Fictional report', 'Fictional Hospital', ist_date(now()) - 40, ?) returning id")
+                .params(tight, ioId).query(UUID.class).single();
+        db.sql("insert into expert_request_step (request_id, fir_id, status, on_date, recorded_by) values (?, ?, 'report_received', ist_date(now()) - 1, ?)").params(done, tight, ioId).update();
+        call(get("/api/supervisor"), sho, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.cases[?(@.id=='" + tight + "')].days_left").value(15))
+                .andExpect(jsonPath("$.cases[?(@.id=='" + tight + "')].reports_awaited").value(1))   // the received one does not count
+                .andExpect(jsonPath("$.cases[?(@.id=='" + roomy + "')].days_left").value(16))
+                .andExpect(jsonPath("$.cases[?(@.id=='" + roomy + "')].reports_awaited").value(0))
+                .andExpect(jsonPath("$.cases[?(@.id=='" + soon + "')].reports_awaited").value(0))   // a victim update is no final report
+                .andExpect(jsonPath("$.reports_awaited_cases").value(1));
+    }
+
     @Test
     void theQueueOffersNoDecisionOnAReportTheReaderSubmitted() throws Exception {
         String url = "/api/firs/" + soon + "/final-report";
