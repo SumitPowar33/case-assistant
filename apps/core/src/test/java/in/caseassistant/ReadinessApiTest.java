@@ -77,6 +77,13 @@ class ReadinessApiTest {
     }
 
     @Test
+    void evidenceCannotBeLinkedToAnIngredientBeforeAPlaybookIsChosen() throws Exception {   // reviewer 6 Dec 2026: an untested refusal
+        call(post("/api/firs/" + fir + "/readiness/links"), io, link("cheating", "deception", statement))
+                .andExpect(status().isUnprocessableEntity());
+        org.assertj.core.api.Assertions.assertThat(db.sql("select count(*) from ingredient_evidence").query(Long.class).single()).isZero();
+    }
+
+    @Test
     void chargesComeFromTheFirSectionsAndEveryIngredientNeedsEvidence() throws Exception {
         call(put("/api/firs/" + fir + "/playbook"), io, "{\"playbookId\":\"cyber-fraud\"}").andExpect(status().isNoContent());
         report().andExpect(jsonPath("$.playbook.status").value("draft"))
