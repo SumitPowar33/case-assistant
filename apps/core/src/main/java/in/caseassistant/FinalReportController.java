@@ -196,10 +196,11 @@ class FinalReportController {
                          case when waits then 'wait' else 'ok' end,
                          case when not waits then null when cast(:until as timestamptz) is null and status = 'reply_incomplete' then 'reply_incomplete'
                               when cast(:until as timestamptz) is not null and replied then 'reply_incomplete' else 'no_reply' end, issued_at
-                  -- for a copy, as the notice stood at the signing: a reply received later does not make it complete (weekly review 5 Dec 2026)
+                  -- for a copy, as the notice stood at the signing: a reply received later does not make it complete (weekly review 5 Dec 2026),
+                  -- nor one put on record later though dated before (V82, breaker 5 Dec 2026; greatest() passes over an older row's null)
                   from (select *, (status <> 'complete' or exists (select 1 from notice_reply r where r.notice_id = notice.id
-                                     and r.received_at > cast(:until as timestamptz))) and kind not in ('BNSS_35_3', 'BNSS_179', 'CrPC_41A', 'CrPC_160') as waits,
-                               exists (select 1 from notice_reply r where r.notice_id = notice.id and r.received_at <= cast(:until as timestamptz)) as replied
+                                     and greatest(r.received_at, r.recorded_at) > cast(:until as timestamptz))) and kind not in ('BNSS_35_3', 'BNSS_179', 'CrPC_41A', 'CrPC_160') as waits,
+                               exists (select 1 from notice_reply r where r.notice_id = notice.id and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz)) as replied
                         from notice where fir_id = :f and status in ('sent', 'reply_incomplete', 'complete')
                           and (cast(:until as timestamptz) is null or issued_at <= cast(:until as timestamptz))) n
                   union all
@@ -222,8 +223,8 @@ class FinalReportController {
                            bool_or(z.part = 'A') is true and bool_or(z.part = 'B') is true
                              and coalesce(bool_and(z.hash_algo = 'SHA256' and lower(z.hash_value) = e.sha256), false) is true as court_ready,
                            ist_date(max(z.signed_at)) as signed_on
-                    from certificate_63_4 z where z.item_id = e.id and (cast(:until as timestamptz) is null or z.signed_at <= cast(:until as timestamptz))
-                      and not exists (select 1 from certificate_63_4 n where n.supersedes = z.id and (cast(:until as timestamptz) is null or n.signed_at <= cast(:until as timestamptz)))) c
+                    from certificate_63_4 z where z.item_id = e.id and (cast(:until as timestamptz) is null or greatest(z.signed_at, z.recorded_at) <= cast(:until as timestamptz))
+                      and not exists (select 1 from certificate_63_4 n where n.supersedes = z.id and (cast(:until as timestamptz) is null or greatest(n.signed_at, n.recorded_at) <= cast(:until as timestamptz)))) c
                   where e.fir_id = :f and e.kind = 'electronic' and (cast(:until as timestamptz) is null or e.seized_at <= cast(:until as timestamptz))
                   union all
                   select 9, 'medical_report', null, null, null, 'missing', 'no_medical', null

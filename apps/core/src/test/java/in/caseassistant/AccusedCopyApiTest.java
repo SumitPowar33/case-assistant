@@ -529,6 +529,32 @@ class AccusedCopyApiTest {
     }
 
     @Test
+    void aReplyOrCertificatePutOnRecordAfterTheSignatureButDatedBeforeItStaysOutOfTheCopy() throws Exception {   // breaker 5 Dec 2026
+        UUID notice = db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,'BNSS_94','Fictional Bank', array['Fictional statement'], 'Fictional demand.', 'sent', ?, '2026-10-02T10:00:00Z') returning id""")
+                .params(fir, ioId).query(UUID.class).single();
+        UUID item = db.sql("""
+                insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo, sha256)
+                values (?,'1/E-01','Fictional phone','electronic','2026-10-02T10:00:00Z','Fictional memo',?) returning id""")
+                .params(fir, "a".repeat(64)).query(UUID.class).single();
+        String cert = "insert into certificate_63_4 (item_id, part, signer_name, device_type, hash_algo, hash_value, signed_at, place) values (?, ?, 'Fictional Signer', 'mobile phone', 'SHA256', ?, '2026-10-03T05:00Z', 'Fictional Station')";
+        db.sql(cert).params(item, "A", "a".repeat(64)).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io).get("enclosures");
+
+        // put on record after the signature, each dated days before it
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, '2026-10-04T10:00:00Z', 'email', '[]')").param(notice).update();
+        db.sql("update notice set status = 'complete' where id = ?").param(notice).update();
+        db.sql(cert).params(item, "B", "a".repeat(64)).update();
+
+        assertThat(read("/copies/" + accused, io).get("enclosures")).isEqualTo(before);
+        var lines = StreamSupport.stream(before.spliterator(), false).map(e -> e.get("kind").asText() + "|" + e.get("state").asText() + "|" + e.get("note").asText()).toList();
+        assertThat(lines).contains("notice|wait|no_reply", "certificate|missing|part_b");
+        assertThat(texts(read("/print", io).get("enclosures"), "state")).doesNotContain("wait", "missing");   // the court's paper: as it stands
+    }
+
+    @Test
     void theMissingMedicalReportLineIsAlsoAsAtTheSignature() throws Exception {
         sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
         String added = "insert into fir_section (fir_id, act, section, added_at, reason, chosen_by) values (?,'BNS','64', ?::timestamptz, 'Fictional reason.', ?)";
