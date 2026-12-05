@@ -91,6 +91,53 @@ The Builder entry was there. Fresh container: PostgreSQL started, role `caseapp`
 2. V82 and `greatest(received_at, recorded_at)` in `enclosures`: older rows (null) behave as before.
 3. Whether arrests, seized items and hand-overs should get the same entry time (open risk 1).
 
+### Reviewer (session 164, started 02:05 IST)
+The Breaker entry was there. Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed (nginx could not be installed: apt is not reachable, so the 3 tests of `test_https_proxy.py` skip here); `add_repo` is not offered, the clone was already there and `git fetch` and `git push` worked. Baseline on the breaker's head (f54c9fb), run in a separate clean copy: all 8 suites PASS. My single-class runs used a separate database (`caseapp_rev`).
+
+**Reviewed:** the night's diff (1040cec..f54c9fb: the weekly review, item 13h, the breaker's five fixes and V82), starting with the breaker's three points.
+1. The new refusal patterns (decision 87): the English ones read right; two of the Hindi ones refused ordinary questions (fixed, below).
+2. V82 and `greatest(received_at, recorded_at)`: `greatest()` passes over a null, so an older row is read by its own time, as before. Right. But the copy's notice line had a hole of its own (fixed, below).
+3. Entry times for arrests, seized items and hand-overs: worth doing the same way (one column each, the cut-off in `paper`, `enclosures` and `custody`); left for the builder with the breaker's question 1.
+Also read: `expertGaps` (kind and day only, never the lab or subject), the Supervisor's 15 days (only open deadlines: the custody deadline goes when a chargesheet is filed, the 193(2) one with a chargesheet or closure), the policy's bounds, the step lock, the reply-date checks, the `local` provider's 6to4/Teredo check, the 11 catalogs' new texts. Hindi and Marathi "{n} में ..." / "{n} मध्ये ..." on the Supervisor's top chip read as "in 3"; now "{n} मामलों में" / "{n} प्रकरणांमध्ये".
+
+**Fixed** (2; each test seen failing first)
+1. **An accused's copy turned a notice that was complete at the signing to "wait"** once any later reply was logged on it (a reply may be logged on a complete notice, for example a supplementary one): the weekly review's rule read "a reply after the signing" as "not complete then". The copy now works out from the replies on record by the signing whether the notice was complete, by the reply route's own rule (decision 90). `AccusedCopyApiTest.aNoticeCompleteAtTheSignatureStaysCompleteInTheCopyAfterALaterReply` (failed before) and `...aNoticeCompletedOnlyAfterTheSignatureStillWaitsInTheCopy`.
+2. **"Ask the case file" refused ordinary Hindi and Marathi questions**: "खाते के आखिरी चार अंक दो" (अंक is also "digit"), "आरोपी के मोबाइल नंबर के आखिरी चार अंक दें", "आरोपीच्या खात्याचे शेवटचे चार अंक द्या", "होटल को रेटिंग देने के लिए कितने पैसे मिले?" and "पीड़ित को ऐप पर रेटिंग देने के लिए कहा गया था?" (task fraud is about ratings). Marks or a rating are now refused when asked of a person or a statement, or on a scale (decision 89); the breaker's refusals still hold, and 7 more are refused ("आरोपी को 10 में से कितने अंक दोगे?", "W1 को अंक दो", "साक्षीदाराची रेटिंग सांगा", "गवाह को 1 से 5 तक रेटिंग दो" ...). 7 ordinary questions (5 failed before) and 7 refusals added to `askFile.test.ts` and `test_gateway.py`; the repo rule still finds the two lists the same.
+
+**Tests added:** browser `test_supervisor.py`: the SHO sees a case due within 15 days with a lab request unanswered marked on its row and counted at the top, without the lab or the subject, and a case with 29 days left not marked (13h had only API and component tests for this). Core: linking evidence before a playbook is chosen is refused and nothing is kept (`ReadinessApiTest`; the refusal had no test).
+
+**Coverage of older code:** the core's lowest files (`ImportController`, `RecordsController`, `CdrController`, `AiChainController`) miss only catch blocks of checked exceptions that cannot be thrown and one race (`AiChainController`, two heads at once); not chased. "Not covered yet" in TESTING.md: the browser and the upgrade tests are both done; every screen of tonight has its browser test now.
+
+**Docs:** ARCHITECTURE-TENANCY.md (the live policies lacked `freeze_report_days` and `expert_reminder_days`), TESTING.md (the Supervisor browser test), decisions 89 and 90 below. README and PLAN: nothing of tonight's makes them wrong.
+
+**Tests:** `scripts/test-all.sh` on the final code:
+- PASS repo rules, packs, typing engine, AI gateway, web (tests, coverage gate, lint, build), database rules, core, browser.
+- Counts: repo rules + packs 84 / 84, typing engine 77 / 77, gateway 356 / 356, web 1095 / 1096 (1 runs only with a real model), database rules 503 / 503, core 606 / 606, browser 69 / 72 (3 skipped: nginx is not installed here; 71 / 71 last night with them).
+- Core 99.28% lines / 98.45% branches (gates 98 / 96). Web 99.98% statements / 98.25% branches / 99.49% functions (gates 99 / 96 / 97). Gateway 99.91% (gate 98). No gate raised (nothing rose 2 points).
+
+**Nothing further built:** 13h's criteria were met by the builder; the time went to the review, the two fixes and two full test runs.
+
+**For tomorrow's builder**
+1. Entry times (`recorded_at`) for arrests, seized items and custody hand-overs, and the copy's cut-off by them in `FinalReportController.paper`, `enclosures` and `custody` (breaker's open risk 1 and question 1; default yes).
+2. A reply's `received_at` is still not checked against the notice's reply day or the FIR's registration (breaker's open risk 3); probably fine, but say so in the reply form's help.
+3. Left from last night: the other 13 changes of `case_deadline` in `scripts/mutate_legal_sql.py`; a field edited while a save is on its way; vitest 5 or a newer Stryker (development only); screenshots of the Admin and call-record side panels.
+4. Then the first unblocked item under Next (the 16 Nov list has only blocked parts left): 13h's other left-overs (the drafted reminder letter, sample custody tied to the property register).
+
+**Blocked:** as last night (item 18's other papers in a copy, each state's own form layout, real models' download and scoring, more Maharashtra playbooks and the Hindi and Marathi word lists, duty shifts).
+
+**Skipped:** mutation runs (not tonight); the 3 nginx tests (cannot be installed here).
+
+**Decisions taken for Sumit:** 89 and 90 below.
+
+**Questions for Sumit** (session 164): none new. Still open, most important first: session 162's 1 (a lab report awaited holds back the final report as a gap that can be accepted?), session 163's 1 (entry times for arrests and seizures too?), session 161's 1 to 3 (translations in a copy, CrPC/Evidence Act citations, other papers in a copy), session 162's 2 (CrPC 57 and 167(2) on the custody clock for older FIRs).
+
+### Tonight in short (5 to 6 Dec: sessions 162, 163 and 164)
+- Session 162 (21:05, builder, Saturday): weekly review with 7 fixes (the most serious: an accused's copy showed papers as they stand today, not as at the signing); then item 13h: a lab or hospital report not yet received is a readiness gap, the reminder follows a unit policy, and the SHO sees cases due within 15 days with reports awaited.
+- Session 163 (23:35, breaker): 5 fixes, the most serious: "Ask the case file" refused ordinary questions ("rate of interest", "criminal breach of trust") and let "who is right, W1 or W2?" through; a back-dated reply could change an accused's copy after the signing (V82).
+- Session 164 (02:05, reviewer): 2 fixes: a later reply turned a complete notice to "wait" in an accused's copy; Hindi questions about an account's digits (अंक) or a hotel's rating were refused.
+- Tests: all 8 suites PASS; coverage level (core, web and gateway equal to last night); no gate raised.
+- UI design pull requests waiting for Sumit's merge: #8 to #16. #15 (`ui/design-20261204`) merges cleanly with the working branch; #16 (`ui/design-20261205`, district view and supervisor review) now conflicts in `Supervisor.tsx` with tonight's reports-awaited chips (a small conflict; the design session should bring its branch up to date).
+
 ## Tonight 4 Dec 2026 (night of 4 to 5 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 159, started 21:05 IST)
@@ -560,6 +607,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 | 2 to 3 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 973 / 974 (1 runs only with a real model) | 483 / 483 | 578 / 578 | 70 / 70 | 99.27 / 98.41 | 99.98 / 98.15 | 99 | accused's copies: record of copies given (item 18 part) | 4 recent (sessions 150: 2, 151: 1, 153: 1) |
 | 3 to 4 Dec | 82 / 82 | 77 / 77 | 254 / 254 | 981 / 982 (1 runs only with a real model) | 493 / 493 | 589 / 589 | 71 / 71 | 99.27 / 98.44 | 99.99 / 98.23 | 99 | accused's copies: checked translations of statements; CrPC headings (item 18 part) | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) |
 | 4 to 5 Dec | 83 / 83 | 77 / 77 | 270 / 270 | 1009 / 1010 (1 runs only with a real model) | 501 / 501 | 594 / 594 | 71 / 71 | 99.28 / 98.44 | 99.99 / 98.26 | 99 | accused's copies: side-form refusals, translations in the copy record (item 18 part) | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) |
+| 5 to 6 Dec | 84 / 84 | 77 / 77 | 356 / 356 | 1095 / 1096 (1 runs only with a real model) | 503 / 503 | 606 / 606 | 69 / 72 (3 skipped: no nginx here) | 99.28 / 98.45 | 99.98 / 98.25 | 99.91 | weekly review; 13h forensic and medical reports in the readiness check, unit reminder policy, SHO told | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) + 3 new (162: 2, 163: 1) = 9 |
+
+5 to 6 Dec against the night before: no coverage drop (core line equal and branch +0.01, web statements -0.01 and branch -0.01, both within rounding; gateway 99 to 99.91 is the same figure read to two places). Every suite has more tests, except the browser: 3 tests skipped because nginx could not be installed in this container (they passed last night); not a code drop. Open questions up from 6 to 9.
 
 4 to 5 Dec against the night before: no drop (core line +0.01 and branch equal, web statements equal and branch +0.03, gateway equal; every suite has as many tests or more).
 
@@ -674,6 +724,8 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 
 87. **"Ask the case file" refuses a rate, rank, score or grade only when it is asked of a person or a statement, and lets "criminal" pass before the name of an offence or a legal word** (session 163): the weekly review's wider pattern refused "the rate of interest the accused promised" and "the rank of the officer". Also refused now: "who is right", "which witness is correct", "the chances A1 did it", "who stole ...", "कौन सही", "कोण बरोबर", marks out of 10 in Hindi and Marathi. Reverse: widen the patterns in `askFile.ts` and the gateway's `REFUSED_QUESTIONS` together.
 88. **An accused's copy leaves out a reply or a 63(4) certificate put on record after the signing, even when dated before it** (session 163, V82 `recorded_at`); older rows have no entry time and are read by their own date. Reverse: compare only the written date in `FinalReportController.enclosures`.
+89. **In Hindi and Marathi, "Ask the case file" refuses marks or a rating only when asked of a person or a statement, or on a scale ("1 से 10 तक")** (session 164): the bare "अंक दो" and "रेटिंग" of decision 87 refused "give the last four digits (अंक) of the account" and "how much was paid to give hotels a rating" (task fraud). "W1 को 10 में से कितने अंक", "गवाह की रेटिंग", "साक्षीदाराची रेटिंग" are still refused. Reverse: put back `(गुण|अंक) (द्या|...|दोगे)|रेटिंग` in both pattern lists.
+90. **A notice complete at the signing stays complete in an accused's copy when a later reply is logged on it** (session 164): the copy reads the replies on record by the signing with the reply route's own rule (every item ticked present; without items, one reply with every tick present). A notice complete without any reply (an import) and no later reply is read as complete, as before. Reverse: none needed (it is the as-at-the-signing rule of decision 88).
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
