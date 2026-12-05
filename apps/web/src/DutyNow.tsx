@@ -14,7 +14,7 @@ export default function DutyNow({ station, beat = false }: { station: string; be
   if (!data?.now) return null
   const on = data.now.on_duty.filter((o) => !beat || o.post === 'beat' || o.post === 'patrol')
   return (
-    <section aria-labelledby="duty-now">
+    <section aria-labelledby="duty-now" className="panel">
       <h2 id="duty-now">{t(beat ? 'roster.nowBeat' : 'roster.now', { shift: t.code('roster.shift', data.now.shift) })}</h2>
       {on.length === 0 ? <p>{t(beat ? 'roster.nobodyBeat' : 'roster.nobody')}</p>
         : <ul className="plain">{on.map((o, i) => <li key={i}>{o.full_name} ({o.rank}): {t.code('roster.post', o.post ?? '')}</li>)}</ul>}

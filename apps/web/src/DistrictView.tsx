@@ -4,6 +4,8 @@ import { useT } from './i18n'
 import { byRisk, caseChip, stationChip, type AtRisk, type District } from './districtView'
 
 const CHIP_TEXT = { 'c-crit': 'chip.critical', 'c-warn': 'chip.action', 'c-info': 'chip.upcoming' } as const
+/** A count's cell: right-aligned figures; a nought quieter; a count that asks for action in its colour (always with its figure). */
+const num = (n: number, flag?: string) => `num${n === 0 ? ' zero' : flag ? ` ${flag}` : ''}`
 
 /**
  * The district view (plan section 10, screen 7): the stations of the officer's reach with their open cases by nearest
@@ -34,7 +36,7 @@ export default function DistrictView() {
       {data && (stations.length === 0 ? <p className="empty">{t('dist.empty')}</p> : (
         <>
           <h2>{t('dist.stations')}</h2>
-          <div className="table-scroll"><table className="cards">
+          <div className="table-scroll"><table className="cards stations">
             <caption className="visually-hidden">{t('dist.stations')}</caption>
             <thead><tr>{(['dist.colStation', 'dist.colOpen', 'dist.colOverdue', 'dist.colWeek', 'dist.colLater', 'dist.colNoIo', 'dist.colGaps'] as const)
               .map((k) => <th key={k} scope="col">{t(k)}</th>)}</tr></thead>
@@ -44,12 +46,12 @@ export default function DistrictView() {
                 <tr key={s.station_id}>
                   <td data-label={t('dist.colStation')}><strong>{s.station}</strong>
                     <div><span className={`chip ${c}`}>{t(CHIP_TEXT[c])}</span></div></td>
-                  <td data-label={t('dist.colOpen')}>{s.open_cases}</td>
-                  <td data-label={t('dist.colOverdue')}>{s.overdue}</td>
-                  <td data-label={t('dist.colWeek')}>{s.due_7}</td>
-                  <td data-label={t('dist.colLater')}>{s.due_later}</td>
-                  <td data-label={t('dist.colNoIo')}>{s.without_io}</td>
-                  <td data-label={t('dist.colGaps')}>{s.open_gaps > 0 ? t('dist.gaps', { gaps: s.open_gaps, cases: s.cases_with_gaps }) : t('sup.noGaps')}</td>
+                  <td data-label={t('dist.colOpen')} className={num(s.open_cases)}>{s.open_cases}</td>
+                  <td data-label={t('dist.colOverdue')} className={num(s.overdue, 'flag-crit')}>{s.overdue}</td>
+                  <td data-label={t('dist.colWeek')} className={num(s.due_7)}>{s.due_7}</td>
+                  <td data-label={t('dist.colLater')} className={num(s.due_later)}>{s.due_later}</td>
+                  <td data-label={t('dist.colNoIo')} className={num(s.without_io, 'flag-warn')}>{s.without_io}</td>
+                  <td data-label={t('dist.colGaps')} className="gap-count">{s.open_gaps > 0 ? <strong>{t('dist.gaps', { gaps: s.open_gaps, cases: s.cases_with_gaps })}</strong> : t('sup.noGaps')}</td>
                 </tr>
               )
             })}</tbody>
@@ -57,7 +59,7 @@ export default function DistrictView() {
           <h2>{t('dist.cases')}</h2>
           {data.truncated && <p className="note">{t('dist.truncated')}</p>}
           {cases.length === 0 ? <p className="empty">{t('dist.noCases')}</p> : (
-            <div className="table-scroll"><table className="cards">
+            <div className="table-scroll"><table className="cards at-risk">
               <caption className="visually-hidden">{t('dist.cases')}</caption>
               <thead><tr>{(['sup.colCase', 'dist.colStation', 'sup.colDeadline', 'sup.colGaps'] as const).map((k) => <th key={k} scope="col">{t(k)}</th>)}</tr></thead>
               <tbody>{cases.map((r) => {
@@ -67,8 +69,8 @@ export default function DistrictView() {
                     <td data-label={t('sup.colCase')}><a href={`#/firs/${r.fir_id}/readiness`}>{t('fir.title', { no: r.fir_no, year: r.fir_year })}</a>
                       <div><span className={`chip ${c}`}>{t(CHIP_TEXT[c])}</span></div></td>
                     <td data-label={t('dist.colStation')}>{r.station}</td>
-                    <td data-label={t('sup.colDeadline')}>{kind(r)}<div className="sub">{r.due_on} · {left(r.days_left)}</div></td>
-                    <td data-label={t('sup.colGaps')}>{r.open_gaps > 0 ? r.open_gaps : t('sup.noGaps')}</td>
+                    <td data-label={t('sup.colDeadline')}>{kind(r)}<div className={r.days_left < 0 ? 'sub late' : 'sub'}>{r.due_on} · {left(r.days_left)}</div></td>
+                    <td data-label={t('sup.colGaps')}>{r.open_gaps > 0 ? <span className="chip c-crit">{r.open_gaps}</span> : t('sup.noGaps')}</td>
                   </tr>
                 )
               })}</tbody>

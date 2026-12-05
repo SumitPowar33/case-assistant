@@ -29,14 +29,16 @@ export default function Supervisor() {
   const left = (n: number) => n < 0 ? t('dash.overdue', { n: -n }) : n === 0 ? t('dash.today') : t('dash.daysLeft', { n })
   return (
     <>
-      <h1>{t('sup.title')}</h1>
-      <p className="lede">{t('sup.intro')}</p>
-      <p>
+      <div className="page-head"><div>
+        <h1>{t('sup.title')}</h1>
+        <p className="lede">{t('sup.intro')}</p>
+      </div>
+      <p className="chips head-chips">
         <span className="chip c-info">{t('sup.waiting', { n: data.waiting_approval })}</span>{' '}
         <span className="chip c-warn">{t('sup.due', { n: data.due_in_21_days })}</span>
-      </p>
-      {data.cases.length === 0 ? <p>{t('sup.none')}</p> : (
-        <table className="cards">
+      </p></div>
+      {data.cases.length === 0 ? <p className="empty card">{t('sup.none')}</p> : (
+        <table className="cards review">
           <caption>{t('sup.caption')}</caption>
           <thead><tr>
             {(['Case', 'Offence', 'Io', 'Deadline', 'Gaps', 'Report'] as const).map((c) => <th key={c} scope="col">{t(`sup.col${c}`)}</th>)}
@@ -48,10 +50,10 @@ export default function Supervisor() {
               <td data-label={t('sup.colOffence')}>{r.sections}</td>
               <td data-label={t('sup.colIo')}>{r.io_name ? `${r.io_name} (${r.io_rank})` : t('sup.noIo')}</td>
               <td data-label={t('sup.colDeadline')}>{r.due_on && r.deadline_kind && r.days_left !== null
-                ? <>{kind(r.deadline_kind)}<div className="sub">{r.due_on} · {left(r.days_left)}</div></> : t('sup.noDeadline')}</td>
+                ? <>{kind(r.deadline_kind)}<div className={r.days_left < 0 ? 'sub late' : 'sub'}>{r.due_on} · {left(r.days_left)}</div></> : t('sup.noDeadline')}</td>
               <td data-label={t('sup.colGaps')}>{r.open_gaps > 0 ? <span className="chip c-crit">{r.open_gaps}</span> : t('sup.noGaps')}</td>
               <td data-label={t('sup.colReport')}>{r.report_status ? <span className={`chip ${STATUS_CHIP[r.report_status] ?? 'c-neu'}`}>{t.code('frStatus', r.report_status)}</span> : t('sup.notStarted')}</td>
-              <td><a className="btn" href={`#/firs/${r.id}/finalReport`}>{t('sup.review')}</a>{' '}
+              <td className="row-actions"><a className="btn" href={`#/firs/${r.id}/finalReport`}>{t('sup.review')}</a>{' '}
                 <button type="button" aria-pressed={briefing?.id === r.id} onClick={() => setBriefing(r)}>{t('sb.open')}</button></td>
             </tr>
           ))}</tbody>
@@ -59,19 +61,19 @@ export default function Supervisor() {
       )}
       {briefing && <SupervisorBrief key={briefing.id} row={briefing} ioLeft={data.io_left.some((x) => x.id === briefing.id)} />}
       {data.io_left.length > 0 && (
-        <section className="card">
+        <section className="card io-left-card">
           <h2>{t('sup.ioLeftTitle')}</h2>
           <p>{t('sup.ioLeftIntro')}</p>
-          <table>
+          <table className="cards io-left">
             <caption className="visually-hidden">{t('sup.ioLeftTitle')}</caption>
             <thead><tr>
               <th scope="col">{t('sup.colCase')}</th><th scope="col">{t('sup.colIoLeft')}</th><td />
             </tr></thead>
             <tbody>{data.io_left.map((r) => (
               <tr key={r.id}>
-                <td>{t('fir.title', { no: r.fir_no, year: r.fir_year })}</td>
-                <td>{r.io_name}<div className="sub">{!r.io_active ? t('sup.ioClosed') : t('sup.ioMoved', { station: r.io_station_name ?? '—' })}</div></td>
-                <td><a className="btn" href={`#/firs/${r.id}/case`}>{t('sup.assignIo')}</a></td>
+                <td data-label={t('sup.colCase')}>{t('fir.title', { no: r.fir_no, year: r.fir_year })}</td>
+                <td data-label={t('sup.colIoLeft')}>{r.io_name}<div className="sub">{!r.io_active ? t('sup.ioClosed') : t('sup.ioMoved', { station: r.io_station_name ?? '—' })}</div></td>
+                <td className="row-actions"><a className="btn" href={`#/firs/${r.id}/case`}>{t('sup.assignIo')}</a></td>
               </tr>
             ))}</tbody>
           </table>
