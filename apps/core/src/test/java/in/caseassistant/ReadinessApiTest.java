@@ -143,10 +143,10 @@ class ReadinessApiTest {
     void aBankReplyLoggedWithoutAPartBCertificateIsAGapUntilAReplyBringsOne() throws Exception {
         call(put("/api/firs/" + fir + "/playbook"), io, "{\"playbookId\":\"cyber-fraud\"}");
         UUID n94 = db.sql("insert into notice (fir_id, kind, addressee, items_requested, body, signed_by, issued_at, status) "
-                + "select ?, 'BNSS_94', 'Fictional Bank', array['statement'], 'Fictional text', io_id, now(), 'sent' from fir where id = ? returning id")
+                + "select ?, 'BNSS_94', 'Fictional Bank', array['statement'], 'Fictional text', io_id, '2026-10-01T10:00:00Z', 'sent' from fir where id = ? returning id")
                 .params(fir, fir).query(UUID.class).single();
         UUID other = db.sql("insert into notice (fir_id, kind, addressee, items_requested, body, signed_by, issued_at, status) "
-                + "select ?, 'BNSS_94', 'Fictional Telecom', array['cdr'], 'Fictional text', io_id, now(), 'sent' from fir where id = ? returning id")
+                + "select ?, 'BNSS_94', 'Fictional Telecom', array['cdr'], 'Fictional text', io_id, '2026-10-01T10:00:00Z', 'sent' from fir where id = ? returning id")
                 .params(fir, fir).query(UUID.class).single();
         String key = "notice-certificate:" + n94;
         String url = "/api/firs/" + fir + "/notices/%s/replies";

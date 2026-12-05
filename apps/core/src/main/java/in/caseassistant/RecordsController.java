@@ -636,6 +636,10 @@ class RecordsController {
         if (noticeStatus.equals("draft") || noticeStatus.equals("cancelled"))
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.CONFLICT,
                     "This notice was never sent (" + noticeStatus + "); a reply cannot be logged against it.");
+        // breaker 5 Dec 2026: a reply dated ahead or before its notice made a notice complete (and an accused's copy) on a false day
+        if (r.receivedAt.isAfter(OffsetDateTime.now().plusMinutes(5))) throw badRequest("The time the reply was received cannot be in the future.");
+        if (db.sql("select coalesce(issued_at > ?, false) from notice where id = ?").params(r.receivedAt, noticeId).query(Boolean.class).single())
+            throw badRequest("The reply cannot have been received before the notice was issued.");
         String checks = r.checksJson == null ? "[]" : r.checksJson;
         requireChecks(checks);
         String text = r.replyText == null || r.replyText.isBlank() ? null : r.replyText.strip();
