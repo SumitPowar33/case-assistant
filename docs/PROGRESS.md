@@ -593,7 +593,59 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
 | (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
-| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; court calendar done 4 Dec 2026; **next** the district view, then the supervisor review | `ui/design-20261204` |
+| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; court calendar done 4 Dec 2026; district view and supervisor review done 5 Dec 2026; **next** the duty roster, then policies, load data, property out, forensic and medical, reads, audit, state setup, acting charge, typing, law finder, password, admin, settings | `ui/design-20261205` |
+
+### 5 Dec 2026: (g) Remaining screens, part 5: the district view and the supervisor review
+Branch `ui/design-20261205` from `ui/design-20261204` (areas c to f and parts 1 to 4 of g, their PRs not yet merged into
+`setup/seed`), with `setup/seed` merged in; this PR carries all of them and tonight's screens. Looked at the district
+view as the demo SP and the supervisor review as the demo SHO at 1440 and 390 px on the demo case with two more
+fictional stations of the demo district, seven more fictional FIRs with BNSS 94 notices (one 3 days overdue, one at a
+station with no IO on the case) and one fictional IO moved to another station (`docs/design/shots/2026-12-05/before-*`,
+`after-*`; the before-shots of the supervisor review were taken before the moved IO was added, so they lack that card).
+
+What was weak:
+1. District view, stations: the five counts left-aligned under titles of different widths, so the figures did not line
+   up; "Fictional Demo PS" broke over two lines; an overdue count or a case without an IO looked like any other figure;
+   a nought as loud as a 5.
+2. District view on a phone: each station a column of seven label lines, the labels broken ("Due within 7 / days:"),
+   three screens of scrolling for three stations.
+3. Cases at risk (both screens): an overdue date as grey as "18 days left"; on the district view open gaps a bare "6"
+   while the supervisor review shows a red chip.
+4. Supervisor review: no page head (a bare h1, a loose lede, the counts on a line of their own); "FIR / 7/2026" broke in
+   two; the head had a white gap over the buttons; the two buttons stacked at different widths; on a phone an empty
+   "Sections:" line; "Cases whose IO has left the station" a plain table inside a card (cut off on a phone).
+
+What changed (`index.css` "station screens" and the phone block; DESIGN.md "Station screens"; markup only:
+`DistrictView.tsx` `table.cards stations` with `num` (`zero`, `flag-crit`, `flag-warn`) on the count cells and
+`gap-count` on the gaps cell (its words in a `strong`), `table.cards at-risk`, `sub late` on an overdue date, open gaps as
+the red chip the supervisor review uses; `Supervisor.tsx` the usual `page-head` with the counts as `.head-chips`,
+`table.cards review`, `sub late`, `td.row-actions`, the IO-left card `io-left-card` with `table.cards io-left` and
+`data-label`s, no open case `p.empty.card`; no text, label, role or behaviour changed):
+- District view: counts right-aligned in fixed columns (15 px semibold, tabular), a nought muted, overdue red, no IO
+  amber; on a phone the counts are small sunken boxes three to a row, figure under name, the red and amber ones tinted.
+- Supervisor review: head with the counts at its right; FIR semibold on one line; fixed columns; the two buttons the
+  same width ("Open the report" in brand text); on a phone the buttons side by side, full width, the empty cell gone.
+- IO-left card: title and words in the head over a hairline, the table flush; cards on a phone.
+- Overdue dates red and semibold on both screens.
+
+Tests: `scripts/test-all.sh` before: all PASS except the gateway suite and the gateway-backed e2e tests, red only
+because FastAPI was not installed in this session's Python (as on 30 Nov and 2 Dec; the browser package also had to be
+pinned to 1.63.0 to match the installed Chromium); installed, after the change all 8 of 8 suites PASS
+(`test_layout.py`, `test_phone.py`, `test_district_view.py`, `test_supervisor.py`, `test_supervisor_brief.py` among the
+e2e). Web coverage 99.98 % / 98.26 % / 99.49 %; gates unchanged; no test changed.
+
+Skipped / not checked: the AI briefing panel (`SupervisorBrief.tsx`) keeps its look; the district view's column titles
+break over three lines in a narrow desktop window (1024 to 1280 px; between words only); English only, the Indian-script
+screens not looked at by eye.
+
+Next: (g) continued: the duty roster, then policies, load data, property out, forensic and medical, and the admin
+screens.
+
+Questions for Sumit:
+1. On the district view an overdue count is now red and a count of cases without an IO amber (as the station's own
+   "Action" chip). Is amber right for a case with no IO, or should it be red?
+2. The supervisor review shows "AI briefing" as a plain secondary button. Would you like AI actions marked in the AI
+   purple everywhere (the chip colour `--ai`), so an officer sees at a glance which buttons call the AI?
 
 ### 4 Dec 2026: (g) Remaining screens, part 4: the court calendar
 Branch `ui/design-20261204` from `ui/design-20261203` (areas c to f and parts 1 to 3 of g, their PRs not yet merged into

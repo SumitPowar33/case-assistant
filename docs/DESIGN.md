@@ -137,7 +137,7 @@ phone; 20 px between the cards of a screen.
   chooses the language before signing in, on a phone too. The demo chip sits under the card.
 - An error is the usual red message box inside the card, above the button.
 
-## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies, court calendar; `index.css` "station screens")
+## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies, court calendar, district view, supervisor review; `index.css` "station screens")
 - Front desk: the page head has "Take a complaint" at its right as the screen's one filled button (full width under the
   words on a phone); "On duty now" is a card; the open complaints are a `table.cards` straight on the ground (no card
   around the card); no open complaint is one muted, centred line in a card (`p.empty.card`).
@@ -185,6 +185,22 @@ phone; 20 px between the cards of a screen.
   plain when the row is blue); "Open the duty roster" semibold under it. On a phone the day's head stays on the ground
   with a hairline (brand for today), each court date a labelled card with the FIR, station and chip on its first line.
   No court date is `p.empty.card`.
+- District view (`#/district`, no board of its own): the stations as a `table.cards stations` with fixed columns (Station
+  18 %, gaps 17 %, the five counts sharing the rest); the counts right-aligned, 15 px semibold, tabular figures; a nought
+  in `--muted` at the body weight; an overdue count red and a count of cases without an IO amber (the figure is always
+  there, the colour never alone); the column titles break between words only. "n gap(s) in n case(s)" semibold. On a
+  phone each station is a card: its name and chip on one line, then the five counts as small sunken boxes three to a
+  row (13 px name over a 20 px figure; overdue a pale red box with a red hairline, no IO an amber box), the gaps line
+  full width. The cases at risk (`table.cards at-risk`, Case 18 %, Station 24 %, Gaps 14 %): an overdue date red and
+  semibold, open gaps a red chip with the figure (as on the supervisor review); on a phone the chip beside the FIR.
+- Supervisor review (`#/supervisor`, board 11): the page head with the two counts as chips at its right (under the words
+  on a narrow screen). The table (`table.cards review`, its caption visible as the list's title) has fixed columns
+  (Case 10 %, Sections 12 %, IO 14 %, Gaps 7 %, Report 10 %, buttons 10.5 rem, the deadline the rest); the FIR number
+  semibold on one line; an overdue date red and semibold; the row's buttons one under the other at the same width
+  ("Open the report" in brand text), a head cell over them tinted like the rest of the head. On a phone an empty cell
+  (no sections yet) is left out and the two buttons sit side by side, full width, 44 px. "Cases whose IO has left the
+  station" is a card with its title and words in the head over a hairline and the table flush (`table.cards io-left`);
+  on a phone the card goes and its rows are the usual cards. No open case is `p.empty.card`.
 
 ## Boards and screens
 
