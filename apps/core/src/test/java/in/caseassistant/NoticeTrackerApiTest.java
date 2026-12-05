@@ -163,6 +163,27 @@ class NoticeTrackerApiTest {
     }
 
     @Test
+    void clicksAtOnceOnTwoLateNoticesToOneAddresseeDraftOneFollowUp() throws Exception {   // weekly review 5 Dec 2026: each drafted its own
+        UUID again = notice(one, io, "BNSS_94", "Nodal Officer, Fictional Bank", "sent", 18, 8, "Statement of account FICT00009999");
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+        try {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            var clicks = java.util.stream.IntStream.range(0, 8).mapToObj(i -> pool.submit(() -> {
+                start.await();
+                return mvc.perform(post("/api/notice-replies/" + (i % 2 == 0 ? late94 : again) + "/follow-up")
+                        .header("Authorization", TestAuth.bearer(tokens, io))).andReturn().getResponse().getStatus();
+            })).toList();
+            start.countDown();
+            var answers = new ArrayList<Integer>();
+            for (var click : clicks) answers.add(click.get(30, java.util.concurrent.TimeUnit.SECONDS));
+            assertThat(answers).containsOnlyOnce(201).containsOnly(201, 409);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(db.sql("select count(*) from notice where fir_id = ? and kind = 'follow_up'").param(one).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
     void aSentFollowUpCountsAndAnEarlierOneDoesNot() throws Exception {
         UUID old = notice(one, io, "follow_up", "Nodal Officer, Fictional Bank", "sent", 25, 21);   // sent before the late notice
         assertThat(tracker(io).get(1).get("follow_up_id").isNull()).isTrue();

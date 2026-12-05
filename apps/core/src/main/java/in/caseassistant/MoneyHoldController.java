@@ -47,7 +47,7 @@ class MoneyHoldController {
         var cases = db.sql("""
                 select f.id as fir_id, f.fir_no, f.fir_year, s.name as station, identity_protected_case(f.id) as protected,
                   c.kind as complaint_kind, c.received_at as complaint_received_at, st.done_at as report_1930_at,
-                  case when identity_protected_case(f.id) then null else st.note end as report_1930_note,
+                  case when identity_protected_case(f.id) or exists (select 1 from person p where p.fir_id = f.id and p.identity_masked) then null else st.note end as report_1930_note,
                   (select coalesce(sum(t.amount_paise), 0) from money_transfer t where t.fir_id = f.id) as transferred_paise,
                   (select coalesce(sum(h.amount_paise), 0) from money_hold h where h.fir_id = f.id) as held_paise
                 from fir f join police_station s on s.id = f.station_id

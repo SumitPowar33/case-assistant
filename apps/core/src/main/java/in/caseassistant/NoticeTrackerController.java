@@ -26,7 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class NoticeTrackerController {
     static final String[] KINDS = {"BNSS_94", "CrPC_91", "follow_up"};
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd MMM yyyy");
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.ENGLISH);
 
     private final JdbcClient db;
     private final CaseTeam team;
@@ -76,6 +76,10 @@ class NoticeTrackerController {
     @PostMapping("/api/notice-replies/{noticeId}/follow-up")
     @Transactional
     ResponseEntity<Map<String, UUID>> followUp(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID noticeId) throws java.sql.SQLException {
+        // Two clicks at once (on this notice, or on another late one to the same addressee in the case) must draft one follow-up:
+        // the case's FIR row is locked first, in its own statement, so the check below sees a follow-up committed meanwhile
+        // (weekly review 5 Dec 2026). NO KEY UPDATE does not stop rows that only refer to the FIR.
+        db.sql("select 1 from fir where id = (select fir_id from notice where id = ?) for no key update").param(noticeId).query().listOfRows();
         var n = db.sql("""
                 select n.fir_id, n.kind, n.addressee, n.status, n.issued_at, n.reply_due_on, f.fir_no, f.fir_year, s.name as station,
                   (select count(*) from notice_reply r where r.notice_id = n.id) as replies,

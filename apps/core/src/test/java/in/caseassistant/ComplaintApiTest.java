@@ -200,6 +200,13 @@ class ComplaintApiTest {
         assertThat(mvc.perform(get("/api/complaints").header("Authorization", colleague)).andReturn().getResponse().getContentAsString()).doesNotContain("Fictional Informant");
         send(colleague, "POST", "/api/complaints/" + c + "/sign", Map.of()).andExpect(status().isForbidden());
         send(colleague, "PUT", "/api/complaints/" + c, Map.of("informantName", "X", "kind", "other", "text", "Changed", "textLanguage", "en")).andExpect(status().isForbidden());
+        // weekly review 5 Dec 2026: a step's note is written by hand and may name the victim, so it is withheld too; the step's time is not
+        send(clerk, "POST", "/api/complaints/" + c + "/steps", Map.of("stepId", "medical_exam", "note", "Fictional Hospital, victim Fictional Name")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/complaints/" + c).header("Authorization", colleague))
+                .andExpect(jsonPath("$.steps[?(@.id=='medical_exam')].done_at").isNotEmpty())
+                .andExpect(jsonPath("$.steps[?(@.id=='medical_exam')].note").value(org.hamcrest.Matchers.contains((Object) null)));
+        mvc.perform(get("/api/complaints/" + c).header("Authorization", sho))
+                .andExpect(jsonPath("$.steps[?(@.id=='medical_exam')].note").value(org.hamcrest.Matchers.contains("Fictional Hospital, victim Fictional Name")));
         mvc.perform(get("/api/complaints/" + c).header("Authorization", sho)).andExpect(jsonPath("$.withheld").value(false));
         send(clerk, "POST", "/api/complaints/" + c + "/sign", Map.of()).andExpect(status().isNoContent());
         send(colleague, "POST", "/api/firs", fir(c)).andExpect(status().isForbidden());

@@ -154,6 +154,15 @@ class MoneyHoldApiTest {
     }
 
     @Test
+    void aPersonMaskedByHandKeepsTheNoteBackToo() throws Exception {   // weekly review 5 Dec 2026: only a protected case did
+        db.sql("insert into person (fir_id, role, label, full_name, identity_masked) values (?, 'witness', 'W1', 'Fictional Witness', true)").param(fraud).update();
+        var one = tracker(io).get(0);
+        assertThat(one.get("protected").asBoolean()).isFalse();
+        assertThat(one.get("report_1930_note").isNull()).isTrue();
+        assertThat(one.get("report_1930_at").isNull()).isFalse();
+    }
+
+    @Test
     void aProtectedCaseKeepsItsNoteBackAndAConcludedOrCancelledOneIsLeftOut() throws Exception {
         db.sql("insert into fir_section (fir_id, act, section) values (?, 'BNS', '64(1)')").param(fraud).update();
         var one = tracker(io).get(0);
