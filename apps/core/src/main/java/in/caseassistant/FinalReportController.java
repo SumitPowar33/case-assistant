@@ -198,8 +198,19 @@ class FinalReportController {
                               when cast(:until as timestamptz) is not null and replied then 'reply_incomplete' else 'no_reply' end, issued_at
                   -- for a copy, as the notice stood at the signing: a reply received later does not make it complete (weekly review 5 Dec 2026),
                   -- nor one put on record later though dated before (V82, breaker 5 Dec 2026; greatest() passes over an older row's null)
-                  from (select *, (status <> 'complete' or exists (select 1 from notice_reply r where r.notice_id = notice.id
-                                     and greatest(r.received_at, r.recorded_at) > cast(:until as timestamptz))) and kind not in ('BNSS_35_3', 'BNSS_179', 'CrPC_41A', 'CrPC_160') as waits,
+                  -- A complete notice with a later reply (one may be logged on a complete notice) is read from the replies on record by
+                  -- the signing, by the reply route's own rule: every item ticked present, or (no items) one reply with every tick present
+                  -- (reviewer 6 Dec 2026: a supplementary reply after the signing turned a complete notice to "wait" in the copy).
+                  from (select *, (case when status = 'complete' and not exists (select 1 from notice_reply r where r.notice_id = notice.id
+                                          and greatest(r.received_at, r.recorded_at) > cast(:until as timestamptz)) then false
+                                     when status <> 'complete' then true
+                                     when cardinality(items_requested) > 0 then exists (select 1 from unnest(items_requested) i where not exists (
+                                          select 1 from notice_reply r, jsonb_array_elements(r.checks) x where r.notice_id = notice.id
+                                            and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz) and x->>'item' = i and (x->>'present')::boolean))
+                                     else not exists (select 1 from notice_reply r where r.notice_id = notice.id
+                                          and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz) and jsonb_array_length(r.checks) > 0
+                                          and not exists (select 1 from jsonb_array_elements(r.checks) x where (x->>'present')::boolean is not true)) end)
+                                  and kind not in ('BNSS_35_3', 'BNSS_179', 'CrPC_41A', 'CrPC_160') as waits,
                                exists (select 1 from notice_reply r where r.notice_id = notice.id and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz)) as replied
                         from notice where fir_id = :f and status in ('sent', 'reply_incomplete', 'complete')
                           and (cast(:until as timestamptz) is null or issued_at <= cast(:until as timestamptz))) n

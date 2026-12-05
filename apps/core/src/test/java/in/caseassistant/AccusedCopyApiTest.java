@@ -555,6 +555,47 @@ class AccusedCopyApiTest {
     }
 
     @Test
+    void aNoticeCompleteAtTheSignatureStaysCompleteInTheCopyAfterALaterReply() throws Exception {   // reviewer 6 Dec 2026
+        String notice = """
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,?,?, ?::text[], 'Fictional demand.', 'complete', ?, '2026-10-02T10:00:00Z') returning id""";
+        UUID withItems = db.sql(notice).params(fir, "BNSS_94", "Fictional Bank", "{\"Fictional statement\"}", ioId).query(UUID.class).single();
+        UUID noItems = db.sql(notice).params(fir, "follow_up", "Fictional Telecom", "{}", ioId).query(UUID.class).single();
+        String reply = "insert into notice_reply (notice_id, received_at, channel, checks) values (?, %s, 'email', ?::jsonb)";
+        db.sql(reply.formatted("'2026-10-03T10:00:00Z'")).params(withItems, "[{\"item\": \"Fictional statement\", \"present\": true}]").update();
+        db.sql(reply.formatted("'2026-10-03T10:00:00Z'")).params(noItems, "[{\"item\": \"Fictional CAF\", \"present\": true}]").update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io).get("enclosures");
+        var lines = StreamSupport.stream(before.spliterator(), false).filter(e -> e.get("kind").asText().equals("notice"))
+                .map(e -> e.get("detail").asText() + "|" + e.get("state").asText()).toList();
+        assertThat(lines).containsExactlyInAnyOrder("Fictional Bank|ok", "Fictional Telecom|ok");
+
+        // a supplementary reply to each, after the signature, with nothing ticked present
+        db.sql(reply.formatted("clock_timestamp()")).params(withItems, "[{\"item\": \"Fictional statement\", \"present\": false}]").update();
+        db.sql(reply.formatted("clock_timestamp()")).params(noItems, "[]").update();
+        assertThat(read("/copies/" + accused, io).get("enclosures")).isEqualTo(before);
+    }
+
+    @Test
+    void aNoticeCompletedOnlyAfterTheSignatureStillWaitsInTheCopy() throws Exception {   // reviewer 6 Dec 2026: the other side of the rule above
+        UUID n = db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,'BNSS_94','Fictional Bank', array['Fictional statement', 'Fictional KYC'], 'Fictional demand.', 'reply_incomplete', ?, '2026-10-02T10:00:00Z') returning id""")
+                .params(fir, ioId).query(UUID.class).single();
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, '2026-10-03T10:00:00Z', 'email', ?::jsonb)")
+                .params(n, "[{\"item\": \"Fictional statement\", \"present\": true}]").update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io).get("enclosures");
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, clock_timestamp(), 'email', ?::jsonb)")
+                .params(n, "[{\"item\": \"Fictional KYC\", \"present\": true}]").update();
+        db.sql("update notice set status = 'complete' where id = ?").param(n).update();
+        var after = read("/copies/" + accused, io).get("enclosures");
+        assertThat(after).isEqualTo(before);
+        assertThat(StreamSupport.stream(after.spliterator(), false).filter(e -> e.get("kind").asText().equals("notice"))
+                .map(e -> e.get("state").asText() + "|" + e.get("note").asText()).toList()).containsExactly("wait|reply_incomplete");
+    }
+
+    @Test
     void theMissingMedicalReportLineIsAlsoAsAtTheSignature() throws Exception {
         sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
         String added = "insert into fir_section (fir_id, act, section, added_at, reason, chosen_by) values (?,'BNS','64', ?::timestamptz, 'Fictional reason.', ?)";
