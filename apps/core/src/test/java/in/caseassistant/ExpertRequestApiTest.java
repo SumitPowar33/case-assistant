@@ -98,6 +98,28 @@ class ExpertRequestApiTest {
     }
 
     @Test
+    void stepsSentAtOnceLeaveNothingAfterTheReport() throws Exception {   // breaker 5 Dec 2026: the check and the insert were apart
+        for (int round = 0; round < 5; round++) {
+            UUID r = send(io, fir, "forensic", 5);
+            var pool = java.util.concurrent.Executors.newFixedThreadPool(6);
+            try {
+                var start = new java.util.concurrent.CountDownLatch(1);
+                var sent = java.util.stream.IntStream.range(0, 6).mapToObj(i -> pool.submit(() -> {
+                    start.await();
+                    return step(io, fir, r, i == 0 ? "report_received" : "at_lab", ago(1), null).andReturn().getResponse().getStatus();
+                })).toList();
+                start.countDown();
+                for (var s : sent) assertThat(s.get(30, java.util.concurrent.TimeUnit.SECONDS)).isIn(201, 409);
+            } finally {
+                pool.shutdown();
+            }
+            // the report is the newest step, so the list (newest step) and the readiness check (any report) agree
+            assertThat(db.sql("select status from expert_request_step where request_id = ? order by recorded_at desc, id desc limit 1")
+                    .param(r).query(String.class).single()).isEqualTo("report_received");
+        }
+    }
+
+    @Test
     void aRequestWithNoReplyAfterThirtyDaysIsMarkedAndAReminderStepKeepsTheStatus() throws Exception {
         UUID late = send(io, fir, "medical", 31), fresh = send(io, fir, "medical", 29);
         mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.counts.reminder_due").value(1))

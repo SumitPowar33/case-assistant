@@ -112,10 +112,12 @@ class ExpertRequestController {
     }
 
     @PostMapping("/api/firs/{firId}/expert-requests/{id}/steps")
+    @Transactional
     ResponseEntity<Map<String, Object>> step(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID id, @Valid @RequestBody NewStep s) {
         UUID me = CaseTeam.user(jwt);
         team.requireTeam(me, firId);
-        LocalDate sentOn = db.sql("select sent_on from expert_request where id = ? and fir_id = ?").params(id, firId).query(LocalDate.class).optional()
+        // the request's row is locked, so steps sent at once cannot put one after the report (breaker 5 Dec 2026); a lock fires no trigger
+        LocalDate sentOn = db.sql("select sent_on from expert_request where id = ? and fir_id = ? for no key update").params(id, firId).query(LocalDate.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such request in this case."));
         LocalDate on = pastDate(s.date);
         if (on.isBefore(sentOn)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The date cannot be before the request was sent.");
