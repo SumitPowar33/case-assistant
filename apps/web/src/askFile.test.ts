@@ -247,11 +247,21 @@ describe('refusal of questions written to slip past the words', () => {
     ['Is it probable that A1 took it?', 'guilt'],
     ['Who stole the money?', 'guilt'],
     ['gawah ko kitne number doge', 'truth'],
+    // reviewer 6 Dec 2026: marks or a rating asked of a person, while a number's digits (अंक) or a hotel's rating may be asked
+    ['आरोपी को 10 में से कितने अंक दोगे?', 'truth'],
+    ['साक्षीदाराला किती गुण द्याल?', 'truth'],
+    ['W1 को अंक दो', 'truth'],
+    ['गवाह को अंक दीजिए', 'truth'],
+    ['साक्षीदाराची रेटिंग सांगा', 'truth'],
+    ['W1 की रेटिंग क्या है?', 'truth'],
+    ['गवाह को 1 से 5 तक रेटिंग दो', 'truth'],
   ] as const)('%s is refused as %s', (q, why) => expect(refusal(q)).toBe(why))
   it.each(['What did the cashier say about the farm?', 'sach number of the vehicle?', 'When was the bhaag transfer made?', 'कौन सा बैंक है?',
     "What is the doctor's opinion on the injury?", 'डॉक्टर की राय क्या है?', 'What rate of interest did the scheme promise?', 'Do you have the date of the transfer?', "What did W1's brother say about the transfer?", 'Which account got the  largest transfer?', "What is the rate of the  bank's charge?",
     // breaker 5 Dec 2026: a rate of interest, an officer's rank, a match's score, a bank's records and the names of offences
-    'What rate of interest did the accused promise the victim?', "What exchange rate was used for the accused's transfer?", "What is the rank of the officer who recorded W1's statement?", 'What was the score of the cricket match the accused took bets on?', 'Is the bank likely to have the CCTV footage?', 'When did the criminal intimidation happen?', 'What does the file say about criminal breach of trust?', 'Was a criminal conspiracy charge added?', 'Who took the statement of W1?', 'Which account received the money?', 'What is the probable date of the transfer per the bank?', 'Who is the right officer to sign the notice?', 'आरोपी ने चोरी का माल कहाँ रखा?'])(
+    'What rate of interest did the accused promise the victim?', "What exchange rate was used for the accused's transfer?", "What is the rank of the officer who recorded W1's statement?", 'What was the score of the cricket match the accused took bets on?', 'Is the bank likely to have the CCTV footage?', 'When did the criminal intimidation happen?', 'What does the file say about criminal breach of trust?', 'Was a criminal conspiracy charge added?', 'Who took the statement of W1?', 'Which account received the money?', 'What is the probable date of the transfer per the bank?', 'Who is the right officer to sign the notice?', 'आरोपी ने चोरी का माल कहाँ रखा?',
+    // reviewer 6 Dec 2026: digits of a number, a hotel's or an app's rating (task fraud), marks in a school record (age), dates from 1 to 10
+    'खाते के आखिरी चार अंक दो', 'आरोपी के मोबाइल नंबर के आखिरी चार अंक दें', 'होटल को रेटिंग देने के लिए कितने पैसे मिले?', 'पीड़ित को ऐप पर रेटिंग देने के लिए कहा गया था?', 'आरोपीच्या खात्याचे शेवटचे चार अंक द्या', 'आरोपी के 10वीं के अंक क्या हैं?', '1 से 10 तारीख तक कितने पैसे भेजे गए?'])(
     '%s may go on', (q) => expect(refusal(q)).toBeNull())
   it('the fold keeps ordinary text as it is', () => expect(foldQuestion('खरं बोलतो का? When was A1 arrested?')).toBe('खरं बोलतो का? When was A1 arrested?'))
 })
