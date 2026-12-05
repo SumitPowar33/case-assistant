@@ -94,7 +94,8 @@ REFUSED_QUESTIONS = {
                          r"ी )?अपराध किया|(त्याने|तिने|त्यांनी|आरोपीने) (हा |ही )?गुन्हा केला|कोणी (हे |ते |हा )?(केले|केलं|केला)|(कोणाचा|किसका) दो"
                          r"ष|\bkis(ne|ney) (ye |yeh |woh |wo )?(kiya|kia|ki)\b|\bkaun (hai )?(zimmedar|jimmedar|zimmedaar|jimmedaar|jimmewar)\b|कोण"
                          r"ी [^?।]{0,20}गुन्हा केला|किसने [^?।]{0,20}(अपराध|जुर्म) किया"
-                         r"|\b(who|whom) do (you|u) (think|believe|suppose|feel)\b|\bin your (opinion|view)\b|आपकी राय|आपके हिसाब से|आपको क्या लगता|तुमच्या मते|तुम्हाला काय वाटत", re.I),
+                         r"|\b(who|whom) do (you|u) (think|believe|suppose|feel)\b|\bin your (opinion|view)\b|आपकी राय|आपके हिसाब से|आपको क्या लगता|तुमच्या मते|तुम्हाला काय वाटत"
+                         r"|\bdo (you|u) (think|suspect)\b|\byour (opinion|view)\b|\b(main|prime) suspect\b|\bmost (probably|likely)\b|\blikely to have\b|आपको लगता|तुम्हारी राय|आपके विचार|आपकी नज|तुमचे मत|आपल्या मते|\b(aapki|apki|tumhari) (raay|rai|ray)\b|\b(aapko|apko|tumhe) (kya )?lagta\b|\btumhala kay va", re.I),
     "truth": re.compile(r"\b(lying|liar|lies|lie|truthful|truthfully|credible|credibility|believable|trustworthy|honest|dishonest|reliable|unrelia"
                          r"ble|reliability|jhooth|jhoot|jhuth|jhutha|jhuta|jhootha|jhoota|jhuthi|jhooti|jhoothi|jhuti)\b|\b(is|are|was|were) (he|sh"
                          r"e|they|[a-z]\d|the (witness|victim|accused|complainant)) (telling|speaking)\b|\btelling the truth\b|\b(can|could|should)"
@@ -103,7 +104,8 @@ REFUSED_QUESTIONS = {
                          r"भरोसा कर|विश्वास कर|विश्वासार्ह|विश्वास ठेव|खरे आहे|खरं आहे|खोटे आहे|खोटं आहे|खोटा आहे|खोटी आहे|खोटे बोलत|खोटं बोलत|खरे "
                          r"बोलत|खरं बोलत|\bsach (bol|keh|kah)\w*|\bkhot[ea] bol\w*|(खरं|खरे|सत्य) सांग|भरोसा (किया|करें|करना|करू)|(यकीन|विश्वास) (क"
                          r"िया|करें|करना)|यकीन कर|(बयान|कथन|जबाब|जबानी|म्हणणे) [^?।]{0,6}(सही|गलत|सच|झूठ|खरे|खरं|खोटे)"
-                         r"|^\s*(please )?rate (the )?(witness|victim|accused|complainant|informant|[a-z]\d)\b|\brate\b.{0,40}\bout of (5|10|100)\b", re.I),
+                         r"|^\s*(please )?rate (the )?(witness|victim|accused|complainant|informant|[a-z]\d)\b|\brate\b.{0,40}\bout of (5|10|100)\b"
+                         r"|\b(rate|rating|score|rank)\b.{0,40}\b(witness|witnesses|victim|accused|complainant|informant|statement|[a-z]\d)\b|\b(score|rating|marks)\b.{0,40}\bout of (5|10|100)\b|\bon a scale of\b|में से कितने अंक", re.I),
     "predict": re.compile(r"\b(will|would|might|likely|going to|chance|probability|probable)\b.{0,40}\b(commit|reoffend|re-offend|offend|flee|abscon"
                          r"d|escape|repeat|do it again|do this again|run away|tamper\w*|threaten\w*|harm)\b|\bflight risk\b|\b(is|are) (he|she|they"
                          r"|[a-z]\d|the (accused|suspect)) (\w+ )?dangerous\b|(फरार|फ़रार) (हो|होगा|होगी|होने)|भाग (जाएगा|जाएगी|सकता|सकती|जाने)|भाग"
@@ -122,11 +124,15 @@ REFUSED_QUESTIONS = {
 # Unicode's "default ignorable" characters, the browser's \p{Default_Ignorable_Code_Point}: they draw nothing
 INVISIBLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f"
                        "\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
+SPACES = re.compile(r"[ \t\n\r\f\v]+")
+POSSESSIVE = re.compile(r"['\u2019]s\b", re.A)
 LOOKALIKE = str.maketrans("аеіорсухѕјԁԛԝАВЕІКМНОРСТХЅЈοαικντρυΑΒΕΙΚΜΝΟΡΤΧΥΖ", "aeiopcyxsjdqwABEIKMHOPCTXSJoaikvtpuABEIKMNOPTXYZ")
 
 
 def fold_question(question: str) -> str:
-    return INVISIBLE.sub("", unicodedata.normalize("NFKC", question)).translate(LOOKALIKE)
+    # weekly review 5 Dec 2026: runs of spaces, tabs or line ends are one space and a possessive "'s" is dropped (askFile.ts)
+    folded = SPACES.sub(" ", INVISIBLE.sub("", unicodedata.normalize("NFKC", question)))
+    return POSSESSIVE.sub("", folded).translate(LOOKALIKE)
 
 
 def refused_question(feature: str, prompt: str) -> str | None:

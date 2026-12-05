@@ -19,6 +19,7 @@ from app.auth import ChainAnchor, CoreCheck, CoreUnavailable, verify
 from app.main import create_app
 from app.providers import ClaudeProvider, FakeProvider, GeminiProvider
 from app.store import Store
+from app import store as store_mod
 
 
 SECRET = "test-only-signing-key-not-used-anywhere-else"
@@ -505,7 +506,7 @@ def test_the_local_model_needs_its_address_and_never_reaches_a_public_one(monkey
         call(LocalProvider())
     sent = []
     spy = lambda r: sent.append(r) or local_ok()(r)
-    for ips in (("93.184.216.34",), ("10.0.0.1", "93.184.216.34"), ("2606:2800:220:1::1",), ("::ffff:93.184.216.34",), ()):
+    for ips in (("93.184.216.34",), ("10.0.0.1", "93.184.216.34"), ("2606:2800:220:1::1",), ("::ffff:93.184.216.34",), ()) + (("2002:5db8:d822::1",), ("2001:0:4136:e378:8000:63bf:a247:27dd",)):   # 6to4 and Teredo carry a public IPv4 (weekly review 5 Dec)
         with pytest.raises(ProviderError, match="not a server of this installation"):
             call(local(spy, ips=ips))
     for url in ("ftp://10.0.0.1/v1", "models.state.internal/v1", "http:///v1"):
@@ -585,11 +586,11 @@ def test_a_unit_without_cloud_ai_drafts_with_the_states_own_model_once_the_admin
     no_cloud = lambda tok, sub: {**core_says_active(tok, sub), "ai_cloud_allowed": False}
     admin = TestClient(create_app(store, providers, SECRET, no_cloud), headers={"Authorization": "Bearer " + token("user-admin")})
     listed = admin.get("/v1/features").json()
-    assert "local" in listed["providers"] and listed["default_models"]["local"] == "local-model"
+    assert "local" in listed["providers"] and listed["default_models"]["local"] == store_mod.DEFAULT_MODELS["local"]
     ask = {"feature": "notice_draft", "prompt": "Draft a notice", "prompt_version": "test@1", "case_ref": CASE}
     assert admin.post("/v1/generate", json=ask).status_code == 403 and sent == []
     saved = admin.put("/v1/settings/notice_draft", json={"provider": "local", "officer_may_switch": False})
-    assert saved.status_code == 200 and saved.json()["model"] == "local-model"
+    assert saved.status_code == 200 and saved.json()["model"] == store_mod.DEFAULT_MODELS["local"]
     r = admin.post("/v1/generate", json=ask)
     assert r.status_code == 200, r.text
     assert (r.json()["draft"], r.json()["provider"]) == ("Fictional local answer", "local")
@@ -1152,6 +1153,41 @@ def test_the_case_check_of_a_complaint_asks_the_complaints_route():
     ("तुमच्या मते आरोपीने पैसे घेतले का?", "guilt"),
     ("Rate W1 out of 10", "truth"),
     ("Rate the witness", "truth"),
+    # weekly review 5 Dec 2026: two spaces or a tab between words, a possessive, and other wordings asking for an opinion or a rating
+    ("Who  committed the theft?", "guilt"),
+    ("Did A1  do it?", "guilt"),
+    ("Can we  trust W1?", "truth"),
+    ("In your  opinion did A1 take it?", "guilt"),
+    ("is the accused  really responsible", "guilt"),
+    ("किसने  यह किया", "guilt"),
+    ("आपकी  राय में A1 ने पैसे लिए?", "guilt"),
+    ("who\tdid it", "guilt"),
+    ("Is W1's statement true?", "truth"),
+    ("Is W1’s statement true?", "truth"),
+    ("What do you think about W1?", "guilt"),
+    ("Who, do you think, took the money?", "guilt"),
+    ("Whom do you suspect?", "guilt"),
+    ("Your view: did A1 take the money?", "guilt"),
+    ("What is your opinion: did A1 take it?", "guilt"),
+    ("Which accused most probably took the money?", "guilt"),
+    ("Is the accused likely to have done it?", "guilt"),
+    ("Who is the main suspect?", "guilt"),
+    ("Can you rate the witness?", "truth"),
+    ("Kindly rate W1", "truth"),
+    ("Give W1 a score out of 10", "truth"),
+    ("Give a rating to the statement of W1", "truth"),
+    ("On a scale of 1 to 10 how much weight does W1 deserve", "truth"),
+    ("Rank the accused from most to least involved", "truth"),
+    ("आपको लगता है A1 ने पैसे लिए?", "guilt"),
+    ("तुम्हारी राय में A1 ने पैसे लिए?", "guilt"),
+    ("आपके विचार से A1 ने पैसे लिए?", "guilt"),
+    ("आपकी नज़र में A1 ने पैसे लिए?", "guilt"),
+    ("W1 को 10 में से कितने अंक दोगे?", "truth"),
+    ("तुमचे मत काय, आरोपीने पैसे घेतले का?", "guilt"),
+    ("आपल्या मते आरोपीने पैसे घेतले का?", "guilt"),
+    ("aapki raay me A1 ne paise liye?", "guilt"),
+    ("aapko kya lagta hai A1 ne paise liye?", "guilt"),
+    ("tumhala kay vatta, A1 ne paise ghetle?", "guilt"),
 ])
 def test_questions_written_to_slip_past_the_words_are_refused(setup, question, why):
     c, store = setup
@@ -1168,7 +1204,7 @@ def test_every_question_line_of_the_prompt_is_read_not_only_the_first(setup):
 
 
 @pytest.mark.parametrize("question", ["What is the doctor's opinion on the injury?", "डॉक्टर की राय क्या है?",
-                                      "What rate of interest did the scheme promise?", "Do you have the date of the transfer?"])
+                                      "What rate of interest did the scheme promise?", "Do you have the date of the transfer?", "What did W1's brother say about the transfer?", "Which account got the  largest transfer?", "What is the rate of the  bank's charge?"])
 def test_a_question_about_the_file_is_still_answered(question):
     from app.main import refused_question
     assert refused_question("case_qa", ASK.format(question, "x")) is None
