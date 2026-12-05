@@ -6,47 +6,55 @@ import { istIso, parseSections, text } from './formats'
 import { useT } from './i18n'
 import { LANGUAGE_NAMES } from './statementTranslate'
 
-export function Form({ title, submit, onSaved, children }: {
-  title: string; submit: (f: FormData) => Promise<unknown>; onSaved: (result: unknown) => void; children: ReactNode
+const fieldValues = (form: HTMLFormElement) =>
+  JSON.stringify(Array.from(form.querySelectorAll<HTMLInputElement>('input, select, textarea'), (f) => [f.value, f.checked]))
+
+export function Form({ title, button, inline, submit, onSaved, children }: {
+  title: ReactNode; button?: string; inline?: boolean; submit: (f: FormData) => Promise<unknown>; onSaved: (result: unknown) => void; children: ReactNode
 }) {
   const t = useT()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   // A dropped network (fetch throws a TypeError before any answer): the typed values stay in the page, nothing goes to the
   // phone's storage, and the form is sent once more when the browser says the network is back (decision 1 of 2 Nov 2026).
-  const waiting = useRef<FormData | null>(null)
+  // Only while the fields stay as sent: a change or a pressed save drops the waiting copy, so it is never sent beside them.
+  const waiting = useRef<{ data: FormData; form: HTMLFormElement; shown: string } | null>(null)
   const submitRef = useRef(submit)
   submitRef.current = submit
-  async function attempt(data: FormData, form: HTMLFormElement | null) {
+  async function attempt(data: FormData, form: HTMLFormElement) {
+    waiting.current = null
     setError(''); setBusy(true)
     try {
       const result = await submitRef.current(data)
-      waiting.current = null
-      form?.reset()
+      form.reset()   // App.tsx closes the open panel on this
       onSaved(result)
     } catch (err) {
-      if (err instanceof TypeError) { waiting.current = data; setError(t('form.offline')) }
-      else { waiting.current = null; setError((err as Error).message) }
+      if (err instanceof TypeError) { waiting.current = { data, form, shown: fieldValues(form) }; setError(t('form.offline')) }
+      else setError((err as Error).message)
     }
     setBusy(false)
   }
   useEffect(() => {
-    const again = () => { const data = waiting.current; waiting.current = null; if (data) void attempt(data, null) }
+    // dictation and a picked suggestion put words in without the field's change event; the redraw shows them
+    if (waiting.current && fieldValues(waiting.current.form) !== waiting.current.shown) changed()
+    const again = () => { if (waiting.current) void attempt(waiting.current.data, waiting.current.form) }
     window.addEventListener('online', again)
     return () => window.removeEventListener('online', again)
   })
+  function changed() {
+    if (waiting.current) { waiting.current = null; setError('') }
+  }
   function go(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const form = e.currentTarget
-    return attempt(new FormData(form), form)
+    return attempt(new FormData(e.currentTarget), e.currentTarget)
   }
   return (
-    <details>
+    <details className={inline ? 'inline' : undefined}>
       <summary>{title}</summary>
-      <form className="record-form" onSubmit={go}>
+      <form className="record-form" onSubmit={go} onChange={changed}>
         {children}
         {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={busy}>{t(busy ? 'form.saving' : 'form.save')}</button>
+        <button type="submit" disabled={busy}>{busy ? t('form.saving') : button ?? t('form.save')}</button>
       </form>
     </details>
   )

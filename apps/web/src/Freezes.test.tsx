@@ -61,3 +61,13 @@ test('the AI draft of a freeze notice names the bank and lists the accounts to f
   expect(p).toContain('Addressed to: Nodal Officer, Fictional Bank.')
   expect(p).toContain('Accounts to be frozen against debits until further orders, listed exactly as given, one per line:\n- FICT 0000 4471')
 })
+
+test('a report not yet due is a warning, not overdue; a release kept without a reason shows an empty one', async () => {
+  stub([freeze({}, '2999-01-01')])
+  render(<Freezes firId="f1" />)
+  expect((await screen.findByText('Report to the Magistrate due by 2999-01-01')).className).toContain('c-warn')
+  cleanup()
+  stub([freeze({ reported: step('Fictional JMFC Court'), released: step('Order 13/2026') })])
+  render(<Freezes firId="f1" />)
+  expect(await screen.findByText('Released on 2026-11-02, Order 13/2026: “” (recorded by SI Fictional)')).toBeTruthy()
+})

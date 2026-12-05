@@ -74,10 +74,11 @@ function CorrectionForm({ firId, arrest, onSaved }: { firId: string; arrest: Arr
         firstRemandOn: text(f, 'remand'), maxPunishment: f.get('punishment'), releasedOn: text(f, 'released'),
         releaseBasis: text(f, 'released') ? f.get('basis') : null, reason: text(f, 'reason'),
       })}>
+      {/* the keys: a select keeps its first default for good, so it is drawn anew when a correction changes the fact */}
       <label>{t('arrest.remandOn')} <input name="remand" type="date" defaultValue={arrest.first_remand_on ?? ''} /></label>
-      <label>{t('arrest.punishment')} <select name="punishment" defaultValue={arrest.max_punishment}>{punOptions(t)}</select></label>
+      <label>{t('arrest.punishment')} <select key={arrest.max_punishment} name="punishment" defaultValue={arrest.max_punishment}>{punOptions(t)}</select></label>
       <label>{t('arrest.releasedEmpty')} <input name="released" type="date" defaultValue={arrest.released_on ?? ''} /></label>
-      <label>{t('arrest.how')} <select name="basis" defaultValue={arrest.release_basis ?? 'bail'}>{releaseOptions(t)}</select></label>
+      <label>{t('arrest.how')} <select key={arrest.release_basis} name="basis" defaultValue={arrest.release_basis ?? 'bail'}>{releaseOptions(t)}</select></label>
       <label>{t('common.whyCorrect')} <input name="reason" required minLength={10} /></label>
       <p><small>{t('arrest.correctNote')}</small></p>
     </Form>

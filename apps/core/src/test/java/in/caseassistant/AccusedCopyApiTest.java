@@ -534,6 +534,10 @@ class AccusedCopyApiTest {
         return call(post(url("/given")), who, Map.of("personId", person, "to", to, "on", String.valueOf(on)));
     }
 
+    ResultActions give(String to, boolean translations) throws Exception {
+        return call(post(url("/given")), io, Map.of("personId", accused, "to", to, "on", today().toString(), "translations", translations));
+    }
+
     String given(UUID person, String to, Object on) throws Exception {
         return json.readTree(give(io, person, to, on).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asText();
     }
@@ -708,5 +712,329 @@ class AccusedCopyApiTest {
         for (String tail : new String[] {"/exclusions", "/copies/" + accused}) call(get(url(tail)), io, null).andExpect(status().isNotFound());
         ask(io, s, "I then went home.").andExpect(status().isForbidden());
         takeBack(io, id, WHY).andExpect(status().isForbidden());
+    }
+
+    // The checked English translation beside a statement (V52) and the words marked in it (V80)
+
+    static final String ENGLISH = "I saw the invented caller's vehicle. A neighbour called Mrs Quill noticed nothing that night. I went back.";
+    static final String ENGLISH_PART = "A neighbour called Mrs Quill noticed nothing that night.";
+    static final String MARATHI = "काल्पनिक वाहन मी पाहिले. काल्पनिक शेजारी बाईंनी काहीच पाहिले नाही. मी घरी गेलो.";
+    static final String MARATHI_PART = "काल्पनिक शेजारी बाईंनी काहीच पाहिले नाही.";
+
+    UUID marathi(UUID person, String words, String english) {
+        UUID s = db.sql("insert into witness_statement (fir_id, person_id, recorded_by, language, medium, original_text) values (?,?,?,'mr','written',?) returning id")
+                .params(fir, person, ioId, words).query(UUID.class).single();
+        if (english != null) translated(s, english);
+        return s;
+    }
+
+    void translated(UUID statement, String english) {
+        db.sql("insert into statement_translation (statement_id, translated_text, ai_text, ai_request_id, checked_by) values (?,?,'Fictional AI draft',?,?)")
+                .params(statement, english, UUID.randomUUID(), ioId).update();
+    }
+
+    ResultActions mark(String who, String exclusion, String passage) throws Exception {
+        return call(post(url("/exclusions/" + exclusion + "/translation")), who, Map.of("passage", passage));
+    }
+
+    JsonNode copy(boolean translations) throws Exception {
+        return read("/copies/" + accused + (translations ? "?translations=true" : ""), io);
+    }
+
+    static JsonNode of(JsonNode copy, String label) {
+        return StreamSupport.stream(copy.get("statements").spliterator(), false).filter(n -> n.get("label").asText().equals(label)).findFirst().orElseThrow();
+    }
+
+    static List<String> why(JsonNode copy) {
+        return StreamSupport.stream(copy.get("translationsLeftOut").spliterator(), false).map(n -> n.get("label").asText() + " " + n.get("why").asText()).toList();
+    }
+
+    @Test
+    void wordsMarkedInTheTranslationAreTakenOutOfEveryTextAlsoWhereTheTranslationCameAfterTheSignature() throws Exception {
+        UUID s = marathi(witness, MARATHI, null);
+        sign("The witness says: a neighbour called  Mrs QUILL noticed nothing that night. A vehicle was seen.", "Fictional evidence for the charges.");
+        String x = asked(s, MARATHI_PART);
+        translated(s, ENGLISH);
+        var list = read("/exclusions", io);
+        assertThat(list.get("translated").asBoolean()).isTrue();
+        assertThat(list.get("exclusions").get(0).get("translation").asText()).isEqualTo(ENGLISH);
+        assertThat(list.get("translationWords")).isEmpty();
+        // nothing marked: the English words are unknown, so the report still holds them, no translation is added and the officer is told
+        var before = copy(true);
+        assertThat(before.get("report").get("head").get("facts_text").asText()).contains("QUILL");
+        assertThat(of(before, "W1").get("translation").isNull()).isTrue();
+        assertThat(before.get("translationUnmarked").toString()).isEqualTo("[\"W1\"]");
+        assertThat(why(before)).containsExactly("W1 after_signing");
+        assertThat(copy(false).get("translationUnmarked").toString()).isEqualTo("[\"W1\"]");
+        assertThat(copy(false).get("translationsLeftOut")).isEmpty();
+
+        mark(io, x, "  " + ENGLISH_PART + "  ").andExpect(status().isCreated());
+        var words = read("/exclusions", sho).get("translationWords");
+        assertThat(words).hasSize(1);
+        assertThat(words.get(0).get("exclusion_id").asText()).isEqualTo(x);
+        assertThat(words.get(0).get("passage").asText()).isEqualTo(ENGLISH_PART);
+        assertThat(words.get(0).get("recorded_by_name").asText()).isEqualTo("Fictional io");
+
+        var without = copy(false);
+        assertThat(without.get("report").get("head").get("facts_text").asText()).isEqualTo("The witness says: [withheld] A vehicle was seen.");
+        assertThat(without.get("alsoWithheldIn").toString()).isEqualTo("[\"report\"]");
+        assertThat(of(without, "W1").get("translation").isNull()).isTrue();
+        assertThat(of(without, "W1").get("translation_checked_by_name").isNull()).isTrue();
+        assertThat(without.toString()).doesNotContain("Quill").doesNotContain("invented caller").doesNotContain("Fictional AI draft")
+                .doesNotContain("translation_in_time");
+        // a translation checked after the signing is not part of that report
+        assertThat(why(copy(true))).containsExactly("W1 after_signing");
+        assertThat(copy(true).toString()).doesNotContain("invented caller");
+    }
+
+    @Test
+    void aTranslationCheckedByTheSigningGoesIntoTheCopyWithoutTheMarkedWords() throws Exception {
+        UUID s = marathi(witness, MARATHI, ENGLISH);
+        UUID second = person(fir, "witness", "W2", "Fictional Witness Two", false);
+        marathi(second, "दुसरे काल्पनिक विधान येथे आहे.", "Another invented account. " + ENGLISH_PART + " Nothing more.");
+        statement(fir, person(fir, "witness", "W3", "Fictional Witness Three", false), "A fictional statement about another matter only.");
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        String x = asked(s, MARATHI_PART);
+        mark(io, x, ENGLISH_PART).andExpect(status().isCreated());
+        var c = copy(true);
+        assertThat(of(c, "W1").get("text").asText()).isEqualTo("काल्पनिक वाहन मी पाहिले. [withheld] मी घरी गेलो.");
+        assertThat(of(c, "W1").get("translation").asText()).isEqualTo("I saw the invented caller's vehicle. [withheld] I went back.");
+        assertThat(of(c, "W1").get("translation_checked_by_name").asText()).isEqualTo("Fictional io");
+        assertThat(of(c, "W1").get("translation_checked_at").asText()).isNotBlank();
+        // the same English words in another witness's translation go too, and the officer is told
+        assertThat(of(c, "W2").get("translation").asText()).isEqualTo("Another invented account. [withheld] Nothing more.");
+        assertThat(c.get("alsoWithheldIn").toString()).isEqualTo("[\"W2\"]");
+        assertThat(of(c, "W3").get("translation").isNull()).isTrue();
+        assertThat(c.get("translationUnmarked")).isEmpty();
+        assertThat(c.get("translationsLeftOut")).isEmpty();
+        assertThat(c.toString()).doesNotContain("Quill");
+        // taking the request back brings the words back, marked or not
+        takeBack(io, x, "Fictional reason to take it back").andExpect(status().isCreated());
+        assertThat(of(copy(true), "W1").get("translation").asText()).isEqualTo(ENGLISH);
+    }
+
+    @Test
+    void noTranslationIsAddedWhileTheEnglishWordsOfAnyRequestAreUnknownOrWhereAnothersWordsStand() throws Exception {
+        UUID s = marathi(witness, MARATHI, ENGLISH);
+        UUID second = person(fir, "witness", "W2", "Fictional Witness Two", false);
+        UUID other = marathi(second, "त्यांनी सांगितले: " + MARATHI_PART, "He said a neighbour saw nothing at all.");
+        UUID third = person(fir, "witness", "W3", "Fictional Witness Three", false);
+        UUID plain = marathi(third, "तिसरे काल्पनिक विधान येथे आहे.", "A third invented account of another matter.");
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        String x = asked(s, MARATHI_PART);
+        assertThat(why(copy(true))).containsExactly("W1 not_marked", "W2 repeats", "W3 other_not_marked");
+        assertThat(copy(true).toString()).doesNotContain("invented account").doesNotContain("saw nothing at all");
+        mark(io, x, ENGLISH_PART).andExpect(status().isCreated());
+        var c = copy(true);
+        // W2's own words are Marathi words left out of W1: its English is not marked, so it stays out
+        assertThat(why(c)).containsExactly("W2 repeats");
+        assertThat(c.toString()).doesNotContain("saw nothing at all");
+        assertThat(of(c, "W3").get("translation").asText()).isEqualTo("A third invented account of another matter.");
+        // asked on that statement too and marked there, it goes in
+        String also = asked(other, MARATHI_PART);
+        assertThat(why(copy(true))).containsExactly("W1 other_not_marked", "W2 not_marked", "W3 other_not_marked");
+        mark(io, also, "a neighbour saw nothing at all").andExpect(status().isCreated());
+        var all = copy(true);
+        assertThat(all.get("translationsLeftOut")).isEmpty();
+        assertThat(of(all, "W2").get("translation").asText()).isEqualTo("He said [withheld].");
+        assertThat(plain).isNotNull();
+    }
+
+    @Test
+    void aMarkingIsCheckedAtTheDoorAndOnlyTheCaseTeamWritesIt() throws Exception {
+        UUID s = marathi(witness, MARATHI, ENGLISH);
+        UUID untranslated = marathi(person(fir, "witness", "W2", "Fictional Witness Two", false), "दुसरे काल्पनिक विधान येथे आहे.", null);
+        String x = asked(s, MARATHI_PART);
+        mark(io, asked(untranslated, "दुसरे काल्पनिक विधान"), ENGLISH_PART).andExpect(status().isConflict())
+                .andExpect(status().reason("This statement has no checked translation."));
+        mark(io, x, "went     back").andExpect(status().isBadRequest()).andExpect(status().reason("Copy at least 10 characters of the translation."));
+        mark(io, x, "I went back.\u200b\u200b").andExpect(status().isBadRequest());
+        mark(io, x, "Words the translation does not hold.").andExpect(status().isBadRequest())
+                .andExpect(status().reason("The words must be copied exactly from the checked translation."));
+        mark(io, x, "   ").andExpect(status().isBadRequest());
+        call(post(url("/exclusions/" + x + "/translation")), io, Map.of()).andExpect(status().isBadRequest());
+        mark(io, UUID.randomUUID().toString(), ENGLISH_PART).andExpect(status().isNotFound());
+        UUID elsewhere = fir(2, "2026-10-01T10:00:00Z", "Fictional other information");
+        call(post("/api/firs/" + elsewhere + "/final-report/exclusions/" + x + "/translation"), io, Map.of("passage", ENGLISH_PART))
+                .andExpect(status().isNotFound());
+        for (String who : new String[] {outsider, desk, otherIo}) mark(who, x, ENGLISH_PART).andExpect(status().isForbidden());
+        mvc.perform(post(url("/exclusions/" + x + "/translation"))).andExpect(status().isUnauthorized());
+        assertThat(db.sql("select count(*) from translation_exclusion").query(Long.class).single()).isZero();
+        mark(sho, x, ENGLISH_PART).andExpect(status().isCreated());
+        mark(io, x, ENGLISH_PART).andExpect(status().isConflict()).andExpect(status().reason("These words of the translation are already marked."));
+        takeBack(io, x, "Fictional reason to take it back").andExpect(status().isCreated());
+        mark(io, x, "I saw the invented caller's vehicle.").andExpect(status().isConflict()).andExpect(status().reason("This request was already taken back."));
+    }
+
+    @Test
+    void aProtectedCaseOrAMaskedPersonGetsNoTranslationEvenOneCheckedBefore() throws Exception {
+        UUID s = marathi(witness, MARATHI, ENGLISH);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        mark(io, asked(s, MARATHI_PART), ENGLISH_PART).andExpect(status().isCreated());
+        db.sql("update person set identity_masked = true where id = ?").param(witness).update();
+        var c = copy(true);
+        assertThat(c.get("withheld").asBoolean()).isTrue();
+        assertThat(of(c, "W1").get("translation").isNull()).isTrue();
+        assertThat(of(c, "W1").get("translation_checked_by_name").isNull()).isTrue();
+        assertThat(c.get("translationUnmarked")).isEmpty();
+        assertThat(c.get("translationsLeftOut")).isEmpty();
+        assertThat(c.toString()).doesNotContain("Quill").doesNotContain("invented").doesNotContain("translation_in_time");
+        // seeing the marked words on such a case is a read of the statements, and is logged
+        read("/exclusions", io);
+        assertThat(db.sql("select count(*) from protected_read where what = 'statements'").query(Long.class).single()).isPositive();
+    }
+
+    @Test
+    void aCopyRecordedBeforeWordsWereMarkedIsWarnedAbout() throws Exception {
+        UUID s = marathi(witness, MARATHI, ENGLISH);
+        String x = asked(s, MARATHI_PART);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        give("court", false).andExpect(status().isCreated());
+        assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isZero();
+        mark(io, x, ENGLISH_PART).andExpect(status().isCreated());
+        mark(io, x, "I saw the invented caller's vehicle.").andExpect(status().isCreated());
+        // one request, however many markings
+        assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isEqualTo(1);
+        takeBack(io, x, "Fictional reason to take it back").andExpect(status().isCreated());
+        assertThat(read("/exclusions", io).get("given").get(0).get("parts_asked_after").asInt()).isZero();
+    }
+
+    @Test
+    void aLongPartIsTakenOutAndTheCopyIsStillPrepared() throws Exception {
+        // a whole long statement may be asked for: 3,900 words, within the 20,000 characters taken
+        String longSaid = "काळ ".repeat(3900) + "संपले.", longEnglish = "dark ".repeat(3900) + "end.";
+        UUID s = marathi(witness, longSaid, longEnglish);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        mark(io, asked(s, longSaid), longEnglish).andExpect(status().isCreated());
+        var c = copy(true);
+        assertThat(of(c, "W1").get("text").asText()).isEqualTo("[withheld]");
+        assertThat(of(c, "W1").get("translation").asText()).isEqualTo("[withheld]");
+    }
+
+    @Test
+    void noTranslationIsAddedWhileAStatementWithNoCheckedTranslationHasWordsAskedToBeLeftOut() throws Exception {
+        UUID untranslated = marathi(witness, MARATHI, null);
+        UUID second = person(fir, "witness", "W2", "Fictional Witness Two", false);
+        marathi(second, "दुसरे काल्पनिक विधान येथे आहे.", "Another invented account. " + ENGLISH_PART);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        String x = asked(untranslated, MARATHI_PART);
+        // the English words of the request are not known, so no translation can be searched for them
+        var c = copy(true);
+        assertThat(why(c)).containsExactly("W2 other_not_marked");
+        assertThat(of(c, "W2").get("translation").isNull()).isTrue();
+        assertThat(c.toString()).doesNotContain("Quill");
+        assertThat(c.get("translationUnmarked").toString()).isEqualTo("[\"W1\"]");
+        assertThat(copy(false).get("translationUnmarked").toString()).isEqualTo("[\"W1\"]");
+        // translated and marked (also after the signature), the other translation goes in without those words
+        translated(untranslated, ENGLISH);
+        mark(io, x, ENGLISH_PART).andExpect(status().isCreated());
+        var after = copy(true);
+        assertThat(why(after)).containsExactly("W1 after_signing");
+        assertThat(of(after, "W2").get("translation").asText()).isEqualTo("Another invented account. [withheld]");
+    }
+
+    @Test
+    void everyKindOfSpaceAndLineEndReadsAsOneAndTheMarkEndsOnTheLastWord() {
+        var parts = List.of(AccusedCopyController.anySpacing("red van near the gate"));
+        // tab, line tabulation, form feed, carriage return, next line (U+0085), line separator, wide and no-break spaces, in runs
+        assertThat(AccusedCopyController.cut("a red\t\u000B van\f\rnear\u0085\u2028the \u00a0\u3000gate  b", parts)).isEqualTo("a [withheld]  b");
+        assertThat(AccusedCopyController.cut(" \t red van near the gate\n", parts)).isEqualTo(" \t [withheld]\n");
+        // a control character that is no space keeps the words apart, as it did before
+        assertThat(AccusedCopyController.cut("red\u0001van near the gate", parts)).isEqualTo("red\u0001van near the gate");
+    }
+
+    @Test
+    void aWitnessWithNoLabelDoesNotBreakTheCopies() throws Exception {
+        UUID unnamed = person(fir, "witness", null, "Fictional Witness Unlabelled", false);
+        UUID s = marathi(unnamed, MARATHI, ENGLISH);
+        UUID said = statement(fir, witness, SAID);
+        UUID other = person(fir, "witness", null, "Fictional Witness Second Unlabelled", false);
+        statement(fir, other, SAID);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        asked(s, MARATHI_PART);
+        asked(said, PART);   // its words are repeated in the other unlabelled witness's statement
+        var c = copy(true);
+        assertThat(c.get("translationUnmarked").toString()).isEqualTo("[\"—\"]");
+        assertThat(c.get("alsoWithheldIn").toString()).contains("—");
+        assertThat(c.toString()).doesNotContain("Quill").doesNotContain(MARATHI_PART);
+    }
+
+    @Test
+    void aRecordOfACopySaysWhetherTheTranslationsWereInIt() throws Exception {
+        marathi(witness, MARATHI, ENGLISH);
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();   // not signed yet
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isTrue();
+        give(io, accused, "court", today()).andExpect(status().isBadRequest())
+                .andExpect(status().reason("Say whether the checked translations were in this copy."));
+        assertThat(db.sql("select count(*) from accused_copy_given").query(Long.class).single()).isZero();
+        give("court", true).andExpect(status().isCreated());
+        give("accused", false).andExpect(status().isCreated());
+        var rows = read("/exclusions", sho).get("given");
+        var said = StreamSupport.stream(rows.spliterator(), false)
+                .collect(java.util.stream.Collectors.toMap(g -> g.get("given_to").asText(), g -> g.get("with_translations").asBoolean()));
+        assertThat(said).isEqualTo(Map.of("court", true, "accused", false));
+        // a wrong answer: the record is taken back with its own reason and made again
+        String court = StreamSupport.stream(rows.spliterator(), false).filter(g -> g.get("given_to").asText().equals("court"))
+                .findFirst().orElseThrow().get("id").asText();
+        ungive(io, court, "wrong_translation").andExpect(status().isCreated());
+        give("court", false).andExpect(status().isCreated());
+    }
+
+    @Test
+    void whereNoTranslationCanBeInACopyNoAnswerIsAskedAndYesIsRefused() throws Exception {
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();
+        give("court", true).andExpect(status().isConflict())
+                .andExpect(status().reason("No checked translation can be in a copy of this case."));
+        String unasked = given(accused, "court", today());
+        assertThat(read("/exclusions", io).get("given").get(0).get("with_translations").isNull()).isTrue();
+        // no answer was given, so none can have been wrong
+        ungive(io, unasked, "wrong_translation").andExpect(status().isConflict())
+                .andExpect(status().reason("This record has no answer about translations to correct."));
+        give("accused", false).andExpect(status().isCreated());
+    }
+
+    @Test
+    void onAProtectedCaseNoCopyIsRecordedAsHoldingATranslation() throws Exception {
+        marathi(witness, MARATHI, ENGLISH);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();
+        give("court", true).andExpect(status().isConflict());
+        given(accused, "court", today());
+    }
+
+    @Test
+    void oneMomentOfSigningRulesTheCopyAndItsRecordAlike() throws Exception {
+        UUID s = marathi(witness, MARATHI, null);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        // checked a microsecond after the signing, before the signing's own history line was written
+        db.sql("""
+                insert into statement_translation (statement_id, translated_text, ai_text, ai_request_id, checked_by, checked_at)
+                select ?, ?, 'Fictional AI draft', ?, ?, updated_at + interval '1 microsecond' from final_report_draft where fir_id = ?""")
+                .params(s, ENGLISH, UUID.randomUUID(), ioId, fir).update();
+        var c = copy(true);
+        assertThat(of(c, "W1").get("translation").isNull()).isTrue();
+        assertThat(why(c)).containsExactly("W1 after_signing");
+        assertThat(read("/exclusions", io).get("translationsAsked").asBoolean()).isFalse();
+    }
+
+    @Test
+    void onlyTrueOrFalseAnswersWhetherTheTranslationsWereInACopy() throws Exception {
+        marathi(witness, MARATHI, ENGLISH);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        String start = "{\"personId\":\"" + accused + "\",\"to\":\"court\",\"on\":\"" + today() + "\"";
+        for (String answer : List.of("", ",\"translations\":null", ",\"translations\":\"\"", ",\"translations\":\"yes\"", ",\"translations\":[true]",
+                ",\"translations\":{}"))
+            call(post(url("/given")), io, start + answer + "}").andExpect(status().isBadRequest());
+        assertThat(db.sql("select count(*) from accused_copy_given").query(Long.class).single()).isZero();
+        // one standing record of the same copy: a second answer does not stand beside the first
+        give("court", true).andExpect(status().isCreated());
+        give("court", false).andExpect(status().isConflict());
+        // another case's accused through this case's address, and this accused through another case's
+        UUID other = fir(2, "2026-10-02T10:00:00Z", "Fictional other information");
+        call(post("/api/firs/" + other + "/final-report/given"), io,
+                Map.of("personId", accused, "to", "accused", "on", today().toString(), "translations", false)).andExpect(status().isNotFound());
     }
 }

@@ -13,10 +13,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); setSession(null) })
 const WORDS = 'A fictional neighbour saw nothing that evening.'
 const head = { fir_no: 5, fir_year: 2026, station: 'Fictional North PS', io_name: 'SI Fictional First', io_rank: 'SI', law: 'bnss', court: 'Fictional Magistrate Court' }
 const standing = { id: 'x1', statement_id: 'st1', label: 'W1', statement_recorded_at: '2026-10-02T10:00:00Z', passage: WORDS, ground: 'not_relevant', reason: 'Fictional reason for the court.',
-  recorded_at: '2026-10-03T10:00:00Z', recorded_by_name: 'SI Fictional First', withdrawn_reason: null, withdrawn_at: null, withdrawn_by_name: null }
+  recorded_at: '2026-10-03T10:00:00Z', recorded_by_name: 'SI Fictional First', withdrawn_reason: null, withdrawn_at: null, withdrawn_by_name: null, translation: null }
 const takenBack = { ...standing, id: 'x2', passage: 'Words once asked about here.', ground: 'not_essential', withdrawn_at: '2026-10-04T10:00:00Z', withdrawn_by_name: 'Insp Fictional Head', withdrawn_reason: 'Fictional second thought.' }
 const requests = { exclusions: [standing, takenBack], head, accused: [{ id: 'a1', label: 'A1', name: 'Fictional Accused' }, { id: 'a2', label: 'A2', name: null }], signed: true, namesWithheld: false,
-  signedOn: '2026-10-05', given: [] }
+  signedOn: '2026-10-05', given: [], translationWords: [], translated: false }
 const statements = { witnesses: [], statements: [{ id: 'st1', label: 'W1', recorded_at: '2026-10-02T10:00:00Z', language: 'en', original_text: `I saw a van. ${WORDS} I went home.` }] }
 
 const enclosures = [
@@ -33,8 +33,9 @@ const firPaper = { withheld: false, complaint: null, informants: [], head: { fir
   outside_limits_place: null, occurrence_known: false, occurrence_from: null, occurrence_to: null, occurrence_place: 'Fictional Market Road', contents_original: 'Fictional information as given', contents_language: 'en',
   action_taken: 'investigate', action_reason: null, station: 'Fictional North PS', district: 'North', state: 'National', io_name: null, io_rank: null, law: 'bnss', sections: 'BNS 318(4)', later_sections: 0 } }
 const copy = { accused: { label: 'A1', name: 'Fictional Accused' }, head: { fir_no: 5, fir_year: 2026, station: 'Fictional North PS', law: 'bnss' }, withheld: false, report, fir: firPaper,
-  statements: [{ label: 'W1', name: 'Fictional Witness', recorded_at: '2026-10-02T10:00:00Z', recorded_by_name: 'SI Fictional First', language: 'mr', text: 'I saw a van. [withheld] I went home.' }],
-  enclosures, laterStatements: 2, withheldParts: 1, alsoWithheldIn: ['report', 'fir', 'W2'] }
+  statements: [{ label: 'W1', name: 'Fictional Witness', recorded_at: '2026-10-02T10:00:00Z', recorded_by_name: 'SI Fictional First', language: 'mr', text: 'I saw a van. [withheld] I went home.',
+    translation: null, translation_checked_at: null, translation_checked_by_name: null }],
+  enclosures, laterStatements: 2, withheldParts: 1, alsoWithheldIn: ['report', 'fir', 'W2'], translationUnmarked: [], translationsLeftOut: [] }
 
 type Call = { url: string; method: string; body: unknown }
 function stub(over: Record<string, unknown> = {}, fail: Record<string, string> = {}) {
@@ -109,7 +110,10 @@ test('a request is taken back with a reason; a refusal of the server is shown', 
   await open()
   fireEvent.change(screen.getByLabelText('Why it is taken back'), { target: { value: 'Fictional reason to take it back' } })
   click('Take back this request')
-  expect((await screen.findByRole('alert')).textContent).toBe('This request was already taken back.')
+  // inside the form: its open side panel covers the part's own line
+  const form = screen.getByLabelText('Why it is taken back').closest('form')!
+  expect((await within(form).findByRole('alert')).textContent).toBe('This request was already taken back.')
+  expect((screen.getByLabelText('Why it is taken back') as HTMLTextAreaElement).value).toBe('Fictional reason to take it back')
   expect(calls.find((c) => c.method === 'POST')!.body).toEqual({ reason: 'Fictional reason to take it back' })
   cleanup()
   const more = stub()
@@ -259,7 +263,7 @@ test('what the record does not hold is left blank, never "null", in the list, th
   stub({ '/final-report/exclusions': { ...requests, exclusions: [standing, bare], head: { ...head, io_rank: null }, accused: [{ id: 'a1', label: null, name: 'Fictional Accused' }] },
     '/statements': { witnesses: [], statements: [{ ...statements.statements[0], label: null }] },
     '/final-report/copies/a1': { ...copy, accused: { label: null, name: null }, head: { ...copy.head, law: 'something new' }, report: { ...report, head: { ...report.head, signed_at: null }, enclosures: [{ kind: 'statement', ref: null, detail: null, on_date: null, state: 'ok', note: null }] }, fir: null,
-      statements: [{ ...copy.statements[0], label: null, name: null, recorded_by_name: null }],
+      statements: [{ ...copy.statements[0], label: null, name: null, recorded_by_name: null, translation: 'A fictional translation.', translation_checked_at: '2026-10-04T10:00:00Z', translation_checked_by_name: null }],
       enclosures: [{ kind: 'notice', ref: 'BNSS_94', detail: null, on_date: null, state: 'wait', note: null }], laterStatements: 0, alsoWithheldIn: [] } })
   render(<AccusedCopies firId="f1" />)
   await open()
@@ -271,6 +275,8 @@ test('what the record does not hold is left blank, never "null", in the list, th
   const paper = await screen.findByRole('article', { name: 'Copy for the accused, paper' })
   expect(paper.textContent).toContain('Under BNSS 193(8), 230')
   expect(paper.textContent).toContain('Statement of , recorded')
+  expect(paper.textContent).toContain('English translation, checked by ,')
+  expect(paper.textContent).toContain('English translation of the statement of ')
   expect(paper.textContent).toContain('Statement of  (BNSS 180)')   // the report's own index, for a witness with no label
   expect(paper.textContent).not.toMatch(/null|undefined/)
   expect(document.body.textContent).not.toMatch(/null|undefined/)
@@ -325,4 +331,107 @@ test('the note to the Magistrate is read again before it prints; with every requ
   click('Print this paper')
   await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
   expect(window.print).not.toHaveBeenCalled()
+})
+
+const ENGLISH = 'I saw a vehicle. A neighbour saw nothing at all that night. I went back.'
+const SAYS = 'A neighbour saw nothing at all that night.'
+const translated = { ...requests, translated: true, exclusions: [{ ...standing, translation: ENGLISH }, { ...takenBack, translation: ENGLISH }] }
+
+test('words of the checked translation are marked for a standing request, from a selection, and sent word for word', async () => {
+  const calls = stub({ '/final-report/exclusions': translated })
+  const changed = vi.fn()
+  render(<AccusedCopies firId="f1" onChanged={changed} />)
+  await open()
+  // only the standing request asks for it
+  expect(screen.getAllByText('Not yet marked in the English translation')).toHaveLength(1)
+  const kept = screen.getByLabelText('The checked translation (select the words)') as HTMLTextAreaElement
+  expect(kept.readOnly).toBe(true)
+  const from = ENGLISH.indexOf(SAYS)
+  kept.setSelectionRange(from, from + SAYS.length)
+  click('Use the selected words')
+  const words = screen.getByLabelText('Words of the translation that say the same (at least 10 characters, exactly as kept)') as HTMLTextAreaElement
+  expect(words.value).toBe(SAYS)
+  words.closest('details')!.open = true
+  click('Keep these words of the translation')
+  await waitFor(() => expect(changed).toHaveBeenCalled())
+  expect(calls.find((c) => c.method === 'POST')).toEqual({ url: '/final-report/exclusions/x1/translation', method: 'POST', body: { passage: SAYS } })
+  await waitFor(() => expect(words.value).toBe(''))
+  expect(words.closest('details')!.open).toBe(false)   // the side panel no longer covers the page
+})
+
+test('a refused marking keeps the typed words and shows why', async () => {
+  stub({ '/final-report/exclusions': translated }, { '/final-report/exclusions/x1/translation': 'These words of the translation are already marked.' })
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  const words = screen.getByLabelText('Words of the translation that say the same (at least 10 characters, exactly as kept)') as HTMLTextAreaElement
+  fireEvent.change(words, { target: { value: SAYS } })
+  words.closest('details')!.open = true
+  click('Keep these words of the translation')
+  const why = await screen.findByRole('alert')
+  expect(why.textContent).toBe('These words of the translation are already marked.')
+  expect(why.closest('form')).toBe(words.closest('form'))   // the open side panel covers the rest of the page
+  expect(words.closest('details')!.open).toBe(true)
+  expect(words.value).toBe(SAYS)
+  // sent again and kept, the line is gone
+  stub({ '/final-report/exclusions': translated })
+  click('Keep these words of the translation')
+  await waitFor(() => expect(words.value).toBe(''))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('marked words are shown with the request and in the note to the Magistrate', async () => {
+  stub({ '/final-report/exclusions': { ...translated, translationWords: [{ exclusion_id: 'x1', passage: SAYS, recorded_at: '2026-10-06T10:00:00Z', recorded_by_name: 'SI Fictional Marker' }] } })
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  expect(document.body.textContent).toContain('Marked in the translation by SI Fictional Marker')
+  expect(screen.queryByText('Not yet marked in the English translation')).toBeNull()
+  click('Show the note to the Magistrate')
+  expect(screen.getByRole('article').textContent).toContain(`In the English translation: ${SAYS}`)
+})
+
+test('the translations are asked for only when ticked, printed under the statement and listed in the index', async () => {
+  const withIt = { ...copy, statements: [{ ...copy.statements[0], translation: 'I saw a vehicle. [withheld] I went back.', translation_checked_at: '2026-10-04T10:00:00Z', translation_checked_by_name: 'SI Fictional Checker' }] }
+  const calls = stub({ '/final-report/exclusions': translated, '/final-report/copies/a1?translations=true': withIt })
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  click('Prepare the copy for A1 Fictional Accused')
+  const plain = await screen.findByRole('article', { name: 'Copy for the accused, paper' })
+  expect(plain.textContent).not.toContain('English translation')
+  const box = screen.getByRole('checkbox', { name: 'Add the checked English translations of statements' })
+  fireEvent.click(box)
+  // the paper made without them is gone
+  expect(screen.queryByRole('article')).toBeNull()
+  click('Prepare the copy for A1 Fictional Accused')
+  const paper = await screen.findByRole('article', { name: 'Copy for the accused, paper' })
+  expect(paper.querySelector('blockquote[lang="mr"] ~ blockquote[lang="en"]')!.textContent).toBe('I saw a vehicle. [withheld] I went back.')
+  expect(paper.textContent).toContain('English translation, checked by SI Fictional Checker')
+  expect(paper.textContent).toContain('The statement as recorded above is the record.')
+  expect(paper.textContent).toContain('English translation of the statement of W1')
+  fireEvent.click(within(paper).getByRole('button', { name: 'Print this paper' }))
+  await waitFor(() => expect(window.print).toHaveBeenCalled())
+  expect(calls.filter((c) => c.url === '/final-report/copies/a1?translations=true')).toHaveLength(2)
+})
+
+test('the officer is told, outside the paper, what was not searched in English and why a translation was left out', async () => {
+  stub({ '/final-report/copies/a1': { ...copy, translationUnmarked: ['W1', 'W1', 'W3'],
+    translationsLeftOut: [{ label: 'W2', recorded_at: '2026-10-02T10:00:00Z', why: 'repeats' }, { label: 'W4', recorded_at: '2026-10-02T10:00:00Z', why: 'after_signing' }] } })
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  expect(screen.queryByRole('checkbox')).toBeNull()   // no translation on this case
+  click('Prepare the copy for A1 Fictional Accused')
+  const paper = await screen.findByRole('article', { name: 'Copy for the accused, paper' })
+  const alerts = screen.getAllByRole('alert').map((a) => a.textContent)
+  expect(alerts.some((a) => a!.startsWith('The words left out of the statement of W1, W3 are not yet marked'))).toBe(true)
+  expect(document.body.textContent).toContain('Translation of the statement of W2')
+  expect(document.body.textContent).toContain('ask for them on this statement too and mark them')
+  expect(document.body.textContent).toContain('it was checked after the report was signed')
+  expect(paper.textContent).not.toContain('not added')
+  expect(paper.textContent).not.toContain('not yet marked')
+})
+
+test('a protected case offers no translations', async () => {
+  stub({ '/final-report/exclusions': { ...translated, namesWithheld: true } })
+  render(<AccusedCopies firId="f1" />)
+  await open()
+  expect(screen.queryByRole('checkbox')).toBeNull()
 })

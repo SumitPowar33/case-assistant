@@ -55,7 +55,7 @@ export default function FinalReport({ firId, me, text, victimProtected }: { firI
   return (
     <div className="two-col">
       <section aria-labelledby="fr-title">
-        <h2 id="fr-title">{t('fr.title')}</h2>
+        <h2 id="fr-title">{t('fr.title', { cite: data.law === 'crpc' ? 'CrPC 173' : 'BNSS 193' })}</h2>
         <p className="note">{t('fr.lede')}</p>
         <p>{t('fr.particulars', { sections: p.sections || '—', accused: p.accused, witnesses: p.witnesses, statements: p.statements_from, items: p.evidence_items })}</p>
         <p><span className={`chip ${STATUS_CHIP[status]}`}>{t.code('frStatus', status)}</span>

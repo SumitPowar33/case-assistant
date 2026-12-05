@@ -26,6 +26,7 @@ export default function Cdr({ firId, version = 0 }: { firId: string; version?: n
   const items = useLoad<Item[]>(`/firs/${firId}/evidence`, version)   // an item added on the Evidence part shows here at once
   const electronic = (Array.isArray(items.data) ? items.data : []).filter((e) => e.kind === 'electronic')
   const [note, setNote] = useState('')
+  const [refused, setRefused] = useState('')   // shown inside the open load form, which covers the line below it
   const [busy, setBusy] = useState(false)
   const [data, setData] = useState<Analysis | null>(null)
   const [summary, setSummary] = useState<Summary | null>(null)
@@ -38,6 +39,7 @@ export default function Cdr({ firId, version = 0 }: { firId: string; version?: n
     if (!file || !file.size) return
     setBusy(true)
     setNote('')
+    setRefused('')
     try {
       const out = await send<{ lines: number; skipped: number; problems: string[] }>(`/firs/${firId}/cdr`, 'POST', {
         evidenceItemId: f.get('item'), target: f.get('target'), filename: file.name, contentBase64: base64(await file.arrayBuffer()) })
@@ -45,13 +47,13 @@ export default function Cdr({ firId, version = 0 }: { firId: string; version?: n
       form.reset()
       if (data) await show()
     } catch (err) {
-      setNote((err as Error).message)
+      setRefused((err as Error).message)
     }
     setBusy(false)
   }
 
+  // the line below is left alone: after a load it says which lines of the file could not be read
   async function show() {
-    setNote('')
     setSummary(null)
     try { setData(await get<Analysis>(`/firs/${firId}/cdr`)) } catch (err) { setNote((err as Error).message) }
   }
@@ -84,12 +86,13 @@ export default function Cdr({ firId, version = 0 }: { firId: string; version?: n
             <label>{t('cdr.target')} <input name="target" required inputMode="tel" maxLength={20} /></label>
             <label>{t('cdr.file')} <input name="file" type="file" accept=".csv,text/csv,text/plain" required /></label>
             <p className="sub">{t('cdr.checkNote')}</p>
+            {refused && <p role="alert">{refused}</p>}
             <button type="submit" disabled={busy}>{t(busy ? 'cdr.busy' : 'cdr.submit')}</button>
           </form>
         )}
       </details>
       {note && <p role="status">{note}</p>}
-      {!data ? <p><button type="button" onClick={show}>{t('cdr.show')}</button> <small>{t('cdr.logged')}</small></p>
+      {!data ? <p><button type="button" onClick={() => { setNote(''); void show() }}>{t('cdr.show')}</button> <small>{t('cdr.logged')}</small></p>
         : !data.files.length ? <p>{t('cdr.none')}</p> : <>
           {data.files.map((f) => (
             <section key={f.id} className="card" aria-label={t('cdr.fileTitle', { evidence: f.evidence, target: who(f.target, f.target_person) })}>

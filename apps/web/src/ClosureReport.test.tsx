@@ -108,3 +108,28 @@ test('a decision with no date and no note is shown without them', async () => {
   expect(decided.textContent).not.toMatch(/undefined|null|order/)
   expect(screen.queryByText(/Record the Magistrate's decision/)).toBeNull()
 })
+
+test('after a saved correction the form starts from the newest ground, so a second correction cannot put the old one back', async () => {
+  const first = { id: 'r1', filed_on: '2026-10-20', court: 'Fictional JMFC Court', report_no: 'FR-1', ground: 'untraced', reason: 'accused could not be traced',
+    informant_informed_on: null, recorded_by_name: 'SI Fictional', corrected: false, decision: 'accepted', decided_on: '2026-10-22', decision_note: null }
+  const rows: unknown[] = [first]
+  const writes: { url: string; body: unknown }[] = []
+  stub(rows, writes)
+  const view = render(<ClosureReport firId="f1" version={0} onSaved={() => {}} />)
+  const fix = (await screen.findByText('Correct this closure report')).closest('details')!
+  const ground = () => within(fix).getByLabelText('Ground') as HTMLSelectElement
+  const save = (why: string) => {
+    fireEvent.change(within(fix).getByLabelText('Why this is being corrected'), { target: { value: why } })
+    fireEvent.click(within(fix).getByRole('button', { name: 'Save' }))
+  }
+  fireEvent.change(ground(), { target: { value: 'civil_nature' } })
+  rows[0] = { ...first, ground: 'civil_nature', report_no: 'FR-1A', corrected: true }
+  save('the ground was entered wrongly')
+  await vi.waitFor(() => expect(writes).toHaveLength(1))
+  view.rerender(<ClosureReport firId="f1" version={1} onSaved={() => {}} />)
+  await screen.findByText(/FR-1A: filed on/)
+  expect(ground().value).toBe('civil_nature')
+  save('the number was typed wrongly')
+  await vi.waitFor(() => expect(writes).toHaveLength(2))
+  expect(writes[1].body).toMatchObject({ ground: 'civil_nature' })
+})

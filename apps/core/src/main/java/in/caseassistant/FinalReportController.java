@@ -116,7 +116,7 @@ class FinalReportController {
                        (select coalesce(string_agg(act || ' ' || section, ', ' order by act, section), '') from fir_section where fir_id = f.id
                         and (cast(:until as timestamptz) is null or added_at is null or added_at <= cast(:until as timestamptz))) as sections,
                        d.status, d.facts_text, d.evidence_text, ap.full_name as approved_by, ap.rank as approved_rank, sg.full_name as signed_by, sg.rank as signed_rank,
-                       (select max(at) from final_report_event e where e.draft_id = d.id and e.action = 'signed') as signed_at,
+                       case when d.status = 'signed' then d.updated_at end as signed_at,   -- as the database counts it (V79, V81): a signed report never changes
                        c.report_no, c.court, c.filed_on,
                        """ + LAW + """
 

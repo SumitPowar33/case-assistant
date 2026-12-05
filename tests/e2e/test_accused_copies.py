@@ -158,6 +158,14 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
 
             # taken back with a reason: the paper goes, and the request stays on the list
             card.get_by_role("group").filter(has_text="Take back this request").locator("summary").click()
+            # a refusal is read inside the open panel, which covers the whole phone screen; the typed words stay
+            card.get_by_label("Why it is taken back").fill("short")
+            card.get_by_role("button", name="Take back this request").click()
+            refused = card.locator("form").filter(has=page.get_by_label("Why it is taken back")).get_by_role("alert")
+            expect(refused).to_have_text("Give a reason of at least 10 characters.")
+            expect(refused).to_be_in_viewport()
+            expect(card.get_by_label("Why it is taken back")).to_have_value("short")
+            page.screenshot(path=shots / "accused-copies-refused-390.png")
             card.get_by_label("Why it is taken back").fill("Fictional: the sentence may be given after all.")
             card.get_by_role("button", name="Take back this request").click()
             expect(card.get_by_text("Taken back", exact=True)).to_be_visible()
@@ -180,5 +188,105 @@ def test_the_io_asks_for_a_part_to_be_left_out_and_prints_the_accused_s_copy(tmp
             record.screenshot(path=shots / "accused-copies-given-390.png")
             page.screenshot(path=shots / "accused-copies-page-390.png", full_page=True)
             assert page.evaluate("document.documentElement.scrollWidth") <= 390
+            browser.close()
+        assert not errors, f"errors in the page: {errors}"
+
+
+MARATHI_PART = "काल्पनिक शेजारी बाईंनी काहीच पाहिले नाही."
+MARATHI = f"काल्पनिक दुकानात मी माहिती देणाऱ्याला पाहिले. {MARATHI_PART} मग मी घरी गेलो."
+ENGLISH_PART = "A fictional neighbour, Mrs Quill, saw nothing at all."
+ENGLISH = f"I saw the fictional informant at the shop. {ENGLISH_PART} Then I went home."
+
+
+def test_the_io_marks_the_words_in_the_checked_translation_and_adds_it_to_the_copy():
+    """V80: a Marathi statement with its checked English translation; the report repeats the English words. Until they are
+    marked the officer is told and no translation is added; once marked they are in no text of the copy, and the translation
+    goes in under the statement when ticked."""
+    shots = ROOT / "apps/core/target"
+    with running_core(DB + "_tr") as (api, admin, password):
+        demo = load_demo(api.base, admin, password, tag="trcopies")
+        tok = {u: api.token(u, p) for u, p in demo["accounts"].items()}
+        io, sho, desk = tok["io.trcopies"], tok["sho.trcopies"], tok["front_desk.trcopies"]
+        me = api.call("GET", "/api/me", token=io)[1]
+        now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        status, fir = api.call("POST", "/api/firs", {
+            "stationId": me["station_id"], "firYear": now.year, "firNo": 72, "gdEntryNo": "GD-72", "registeredAt": now.isoformat(),
+            "informationReceivedAt": now.isoformat(), "contentsOriginal": "A fictional caller asked for a code at a fictional shop.",
+            "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, desk)
+        assert status == 201, fir
+        case = f"/api/firs/{fir['id']}"
+
+        def call(method, path, body, token, want):
+            status, answer = api.call(method, case + path, body, token)
+            assert status == want, (path, status, answer)
+            return answer
+
+        call("POST", "/people", {"role": "accused", "label": "A1", "identityKnown": True, "fullName": "Fictional Account Holder Demo"}, io, 201)
+        witness = call("POST", "/people", {"role": "witness", "label": "W1", "identityKnown": True, "fullName": "Fictional Shop Keeper Demo"}, io, 201)["id"]
+        statement = call("POST", "/statements", {"personId": witness, "language": "mr", "medium": "written", "text": MARATHI}, io, 201)["id"]
+        call("POST", f"/statements/{statement}/translation", {"text": ENGLISH, "aiText": ENGLISH,
+                                                             "aiRequestId": "6f1f5c1e-0000-4000-8000-000000000001"}, io, 201)
+        call("PUT", "/playbook", {"playbookId": "cyber-fraud"}, io, 204)
+        call("PUT", "/final-report", {"language": "en", "facts": f"The witness says: {ENGLISH_PART}", "evidence": "The bank statement E1 (fictional)."}, io, 200)
+        call("POST", "/final-report/submit", None, io, 200)
+        call("POST", "/final-report/decision", {"decision": "approve"}, sho, 200)
+        call("POST", "/final-report/sign", None, io, 200)
+        call("POST", "/final-report/exclusions", {"statementId": statement, "passage": MARATHI_PART, "ground": "not_relevant", "reason": REASON}, io, 201)
+
+        with serving_web(api.base) as web, sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = no_tour(browser.new_page(viewport={"width": 1280, "height": 900}))
+            page.set_default_timeout(15000)
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(web)
+            sign_in(page, "io.trcopies", demo["accounts"]["io.trcopies"])
+            page.locator("header select").first.select_option("en")
+            page.evaluate(f"location.hash = '#/firs/{fir['id']}/finalReport'")
+            card = page.get_by_role("region", name="Copies for the accused")
+            card.get_by_role("button", name="Open the copies and the parts left out").click()
+            expect(card.get_by_text("Not yet marked in the English translation")).to_be_visible()
+            box = card.get_by_role("checkbox", name="Add the checked English translations of statements")
+            box.check()
+            prepare = card.get_by_role("button", name="Prepare the copy for A1 Fictional Account Holder Demo")
+            prepare.click()
+            paper = page.get_by_role("article", name="Copy for the accused, paper")
+            expect(card.get_by_role("alert").filter(has_text="not yet marked in a checked English translation of it")).to_be_visible()
+            expect(paper).to_contain_text("Mrs Quill")   # the report's English words are unknown until marked
+            expect(paper).not_to_contain_text("Then I went home.")
+
+            card.get_by_text("Mark these words in the English translation", exact=True).click()
+            kept = card.get_by_label("The checked translation (select the words)")
+            kept.evaluate("(box, part) => { box.focus(); box.setSelectionRange(box.value.indexOf(part), box.value.indexOf(part) + part.length) }", ENGLISH_PART)
+            card.get_by_role("button", name="Use the selected words").click()
+            card.get_by_role("button", name="Keep these words of the translation").click()
+            expect(card.get_by_text("Marked in the translation by", exact=False)).to_be_visible()
+            expect(paper).to_have_count(0)
+            card.screenshot(path=shots / "accused-translation-1280.png")
+            prepare.click()
+            expect(paper).to_contain_text("Then I went home.")
+            expect(paper).to_contain_text("The statement as recorded above is the record.")
+            expect(paper).to_contain_text("English translation of the statement of W1")
+            expect(paper).to_contain_text("The witness says: [withheld]")
+            expect(paper).not_to_contain_text("Mrs Quill")
+            expect(paper).not_to_contain_text(MARATHI_PART)
+            paper.screenshot(path=shots / "accused-translation-copy-1280.png")
+            # the record of this copy says whether the translations were in it (V81); the officer answers
+            record = card.get_by_role("region", name="Copies submitted or handed over")
+            accused = record.get_by_label("Accused person")
+            accused.select_option(index=1)
+            today = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date().isoformat()
+            record.get_by_label("Day of the copy").fill(today)
+            record.get_by_role("button", name="Record this copy").click()
+            expect(record.get_by_text("No copy recorded yet", exact=False)).to_be_visible()   # not answered: nothing is sent
+            record.get_by_label("Checked English translations in this copy").select_option("yes")
+            record.get_by_role("button", name="Record this copy").click()
+            expect(record.get_by_role("listitem")).to_contain_text("With the checked translations of statements")
+            record.screenshot(path=shots / "accused-translation-given-1280.png")
+            page.set_viewport_size({"width": 390, "height": 844})
+            assert page.evaluate("document.documentElement.scrollWidth") <= 390
+            assert paper.evaluate("e => e.scrollWidth <= e.clientWidth + 1")
+            card.screenshot(path=shots / "accused-translation-390.png")
+            record.screenshot(path=shots / "accused-translation-given-390.png")
             browser.close()
         assert not errors, f"errors in the page: {errors}"

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { useState } from 'react'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { AddEvidenceForm, AddPersonForm, NewFirForm } from './Forms'
+import { AddEvidenceForm, AddPersonForm, Form, NewFirForm } from './Forms'
+import TypingField from './TypingField'
 import { istIso, parseSections } from './formats'
-import { setSession } from './api'
+import { send, setSession } from './api'
 import { ScreenLangContext } from './i18n'
 
 const io = { id: 'u1', username: 'si.fictional', full_name: 'SI Fictional', rank: 'SI', role: 'io', station_id: 's1', permissions: ['fir.register', 'case.lead'], case_scope: 'none' as const }
@@ -238,4 +240,84 @@ test('if the network is still down when "online" fires, the form waits for the n
   fail = false
   window.dispatchEvent(new Event('online'))
   await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+})
+
+/** fetch that is down until `net.down` is cleared; each answered body is kept. */
+function flaky() {
+  const net = { down: true, sent: [] as Record<string, unknown>[], hold: null as Promise<void> | null }
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+    if (net.down) throw new TypeError('Failed to fetch')
+    net.sent.push(JSON.parse(init!.body as string))
+    await net.hold
+    return { ok: true, status: 201, json: async () => ({}) }
+  }))
+  return net
+}
+async function savedOffline(saved = vi.fn()) {
+  const net = flaky()
+  const view = render(<AddPersonForm firId="f1" onSaved={saved} />)
+  type('Label', 'A9')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('alert')
+  net.down = false
+  return { net, saved, form: view.container.querySelector('form')! }
+}
+
+test('after the automatic send the form is reset as after a pressed save, so its panel closes and nothing typed stays to be saved twice', async () => {
+  const { saved, form } = await savedOffline()
+  const reset = vi.fn()
+  form.addEventListener('reset', reset)   // App.tsx closes the open panel on this
+  window.dispatchEvent(new Event('online'))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  expect(reset).toHaveBeenCalledTimes(1)
+  expect((screen.getByLabelText('Label') as HTMLInputElement).value).toBe('')
+})
+
+test('a field changed after the network dropped cancels the automatic send, so an older copy never goes in place of what is on the screen', async () => {
+  const { net, saved } = await savedOffline()
+  type('Label', 'A10')
+  expect(screen.queryByRole('alert')).toBeNull()   // the note that it will be sent again no longer holds
+  window.dispatchEvent(new Event('online'))
+  await Promise.resolve()
+  expect(net.sent).toHaveLength(0)
+  expect((screen.getByLabelText('Label') as HTMLInputElement).value).toBe('A10')
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+  expect(net.sent).toMatchObject([{ label: 'A10' }])
+})
+
+test('"online" arriving while a pressed save is on its way sends nothing a second time', async () => {
+  const { net, saved } = await savedOffline()
+  let answer = () => {}
+  net.hold = new Promise<void>((done) => { answer = done })
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() => expect(net.sent).toHaveLength(1))
+  window.dispatchEvent(new Event('online'))
+  await Promise.resolve()
+  expect(net.sent).toHaveLength(1)
+  answer()
+  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1))
+})
+
+/** A form with a field the app fills itself (dictation, a picked suggestion): its value changes without the field's own event. */
+function Dictated({ saved }: { saved: () => void }) {
+  const [words, setWords] = useState('first words')
+  return (<>
+    <button type="button" onClick={() => setWords('first words and more')}>dictate</button>
+    <Form title="Record" submit={() => send('/x', 'POST', { words })} onSaved={saved}><TypingField label="Words" value={words} onChange={setWords} /></Form>
+  </>)
+}
+
+test('words the app itself puts into a field after the network dropped cancel the automatic send too', async () => {
+  const net = flaky()
+  const saved = vi.fn()
+  render(<Dictated saved={saved} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByRole('alert')
+  net.down = false
+  fireEvent.click(screen.getByRole('button', { name: 'dictate' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  window.dispatchEvent(new Event('online'))
+  await Promise.resolve()
+  expect(net.sent).toHaveLength(0)
 })

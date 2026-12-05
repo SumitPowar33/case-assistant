@@ -42,7 +42,8 @@ def test_the_io_loads_the_seized_cdr_file_and_reads_its_analysis(core, page, tmp
     page.get_by_label("Number whose records these are").fill("9000011111")
     page.get_by_label("CDR file (CSV)").set_input_files(str(changed))
     page.get_by_role("button", name="Load", exact=True).click()
-    expect(page.get_by_role("status")).to_contain_text("not the one recorded as E1")
+    # read inside the open load panel, which covers the part
+    expect(page.locator("form").filter(has=page.get_by_label("CDR file (CSV)")).get_by_role("alert")).to_contain_text("not the one recorded as E1")
     page.get_by_label("CDR file (CSV)").set_input_files(str(seized))
     page.get_by_role("button", name="Load", exact=True).click()
     expect(page.get_by_role("status")).to_contain_text("3 records loaded, 0 lines could not be read.")

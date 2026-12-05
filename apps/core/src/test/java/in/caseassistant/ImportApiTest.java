@@ -142,6 +142,13 @@ class ImportApiTest {
     }
 
     @Test
+    void aSectionsCellWithThousandsOfClausesIsKeptAsOtherAndDoesNotBreakTheCheck() throws Exception {
+        UUID b = stage(sho1, s1, HEAD + "1,05/03/2024 10:00,IPC 420" + "(a)".repeat(5000) + ",Fictional phone theft,io.one,Fictional Complainant,,,GD-1,open\n");
+        mvc.perform(get("/api/imports/" + b + "/rows").header("Authorization", sho1)).andExpect(jsonPath("$[0].status").value("warning"))
+                .andExpect(jsonPath("$[0].messages[?(@.field == 'sections')].level").value("warning"));
+    }
+
+    @Test
     void approvingImportsTheGoodRowsWithPeopleSectionsAndTheIo() throws Exception {
         UUID b = stage(sho1, s1, GOOD + "9,xx,,,,,,,,\n");
         commit(sho1, b).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("imported")).andExpect(jsonPath("$.rows_imported").value(2))

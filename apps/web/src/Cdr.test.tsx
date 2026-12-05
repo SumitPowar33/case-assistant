@@ -112,7 +112,8 @@ test('without a file nothing is sent; a loaded file refreshes a shown analysis; 
   const again = (await screen.findByLabelText('Number whose records these are')).closest('form')!
   fireEvent.change(screen.getByLabelText('CDR file (CSV)'), { target: { files: [file] } })
   fireEvent.submit(again)
-  expect((await screen.findByRole('status')).textContent).toBeTruthy()
+  // inside the form: its open side panel covers the rest of the part
+  expect((await within(again).findByRole('alert')).textContent).toBeTruthy()
   expect(screen.queryByText(/records loaded/)).toBeNull()
   expect(refused.some((c) => c.method === 'POST')).toBe(true)
 })
@@ -125,4 +126,18 @@ test('a failed AI summary shows the error and no draft', async () => {
   expect((await screen.findByRole('status')).textContent).toBeTruthy()
   expect(screen.queryByRole('list', { name: /draft/i })).toBeNull()
   expect(screen.queryByText(/sentences were left out/)).toBeNull()
+})
+
+test('with the analysis already shown, the lines of a new file that could not be read are still said', async () => {
+  stub({ 'POST /api/firs/f1/cdr': { status: 201, body: { id: 'c2', lines: 4, skipped: 1, problems: ['Line 6: date not readable'] } } })
+  render(<Cdr firId="f1" />)
+  await screen.findByLabelText('Evidence item (the seized file)')
+  fireEvent.click(screen.getByRole('button', { name: 'Show the analysis' }))
+  await screen.findByRole('region', { name: 'E1: records of 9000011111 (A1)' })
+  fireEvent.change(screen.getByLabelText('Number whose records these are'), { target: { value: '9000011111' } })
+  fireEvent.change(screen.getByLabelText('CDR file (CSV)'), { target: { files: [new File(['B Party No\n'], 'fictional.csv')] } })
+  fireEvent.submit(screen.getByRole('button', { name: 'Load' }).closest('form')!)
+  await vi.waitFor(() => expect(screen.getByRole('status').textContent).toBe('4 records loaded, 1 lines could not be read. Line 6: date not readable'))
+  await new Promise((r) => setTimeout(r, 50))
+  expect(screen.getByRole('status').textContent).toMatch(/Line 6/)
 })

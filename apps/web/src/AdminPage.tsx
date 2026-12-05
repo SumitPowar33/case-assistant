@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { currentSession, get, send } from './api'
 import { fmt, text } from './formats'
+import { Form } from './Forms'
 import { useT } from './i18n'
 
 type Account = {
@@ -34,13 +35,15 @@ export default function AdminPage() {
     return () => { live = false }
   }, [version])
 
-  async function act(e: FormEvent<HTMLFormElement>, run: (f: FormData) => Promise<unknown>, message?: string) {
+  const saved = (message: string) => { setError(''); setDone(message); setVersion((v) => v + 1) }
+  // only for the one-line forms in the table: a side panel shows its own refusal (Forms.tsx), the page's line is behind it
+  async function act(e: FormEvent<HTMLFormElement>, run: (f: FormData) => Promise<unknown>, message: string) {
     e.preventDefault()
     setError(''); setDone('')
     const form = e.currentTarget
     try {
-      const result = await run(new FormData(form))
-      form.reset(); setDone(message ?? String(result)); setVersion((v) => v + 1)
+      await run(new FormData(form))
+      form.reset(); saved(message)
     } catch (err) { setError((err as Error).message) }
   }
 
@@ -93,28 +96,24 @@ export default function AdminPage() {
                 ? <WithReason kind="disable" who={a.full_name} onSubmit={(e) => act(e, (f) => send(`/users/${a.id}/disable`, 'POST', { reason: f.get('reason') }), t('admin.disabledMsg', { name: a.full_name }))} />
                 : <WithReason kind="enable" who={a.full_name} onSubmit={(e) => act(e, (f) => send(`/users/${a.id}/enable`, 'POST', { reason: f.get('reason') }), t('admin.enabledMsg', { name: a.full_name }))} />}
               {a.id !== currentSession()?.user.id && (
-                <details className="inline">
-                  <summary>{t('admin.colChange')}<span className="visually-hidden"> {a.full_name}</span></summary>
-                  <form className="record-form" onSubmit={(e) => act(e, (f) => changeAccount(a, f))}>
-                    <label>{t('admin.newRoleFor', { name: a.full_name })} <select name="role" defaultValue={a.role}>{roleOptions}</select></label>
+                <Form inline title={<>{t('admin.colChange')}<span className="visually-hidden"> {a.full_name}</span></>} button={t('admin.changeWho', { name: a.full_name })}
+                  submit={(f) => changeAccount(a, f)} onSaved={(r) => saved(String(r))}>
+                    {/* the keys: a select keeps its first default for good, so it is drawn anew when the account changes */}
+                    <label>{t('admin.newRoleFor', { name: a.full_name })} <select key={a.role} name="role" defaultValue={a.role}>{roleOptions}</select></label>
                     <label>{t('admin.rank')} <input name="rank" required maxLength={60} defaultValue={a.rank} /></label>
-                    <label>{t('common.policeStation')} <select name="station" defaultValue={a.station_id ?? ''}><option value="">{t('admin.noneOption')}</option>
+                    <label>{t('common.policeStation')} <select key={a.station_id} name="station" defaultValue={a.station_id ?? ''}><option value="">{t('admin.noneOption')}</option>
                       {stations.map((s) => <option key={s.id} value={s.id}>{s.name}, {s.district} ({s.state_code})</option>)}</select></label>
-                    <label>{t('admin.gender')} <select name="gender" defaultValue={a.gender ?? ''}><option value="">{t('admin.noneOption')}</option>
+                    <label>{t('admin.gender')} <select key={a.gender} name="gender" defaultValue={a.gender ?? ''}><option value="">{t('admin.noneOption')}</option>
                       {['female', 'male', 'other'].map((g) => <option key={g} value={g}>{t.code('adminGender', g)}</option>)}</select></label>
                     <label>{t('admin.changeReason')} <input name="reason" minLength={10} maxLength={2000} required /></label>
-                    <button type="submit">{t('admin.changeWho', { name: a.full_name })}</button>
-                  </form>
-                </details>)}
+                </Form>)}
               {a.active && a.locked_until && <WithReason kind="unlock" who={a.full_name} onSubmit={(e) => act(e, (f) => send(`/users/${a.id}/unlock`, 'POST', { reason: f.get('reason') }), t('admin.unlockedMsg', { name: a.full_name }))} />}
             </td>
           </tr>))}
         </tbody>
       </table>
 
-      <details>
-        <summary>{t('admin.addAccount')}</summary>
-        <form className="record-form" onSubmit={(e) => act(e, createUser, t('admin.created'))}>
+      <Form title={t('admin.addAccount')} button={t('admin.create')} submit={createUser} onSaved={() => saved(t('admin.created'))}>
           <label>{t('admin.fullName')} <input name="fullName" required maxLength={200} /></label>
           <label>{t('admin.rank')} <input name="rank" required maxLength={60} placeholder="SI, PSI, Inspector…" /></label>
           <label>{t('admin.colRole')} <select name="role" required>{roleOptions}</select></label>
@@ -127,9 +126,7 @@ export default function AdminPage() {
           <label>{t('admin.username')} <input name="username" required pattern="[a-z0-9._\-]{3,40}" autoComplete="off" /></label>
           <label>{t('admin.firstPassword')} <input name="password" type="password" required minLength={12} autoComplete="new-password" /></label>
           <label>{t('admin.firstPasswordAgain')} <input name="repeat" type="password" required minLength={12} autoComplete="new-password" /></label>
-          <button type="submit">{t('admin.create')}</button>
-        </form>
-      </details>
+      </Form>
 
       <h2>{t('admin.stations')}</h2>
       {stations.length === 0 ? <p>{t('common.noneYet')}</p> : (
@@ -137,18 +134,14 @@ export default function AdminPage() {
           <thead><tr><th>{t('import.colStation')}</th><th>{t('policies.optDistrict')}</th><th>{t('policies.optState')}</th><th>{t('admin.colCctns')}</th></tr></thead>
           <tbody>{stations.map((s) => <tr key={s.id}><td>{s.name}</td><td>{s.district}</td><td>{s.state_code}</td><td>{s.cctns_code ?? '—'}</td></tr>)}</tbody>
         </table>)}
-      <details>
-        <summary>{t('admin.addStation')}</summary>
-        {packs.length === 0 ? <p>{t('admin.noPack')}</p> : (
-          <form className="record-form" onSubmit={(e) => act(e, (f) => send('/stations', 'POST', {
-            stateCode: f.get('state'), district: text(f, 'district'), name: text(f, 'name'), cctnsCode: text(f, 'cctns') }), t('admin.stationAdded'))}>
-            <label>{t('policies.optState')} <select name="state" required>{packs.map((p) => <option key={p.code} value={p.code}>{p.name} ({p.code})</option>)}</select></label>
-            <label>{t('policies.optDistrict')} <input name="district" required maxLength={120} /></label>
-            <label>{t('admin.stationName')} <input name="name" required maxLength={200} /></label>
-            <label>{t('admin.cctnsIfKnown')} <input name="cctns" maxLength={40} /></label>
-            <button type="submit">{t('admin.addStationButton')}</button>
-          </form>)}
-      </details>
+      {packs.length === 0 ? <details><summary>{t('admin.addStation')}</summary><p>{t('admin.noPack')}</p></details> : (
+        <Form title={t('admin.addStation')} button={t('admin.addStationButton')} onSaved={() => saved(t('admin.stationAdded'))}
+          submit={(f) => send('/stations', 'POST', { stateCode: f.get('state'), district: text(f, 'district'), name: text(f, 'name'), cctnsCode: text(f, 'cctns') })}>
+          <label>{t('policies.optState')} <select name="state" required>{packs.map((p) => <option key={p.code} value={p.code}>{p.name} ({p.code})</option>)}</select></label>
+          <label>{t('policies.optDistrict')} <input name="district" required maxLength={120} /></label>
+          <label>{t('admin.stationName')} <input name="name" required maxLength={200} /></label>
+          <label>{t('admin.cctnsIfKnown')} <input name="cctns" maxLength={40} /></label>
+        </Form>)}
 
       <RoleList roles={roles} />
 
