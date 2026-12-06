@@ -166,6 +166,21 @@ class ExpertRequestApiTest {
         step(io, fir, r, "reminder_sent", ago(1), "An earlier reminder written late").andExpect(status().isCreated());   // another day may still be written
     }
 
+    @Test
+    void aHandOverIsReadByItsDayInIndiaNotInUtc() throws Exception {   // breaker 6 Dec 2026 (held): 00:30 India time is the day before in UTC
+        UUID early = item(fir, "1/E-11", "electronic"), late = item(fir, "1/E-12", "electronic");
+        UUID onTheDay = sendWith(early, "forensic", 5), dayBefore = sendWith(late, "forensic", 5);
+        db.sql("""
+                insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact, place)
+                values (?, (?::date + time '00:30') at time zone 'Asia/Kolkata', 'Fictional A', 'Fictional B', 'Fictional lab', 'Fictional', true, 'lab'),
+                       (?, (?::date - 1 + time '23:30') at time zone 'Asia/Kolkata', 'Fictional A', 'Fictional B', 'Fictional lab', 'Fictional', true, 'lab')""")
+                .params(early, ago(5), late, ago(5)).update();
+        for (UUID r : List.of(onTheDay, dayBefore)) step(io, fir, r, "sample_sent", ago(5), null).andExpect(status().isCreated());
+        mvc.perform(get("/api/expert-requests").header("Authorization", io))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + onTheDay + "')].sample_not_logged").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + dayBefore + "')].sample_not_logged").value(true));
+    }
+
     UUID sendWith(UUID evidence, String kind, int daysAgo) throws Exception {
         String res = mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body(kind, ago(daysAgo), evidence)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
