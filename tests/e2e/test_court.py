@@ -66,3 +66,38 @@ def test_the_io_follows_the_court_dates_and_the_summons_of_a_case(core, page):
     sign_in(page, "io.cru", other["io.cru"])
     page.goto(page.url.split("#")[0] + "#/court")
     expect(page.get_by_text("None yet.")).to_be_visible()
+
+
+def test_a_summons_not_served_before_a_court_date_within_7_days_is_marked_until_served(core, page):
+    # item 13i (decision 94): the reminder for a summons not served
+    api, _, _ = core
+    accounts = setup_station(core, "crv", roles=("io",))
+    io = api.token("io.crv", accounts["io.crv"])
+    _, me = api.call("GET", "/api/me", token=io)
+    status, fir = api.call("POST", "/api/firs", {
+        "stationId": me["station_id"], "firYear": 2026, "firNo": 64, "gdEntryNo": "GD-64", "registeredAt": "2026-10-30T10:00:00+05:30",
+        "informationReceivedAt": "2026-10-30T09:30:00+05:30", "contentsOriginal": "Fictional information about a fictional forgery.",
+        "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, io)
+    assert status == 201, fir
+    soon = (datetime.date.today() + datetime.timedelta(days=5)).isoformat()
+    yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    assert api.call("POST", f"/api/firs/{fir['id']}/court-events", {"kind": "prosecution_evidence", "date": soon}, io)[0] == 201
+    for witness, step in (("Fictional Seizure Witness", "not_served"), ("Fictional Complainant", "served")):
+        assert api.call("POST", f"/api/firs/{fir['id']}/court-summons", {"witness": witness, "status": step, "date": yesterday}, io)[0] == 201
+
+    sign_in(page, "io.crv", accounts["io.crv"])
+    page.goto(page.url.split("#")[0] + "#/court")
+    row = page.get_by_role("table", name="Cases in court").get_by_role("row").filter(has_text="FIR 64/2026")
+    expect(row).to_contain_text(f"Serve before {soon}: 1")
+    expect(page.get_by_text("Summons to serve before a court date within 7 days: 1 case(s)")).to_be_visible()
+    row.get_by_role("button", name="FIR 64/2026").click()
+    witnesses = page.get_by_role("table", name="Summons to witnesses")
+    expect(witnesses.get_by_role("row").filter(has_text="Fictional Seizure Witness")).to_contain_text(f"Serve before the court date of {soon}")
+    expect(witnesses.get_by_role("row").filter(has_text="Fictional Complainant")).not_to_contain_text("Serve before")
+
+    summons = page.get_by_role("heading", name="Record a summons step").locator("xpath=ancestor::form")
+    summons.get_by_label("Witness").fill("Fictional Seizure Witness")
+    summons.get_by_label("Status").select_option("served")
+    summons.get_by_role("button", name="Save summons step").click()
+    expect(row).not_to_contain_text("Serve before")
+    expect(page.get_by_text("Summons to serve before a court date within 7 days", exact=False)).to_have_count(0)

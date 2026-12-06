@@ -6,7 +6,7 @@ import { useT } from './i18n'
 
 type CaseRow = {
   fir_id: string; fir_no: number; fir_year: number; station: string; court: string | null; case_no: string | null
-  next_date: string | null; events: number; summons_open: number
+  next_date: string | null; events: number; summons_open: number; summons_due?: number
 }
 type List = { cases: CaseRow[]; counts: Record<string, number> }
 type Event = { id: string; kind: string; on_date: string; court: string | null; case_no: string | null; note: string | null }
@@ -16,6 +16,7 @@ type One = { events: Event[]; summons: Summons[] }
 const KINDS = ['chargesheet_filed', 'cognizance', 'copies_given', 'charge_framing', 'prosecution_evidence', 'arguments', 'judgment', 'other'] as const
 const SUMMONS = ['sent', 'served', 'not_served', 'appeared', 'excused'] as const
 const SUMMONS_CHIP: Record<string, string> = { sent: 'c-neu', served: 'c-info', not_served: 'c-warn', appeared: 'c-ok', excused: 'c-neu' }
+const NOT_SERVED = new Set(['sent', 'not_served'])
 const today = () => istToday()
 
 /** One case in court: the timeline of dates (past and coming), the witnesses' summons, and the two forms (rows are kept, V45). */
@@ -56,7 +57,8 @@ function Case({ row, onSaved }: { row: CaseRow; onSaved: () => void }) {
             <tbody>{summons.map((s) => (
               <tr key={s.id}>
                 <td>{s.witness}{s.role && <div className="sub">{s.role}</div>}</td>
-                <td><span className={`chip ${SUMMONS_CHIP[s.status] ?? 'c-neu'}`}>{t.code('courtSummons', s.status)}</span>{s.note && <div className="sub">{s.note}</div>}</td>
+                <td><span className={`chip ${SUMMONS_CHIP[s.status] ?? 'c-neu'}`}>{t.code('courtSummons', s.status)}</span>{s.note && <div className="sub">{s.note}</div>}
+                  {(row.summons_due ?? 0) > 0 && NOT_SERVED.has(s.status) && <div><span className="chip c-crit">{t('court.serveBy', { date: String(row.next_date) })}</span></div>}</td>
                 <td>{s.on_date}</td>
               </tr>
             ))}</tbody>
@@ -122,7 +124,7 @@ function FirstDate({ onSaved }: { onSaved: () => void }) {
 
 /**
  * Court and trial tracker (design board 12): the cases of the person that have court dates, the next date of each, the
- * witnesses whose summons is not yet served, and a case's timeline. The board's ICJS feed and AI prosecutor brief are
+ * witnesses whose summons is not yet served (marked to serve before the next date when it is within 7 days), and a case's timeline. The board's ICJS feed and AI prosecutor brief are
  * not built; the update to the victim stays on the FIR's own part.
  */
 export default function Court() {
@@ -141,6 +143,7 @@ export default function Court() {
       <p>
         <span className="chip c-info">{t('court.countComing', { n: data.counts?.coming ?? 0 })}</span>{' '}
         <span className="chip c-neu">{t('court.countNoDate', { n: data.counts?.no_date ?? 0 })}</span>
+        {(data.counts?.summons_due ?? 0) > 0 && <>{' '}<span className="chip c-crit">{t('court.countDue', { n: data.counts.summons_due })}</span></>}
       </p>
       {cases.length === 0 ? <p>{t('common.noneYet')}</p> : (
         <div className="table-scroll"><table>
@@ -152,7 +155,8 @@ export default function Court() {
                 <div className="sub">{c.station}</div></td>
               <td>{c.court ?? '—'}<div className="sub">{c.case_no ?? ''}</div></td>
               <td>{c.next_date ?? '—'}</td>
-              <td>{c.summons_open > 0 ? <span className="chip c-warn">{t('court.summonsOpen', { n: c.summons_open })}</span> : '—'}</td>
+              <td>{(c.summons_due ?? 0) > 0 ? <span className="chip c-crit">{t('court.summonsDue', { n: Number(c.summons_due), date: String(c.next_date) })}</span>
+                : c.summons_open > 0 ? <span className="chip c-warn">{t('court.summonsOpen', { n: c.summons_open })}</span> : '—'}</td>
             </tr>
           ))}</tbody>
         </table></div>

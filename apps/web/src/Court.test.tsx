@@ -152,3 +152,31 @@ test('a case with an answer of another shape shows empty tables, and the first-d
   render(<Court />)
   expect(await screen.findByRole('option', { name: 'Choose a case' })).toBeTruthy()
 })
+
+// item 13i: a reminder for a summons not served when the next court date is within 7 days (decision 94)
+test('summons not served before a court date within 7 days are marked on the row, counted at the top and named in the case', async () => {
+  const due = {
+    cases: [{ ...list.cases[0], summons_due: 2 }, { ...list.cases[1], summons_due: 0 },
+      { fir_id: 'f3', fir_no: 9, fir_year: 2026, station: 'Fictional PS', court: null, case_no: null, next_date: '2027-01-20', events: 1, summons_open: 1, summons_due: 0 }],
+    counts: { coming: 2, no_date: 1, summons_due: 1 },
+  }
+  stub(due)
+  render(<Court />)
+  const rows = within(await screen.findByRole('table', { name: 'Cases in court' })).getAllByRole('row')
+  expect(rows[1].querySelector('.chip.c-crit')?.textContent).toBe('Serve before 2026-12-18: 2')
+  expect(rows[3].querySelector('.chip.c-warn')?.textContent).toBe('Not yet served: 1')    // the date is further off
+  expect(rows[3].querySelector('.chip.c-crit')).toBeNull()
+  expect(screen.getByText('Summons to serve before a court date within 7 days: 1 case(s)').className).toContain('c-crit')
+  fireEvent.click(screen.getByRole('button', { name: 'FIR 7/2026' }))
+  const summons = within(await screen.findByRole('table', { name: 'Summons to witnesses' })).getAllByRole('row')
+  expect(summons[1].textContent).not.toContain('Serve before')                          // served
+  expect(summons[2].textContent).toContain('Serve before the court date of 2026-12-18')  // not served
+  cleanup()
+  stub()    // nothing due: no count at the top and no mark in the case
+  render(<Court />)
+  await screen.findByRole('table', { name: 'Cases in court' })
+  expect(screen.queryByText(/Summons to serve before/)).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'FIR 7/2026' }))
+  await screen.findByRole('table', { name: 'Summons to witnesses' })
+  expect(screen.queryByText(/Serve before/)).toBeNull()
+})

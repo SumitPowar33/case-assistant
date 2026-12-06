@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,6 +101,33 @@ class CourtApiTest {
                 .andExpect(jsonPath("$.summons[?(@.witness=='fictional witness a')].status").value("served"))
                 .andExpect(jsonPath("$.summons[0].role").isEmpty());
         mvc.perform(get("/api/court").header("Authorization", io)).andExpect(jsonPath("$.cases[0].summons_open").value(2));
+    }
+
+    @Test
+    void summonsNotServedWithTheNextCourtDateWithinSevenDaysAreDue() throws Exception {   // item 13i: a reminder for a summons not served
+        UUID second = fir(station, 2, db.sql("select io_id from fir where id = ?").param(fir).query(UUID.class).single());
+        UUID third = fir(station, 3, db.sql("select io_id from fir where id = ?").param(fir).query(UUID.class).single());
+        event(io, fir, "prosecution_evidence", days(7), "").andExpect(status().isCreated());     // the seventh day: due
+        event(io, second, "prosecution_evidence", days(8), "").andExpect(status().isCreated());  // the eighth: not yet
+        event(io, third, "prosecution_evidence", days(0), "").andExpect(status().isCreated());   // today, all served: nothing due
+        for (UUID f : List.of(fir, second)) {
+            summons(io, f, "Fictional Witness A", "sent", days(-2)).andExpect(status().isCreated());
+            summons(io, f, "Fictional Witness B", "not_served", days(-1)).andExpect(status().isCreated());
+            summons(io, f, "Fictional Witness C", "served", days(-1)).andExpect(status().isCreated());
+        }
+        summons(io, third, "Fictional Witness D", "served", days(-1)).andExpect(status().isCreated());
+        mvc.perform(get("/api/court").header("Authorization", io))
+                .andExpect(jsonPath("$.cases[?(@.fir_id=='" + fir + "')].summons_due").value(2))
+                .andExpect(jsonPath("$.cases[?(@.fir_id=='" + second + "')].summons_due").value(0))
+                .andExpect(jsonPath("$.cases[?(@.fir_id=='" + second + "')].summons_open").value(2))
+                .andExpect(jsonPath("$.cases[?(@.fir_id=='" + third + "')].summons_due").value(0))
+                .andExpect(jsonPath("$.counts.summons_due").value(1));
+        // once served, the case is no longer due; a past date alone never makes a summons due
+        summons(io, fir, "Fictional Witness A", "served", days(0)).andExpect(status().isCreated());
+        summons(io, fir, "Fictional Witness B", "appeared", days(0)).andExpect(status().isCreated());
+        event(io, second, "judgment", days(-5), "").andExpect(status().isCreated());
+        mvc.perform(get("/api/court").header("Authorization", io))
+                .andExpect(jsonPath("$.cases[?(@.fir_id=='" + fir + "')].summons_due").value(0)).andExpect(jsonPath("$.counts.summons_due").value(0));
     }
 
     @Test
