@@ -67,6 +67,9 @@ The Builder entry was there. Fresh container: PostgreSQL started, role `caseapp`
 2. Decision 94 (7 days, fixed): whether it should be a unit policy like `expert_reminder_days`, and whether the Dashboard should show the count.
 3. The one-reminder-a-day rule: a second reminder on the same day (by phone and by letter) is now refused.
 
+### Reviewer (session 167, Monday, started 02:05 IST)
+Working; the full entry follows at the end of the session.
+
 ## Tonight 5 Dec 2026 (night of 5 to 6 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 162, Saturday, started 21:05 IST)
@@ -949,6 +952,7 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
+In progress: the night's review, then item 13i's left-overs (session 167, started 02:05 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
