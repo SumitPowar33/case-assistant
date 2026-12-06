@@ -235,3 +235,26 @@ test('without a session the letter leaves the officer\'s name and rank for the o
   fireEvent.click(await screen.findByRole('button', { name: 'Draft a reminder letter' }))
   expect((screen.getByRole('textbox', { name: 'Reminder letter' }) as HTMLTextAreaElement).value).toMatch(/Yours faithfully,\n\n\n, Fictional PS\nDate: /)
 })
+
+test('a sample said to have gone with no hand-over to the lab on the property register is marked, counted and sent to the Evidence part', async () => {
+  stub({ requests: [req({ status: 'sample_sent', evidence_label: '7/P-01', item_status: 'in_malkhana', sample_not_logged: true }),
+    req({ id: 'r5', subject: 'Swab', evidence_label: '7/P-02', item_status: null, sample_not_logged: false })], counts: { open: 2, reminder_due: 0, report_received: 0, sample_not_logged: 1 } })
+  render(<ExpertRequests />)
+  expect(await screen.findByText('Sample hand-over not written: 1')).toBeTruthy()
+  const rows = within(screen.getByRole('table', { name: 'Forensic and medical requests' })).getAllByRole('row')
+  expect(within(rows[1]).getByText('Hand-over to the lab not on the property register')).toBeTruthy()
+  expect(within(rows[2]).queryByText('Hand-over to the lab not on the property register')).toBeNull()
+  fireEvent.click(within(rows[1]).getByRole('button', { name: 'Phone extraction' }))
+  expect(await screen.findByText(/Item 7\/P-01: In malkhana \(property register\)/)).toBeTruthy()
+  expect((await screen.findByRole('link', { name: "Write the hand-over on the case's Evidence part" })).getAttribute('href')).toBe('#/firs/f1/evidence')
+  fireEvent.click(within(rows[2]).getByRole('button', { name: 'Swab' }))
+  expect(await screen.findByText(/Item 7\/P-02: No hand-over written \(property register\)/)).toBeTruthy()
+  expect(screen.queryByRole('link', { name: "Write the hand-over on the case's Evidence part" })).toBeNull()
+})
+
+test('no count of unwritten hand-overs is shown when there are none', async () => {
+  stub()
+  render(<ExpertRequests />)
+  await screen.findByText('Open: 3')
+  expect(screen.queryByText(/Sample hand-over not written/)).toBeNull()
+})

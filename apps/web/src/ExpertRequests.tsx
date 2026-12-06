@@ -8,7 +8,7 @@ import { useOnePaper } from './onePaper'
 type Request = {
   id: string; fir_id: string; fir_no: number; fir_year: number; kind: string; subject: string | null; withheld: boolean; sent_to: string; sent_on: string
   station: string; status: string; note: string | null; days_waiting: number | null; reminder_due: boolean
-  evidence_label: string | null; reminded_on: string | null
+  evidence_label: string | null; reminded_on: string | null; item_status: string | null; sample_not_logged: boolean
 }
 type List = { requests: Request[]; counts: Record<string, number> }
 type Step = { id: string; status: string; on_date: string; note: string | null }
@@ -96,6 +96,9 @@ function Steps({ request, onSaved }: { request: Request; onSaved: () => void }) 
     <section aria-labelledby="exp-steps">
       <h2 id="exp-steps">{t('exp.steps', { subject: request.subject ?? t('common.withheld') })}</h2>
       <p><a href={`#/firs/${request.fir_id}`}>{t('prop.openCase', { no: request.fir_no, year: request.fir_year })}</a></p>
+      {request.evidence_label && <p>{t('exp.item', { label: request.evidence_label, status: t.code('propStatus', request.item_status ?? 'not_logged') })}
+        {request.sample_not_logged && <>{' '}<span className="chip c-warn">{t('exp.sampleNotLogged')}</span>{' '}
+          {!loadError && <a href={`#/firs/${request.fir_id}/evidence`}>{t('exp.writeHandOver')}</a>}</>}</p>}
       {loadError ? <p role="alert">{loadError}</p> : (
         <div className="table-scroll"><table>
           <caption>{t('exp.steps', { subject: request.subject ?? t('common.withheld') })}</caption>
@@ -180,6 +183,7 @@ export default function ExpertRequests() {
         <span className="chip c-info">{t('exp.countOpen', { n: data.counts?.open ?? 0 })}</span>{' '}
         <span className="chip c-warn">{t('exp.countDue', { n: data.counts?.reminder_due ?? 0 })}</span>{' '}
         <span className="chip c-ok">{t('exp.countDone', { n: data.counts?.report_received ?? 0 })}</span>
+        {(data.counts?.sample_not_logged ?? 0) > 0 && <>{' '}<span className="chip c-warn">{t('exp.countNotLogged', { n: data.counts.sample_not_logged })}</span></>}
       </p>
       {requests.length === 0 ? <p>{t('common.noneYet')}</p> : (
         <div className="table-scroll"><table>
@@ -191,7 +195,8 @@ export default function ExpertRequests() {
                 <div className="sub">{t('fir.title', { no: r.fir_no, year: r.fir_year })} · {t.code('expKind', r.kind)}</div></td>
               <td>{r.sent_to}<div className="sub">{r.sent_on}</div></td>
               <td><span className={`chip ${STATUS_CHIP[r.status] ?? 'c-neu'}`}>{t.code('expStatus', r.status)}</span>
-                {r.note && <div className="sub">{r.note}</div>}</td>
+                {r.note && <div className="sub">{r.note}</div>}
+                {r.sample_not_logged && <div><span className="chip c-warn">{t('exp.sampleNotLogged')}</span></div>}</td>
               <td>{r.days_waiting === null ? '—' : t('exp.days', { n: r.days_waiting })}
                 {r.reminder_due && <div><span className="chip c-warn">{t('exp.reminderDue')}</span></div>}
                 {r.reminded_on && <div className="sub">{t('exp.lastReminder', { date: r.reminded_on })}</div>}</td>

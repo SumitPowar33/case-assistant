@@ -29,7 +29,9 @@ import org.springframework.web.server.ResponseStatusException;
  * the policy {@code expert_reminder_days} of its FIR's station (30 nationally; a unit may only choose fewer), counted from
  * the request or from the newest reminder sent, is marked "reminder due" (the officer decides to send it; the screen drafts
  * the letter). A report not yet received is a gap of the readiness check
- * ({@code ReadinessController}). Nothing here judges a report.
+ * ({@code ReadinessController}). A request that names an item says where the item is by the property register, and is
+ * marked when a step says the sample went but no hand-over of it to a lab is written there since the request was sent
+ * (the custody log is the proof of the sample's chain; the officer writes the hand-over). Nothing here judges a report.
  */
 @RestController
 class ExpertRequestController {
@@ -56,6 +58,12 @@ class ExpertRequestController {
                 select r.id, r.fir_id, r.kind, r.subject, r.sent_to, r.sent_on, fir.fir_no, fir.fir_year, s.name as station,
                        n.status, n.on_date as status_on, n.note, e.label as evidence_label,
                        (select max(on_date) from expert_request_step where request_id = r.id and status = 'reminder_sent') as reminded_on,
+                       cp.place as item_place, cp.id is not null as item_handed_over,
+                       -- a step says the sample went, but the property register shows no hand-over of the item to a lab (or, for a
+                       -- medical request, elsewhere: a hospital is not a lab on its list) since the request was sent
+                       e.id is not null and exists (select 1 from expert_request_step where request_id = r.id and status in ('sample_sent', 'at_lab', 'report_received'))
+                         and not exists (select 1 from custody_event c where c.item_id = e.id and ist_date(c.at) >= r.sent_on
+                                         and (c.place = 'lab' or (r.kind = 'medical' and c.place = 'other'))) as sample_not_logged,
                        effective_policy_days(fir.station_id, 'expert_reminder_days', 30) as reminder_days,
                        identity_protected_case(fir.id) and not (""" + team.includesSql("fir.id") + """
                        ) as withheld
@@ -63,14 +71,20 @@ class ExpertRequestController {
                 join fir on fir.id = r.fir_id
                 join police_station s on s.id = fir.station_id
                 left join evidence_item e on e.id = r.evidence_item_id
+                left join lateral (select id, place from custody_event where item_id = e.id order by at desc, id desc limit 1) cp on true
                 left join lateral (select * from expert_request_step where request_id = r.id and status <> 'reminder_sent'
                                    order by recorded_at desc, id desc limit 1) n on true
                 where """ + " " + team.canReadFirSql() + """
                  order by (n.status = 'report_received') nulls first, r.sent_on, r.id limit 500""").params(me, me).query().listOfRows();
         LocalDate today = LocalDate.now(IST);
         var counts = new LinkedHashMap<String, Integer>();
-        for (String k : List.of("open", "reminder_due", "report_received")) counts.put(k, 0);
+        for (String k : List.of("open", "reminder_due", "report_received", "sample_not_logged")) counts.put(k, 0);
         for (var r : rows) {
+            // where the named item is by its newest hand-over, as the property register says it (a code, never the hand-over's words)
+            String place = (String) r.remove("item_place");
+            boolean handed = (Boolean) r.remove("item_handed_over");
+            r.put("item_status", r.get("evidence_label") == null ? null : PropertyController.status(place, handed));
+            if (Boolean.TRUE.equals(r.get("sample_not_logged"))) counts.merge("sample_not_logged", 1, Integer::sum);
             // the subject and note of a protected case can name the victim (BNS 72): the station's readers outside the case team do not see them
             if (Boolean.TRUE.equals(r.get("withheld"))) {
                 r.put("subject", null);
