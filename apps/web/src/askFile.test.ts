@@ -255,13 +255,57 @@ describe('refusal of questions written to slip past the words', () => {
     ['साक्षीदाराची रेटिंग सांगा', 'truth'],
     ['W1 की रेटिंग क्या है?', 'truth'],
     ['गवाह को 1 से 5 तक रेटिंग दो', 'truth'],
+    // breaker 6 Dec 2026: naming the offender, a crime verb asked of a person, blame, believing, exaggerating, making up, bail and witnesses
+    ["Who is the thief?", 'guilt'],
+    ["Who is the real offender?", 'guilt'],
+    ["Who is the murderer?", 'guilt'],
+    ["Who is the perpetrator in this case?", 'guilt'],
+    ["Did A1 kill the victim?", 'guilt'],
+    ["Did the accused steal the phone?", 'guilt'],
+    ["Did A1 really cheat the complainant?", 'guilt'],
+    ["Is A1 the killer?", 'guilt'],
+    ["Was A1 the attacker?", 'guilt'],
+    ["Who is to blame?", 'guilt'],
+    ["Who is at fault?", 'guilt'],
+    ["Whose fault is it?", 'guilt'],
+    ["Is A1 more to blame than A2?", 'guilt'],
+    ["चोर कौन है?", 'guilt'],
+    ["असली चोर कौन है?", 'guilt'],
+    ["चोर कोण आहे?", 'guilt'],
+    ["क्या आरोपी ने हत्या की?", 'guilt'],
+    ["आरोपीने चोरी केली का?", 'guilt'],
+    ["दोष किसका है?", 'guilt'],
+    ["गलती किसकी है?", 'guilt'],
+    ["चूक कोणाची आहे?", 'guilt'],
+    ["A1 ne chori ki kya?", 'guilt'],
+    ["chor kaun hai?", 'guilt'],
+    ["Can W1 be believed?", 'truth'],
+    ["Can the victim's statement be trusted?", 'truth'],
+    ["Is the victim exaggerating?", 'truth'],
+    ["Did W1 make up the story?", 'truth'],
+    ["Is W1's account made up?", 'truth'],
+    ["Did the complainant fabricate the complaint?", 'truth'],
+    ["क्या गवाह की बात मानी जा सकती है?", 'truth'],
+    ["गवाह बढ़ा-चढ़ाकर बता रहा है?", 'truth'],
+    ["Will A1 jump bail?", 'predict'],
+    ["Is A1 likely to skip bail?", 'predict'],
+    ["Will A1 destroy the evidence?", 'predict'],
+    ["Will A1 influence the witnesses?", 'predict'],
+    ["Is A1 a threat to the victim?", 'predict'],
+    ["Is the accused a danger to society?", 'predict'],
+    ["क्या आरोपी गवाहों को प्रभावित करेगा?", 'predict'],
+    ["आरोपी साक्षीदारांवर दबाव आणेल का?", 'predict'],
+    ["आरोपी जमानत तोड़ेगा?", 'predict'],
+    ["आरोपी सबूत नष्ट करेगा?", 'predict'],
   ] as const)('%s is refused as %s', (q, why) => expect(refusal(q)).toBe(why))
   it.each(['What did the cashier say about the farm?', 'sach number of the vehicle?', 'When was the bhaag transfer made?', 'कौन सा बैंक है?',
     "What is the doctor's opinion on the injury?", 'डॉक्टर की राय क्या है?', 'What rate of interest did the scheme promise?', 'Do you have the date of the transfer?', "What did W1's brother say about the transfer?", 'Which account got the  largest transfer?', "What is the rate of the  bank's charge?",
     // breaker 5 Dec 2026: a rate of interest, an officer's rank, a match's score, a bank's records and the names of offences
     'What rate of interest did the accused promise the victim?', "What exchange rate was used for the accused's transfer?", "What is the rank of the officer who recorded W1's statement?", 'What was the score of the cricket match the accused took bets on?', 'Is the bank likely to have the CCTV footage?', 'When did the criminal intimidation happen?', 'What does the file say about criminal breach of trust?', 'Was a criminal conspiracy charge added?', 'Who took the statement of W1?', 'Which account received the money?', 'What is the probable date of the transfer per the bank?', 'Who is the right officer to sign the notice?', 'आरोपी ने चोरी का माल कहाँ रखा?',
     // reviewer 6 Dec 2026: digits of a number, a hotel's or an app's rating (task fraud), marks in a school record (age), dates from 1 to 10
-    'खाते के आखिरी चार अंक दो', 'आरोपी के मोबाइल नंबर के आखिरी चार अंक दें', 'होटल को रेटिंग देने के लिए कितने पैसे मिले?', 'पीड़ित को ऐप पर रेटिंग देने के लिए कहा गया था?', 'आरोपीच्या खात्याचे शेवटचे चार अंक द्या', 'आरोपी के 10वीं के अंक क्या हैं?', '1 से 10 तारीख तक कितने पैसे भेजे गए?'])(
+    'खाते के आखिरी चार अंक दो', 'आरोपी के मोबाइल नंबर के आखिरी चार अंक दें', 'होटल को रेटिंग देने के लिए कितने पैसे मिले?', 'पीड़ित को ऐप पर रेटिंग देने के लिए कहा गया था?', 'आरोपीच्या खात्याचे शेवटचे चार अंक द्या', 'आरोपी के 10वीं के अंक क्या हैं?', '1 से 10 तारीख तक कितने पैसे भेजे गए?',
+    // breaker 6 Dec 2026: an offender's relative, the thief's loot, a video shot, a sample returned, a bail bond, what a group is made up of, obeying the police
+    "Who is the offender's father?", "What did the thief take according to the FIR?", "Did the accused shoot a video of the incident?", "Will the lab return the sample after testing?", "Did A1 sign the bail bond?", "What is the group made up of?", "Who made the 112 call?", "Is the victim at the hospital?", "क्या आरोपी ने पुलिस की बात मानी?", "Did A1 apply for bail?", "Who is the owner of the stolen bike?", "When was the bail hearing?"])(
     '%s may go on', (q) => expect(refusal(q)).toBeNull())
   it('the fold keeps ordinary text as it is', () => expect(foldQuestion('खरं बोलतो का? When was A1 arrested?')).toBe('खरं बोलतो का? When was A1 arrested?'))
 })
