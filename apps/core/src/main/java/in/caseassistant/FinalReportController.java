@@ -214,7 +214,9 @@ class FinalReportController {
                                   and kind not in ('BNSS_35_3', 'BNSS_179', 'CrPC_41A', 'CrPC_160') as waits,
                                exists (select 1 from notice_reply r where r.notice_id = notice.id and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz)) as replied
                         from notice where fir_id = :f and status in ('sent', 'reply_incomplete', 'complete')
-                          and (cast(:until as timestamptz) is null or issued_at <= cast(:until as timestamptz))) n
+                          -- a notice loaded from the old register was put on record when its load was approved, though dated before (reviewer 7 Dec 2026)
+                          and (cast(:until as timestamptz) is null or greatest(issued_at, (select b.approved_at from import_batch b where b.id = notice.import_batch_id))
+                                                                      <= cast(:until as timestamptz))) n
                   union all
                   select 7, 'expert_' || r.kind, (select label from evidence_item e where e.id = r.evidence_item_id),
                          case when :withheld then null else r.sent_to end, coalesce(got.on_date, r.sent_on),

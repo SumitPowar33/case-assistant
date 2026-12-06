@@ -678,6 +678,41 @@ class AccusedCopyApiTest {
         assertThat(texts(now.get("enclosures"), "kind")).contains("arrest_memo");
     }
 
+    @Test
+    void aNoticeLoadedFromTheOldRegisterAfterTheSignatureButIssuedBeforeItStaysOutOfTheCopy() throws Exception {   // reviewer 7 Dec 2026
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io);
+        // a load of old notices approved after the signing: the notice is dated days before it, but was put on record at the approval
+        UUID batch = db.sql("""
+                insert into import_batch (station_id, entity, profile, filename, file_sha256, complaint_language, rows_total, created_by, status, approved_by, approved_at)
+                values (?, 'notice', 'Fictional profile', 'fictional-notices.csv', ?, 'en', 1, ?, 'imported', ?, clock_timestamp()) returning id""")
+                .params(station, "c".repeat(64), shoId, shoId).query(UUID.class).single();
+        db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, issued_at, import_batch_id)
+                values (?,'BNSS_94','Fictional Loaded Bank', array['Fictional statement'], 'Fictional demand.', 'sent', '2026-10-05T10:00:00Z', ?)""")
+                .params(fir, batch).update();
+
+        var copy = read("/copies/" + accused, io);
+        assertThat(copy.get("enclosures")).isEqualTo(before.get("enclosures"));
+        assertThat(copy.toString()).doesNotContain("Loaded Bank");
+        // the court's paper shows the case as it stands
+        assertThat(read("/print", io).toString()).contains("Fictional Loaded Bank");
+    }
+
+    @Test
+    void aNoticeLoadedBeforeTheSignatureIsInTheCopy() throws Exception {   // reviewer 7 Dec 2026: the other side of the rule above
+        UUID batch = db.sql("""
+                insert into import_batch (station_id, entity, profile, filename, file_sha256, complaint_language, rows_total, created_by, status, approved_by, approved_at)
+                values (?, 'notice', 'Fictional profile', 'fictional-notices.csv', ?, 'en', 1, ?, 'imported', ?, clock_timestamp()) returning id""")
+                .params(station, "d".repeat(64), shoId, shoId).query(UUID.class).single();
+        db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, issued_at, import_batch_id)
+                values (?,'BNSS_94','Fictional Earlier Loaded Bank', array['Fictional statement'], 'Fictional demand.', 'sent', '2026-10-05T10:00:00Z', ?)""")
+                .params(fir, batch).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        assertThat(read("/copies/" + accused, io).toString()).contains("Fictional Earlier Loaded Bank");
+    }
+
     static List<String> arrests(JsonNode people) {
         return StreamSupport.stream(people.spliterator(), false).filter(p -> p.get("role").asText().equals("accused"))
                 .map(p -> p.get("label").asText() + "|" + p.get("arrested_at").asText().substring(0, 13) + "|" + p.get("first_remand_on").asText() + "|" + p.get("released_on").asText())
