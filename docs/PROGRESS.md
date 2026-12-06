@@ -740,7 +740,62 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
 | (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
-| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; court calendar done 4 Dec 2026; district view and supervisor review done 5 Dec 2026; **next** the duty roster, then policies, load data, property out, forensic and medical, reads, audit, state setup, acting charge, typing, law finder, password, admin, settings | `ui/design-20261205` |
+| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; court calendar done 4 Dec 2026; district view and supervisor review done 5 Dec 2026; duty roster done 6 Dec 2026; **next** policies, then load data, property out, forensic and medical, reads, audit, state setup, acting charge, typing, law finder, password, admin, settings | `ui/design-20261206` |
+
+### 6 Dec 2026: (g) Remaining screens, part 6: the duty roster
+Branch `ui/design-20261206` from `ui/design-20261205` (areas c to f and parts 1 to 5 of g, their PRs not yet merged into
+`setup/seed`), with `setup/seed` merged in: the conflict in `Supervisor.tsx` (5 Dec's design markup against the working
+branch's reports-awaited chips) is resolved keeping both. This PR carries all of them and tonight's screen. Looked at the
+duty roster as the demo SHO (officer in charge) and the demo IO at 1440 and 390 px on the demo case with three more
+fictional officers, 22 fictional entries over four days (duties, a leave, a weekly off), a court date on the IO's leave
+day and one waiting swap request (`docs/design/shots/2026-12-06/before-roster-*`, `after-roster-*`).
+
+What was weak:
+1. No page head: a bare h1 and a loose paragraph; "On duty now" a bulleted list in a card of its own, full width, with
+   one line in it.
+2. "Write an entry" (officer in charge) was not styled as a form at all: labels and fields ran on in one wrapping line
+   ("Officer [..] Date [..] Kind"), straight on the ground, no card.
+3. The 31 days: for the officer in charge every entry had its own label, field and a filled blue "Take back" under it,
+   so a station's month was a column of 150 loud buttons; the entries were bullets under bare dates; a leave or weekly
+   off looked like a duty.
+4. Court dates to check: a card inside a card for each clash; the clash read like everything else.
+5. Swap requests: a card in a card; the exchange, the reason and the decision all the same weight; the note field
+   half width with its label beside it. "Ask for a swap" (the IO) unstyled like the entry form.
+
+What changed (`index.css` "station screens" and a phone block at its end; DESIGN.md "Station screens"; markup in
+`DutyRoster.tsx` only: the usual `page-head`, `.roster-top` around "On duty now" (`section.panel roster-now`) and the
+court card (`roster-court`, its items no longer `.card`), both forms `record-form roster-form`, `roster-swaps` with each
+request `li.swap swap-<state>` and the decision in `.swap-decide`, the days `section.roster-list` with
+`article.roster-day` and `ul.plain`, each entry `li.kind-<kind>` with its words in `span.entry`, the take-back form
+`form.take-back` with its label words in a span and the same words as its placeholder; no text, label, role or behaviour
+changed):
+- Head and lede as on the other station screens; "On duty now" and "Court dates to check" side by side (2 : 3), the
+  court card with an amber line along its top and each clash a ruled line.
+- Both forms are cards with labels above the fields, three to a row; Save filled.
+- Swap requests: a sunken box with an edge for its state (amber waiting, green approved), the exchange semibold, the
+  officer in charge's note full width with Approve and Refuse beside it.
+- The 31 days as an agenda: the date in a column, one ruled line per entry with an edge for its kind (leave amber,
+  weekly off grey, their words quieter); "Take back" a quiet secondary button in red text at the line's right with a
+  36 px field before it. On a phone the date over its entries and field and button on one 44 px row (the officer in
+  charge's page is 4157 px tall instead of 4722; on a desktop 2201 instead of 2588).
+
+Tests: `scripts/test-all.sh` before (baseline, on the merged branch): all 8 of 8 suites PASS (the web app was rebuilt
+with tonight's CSS while the baseline's e2e suite was running, so that run was partly against the new look); after:
+all 8 of 8 suites PASS (`test_layout.py`, `test_phone.py`, `test_duty_now.py` and `DutyRoster.test.tsx` among
+them). Web coverage 99.98 % / 98.26 % / 99.49 %; gates unchanged; no test changed.
+
+Skipped / not checked: the "On duty now" card of the front desk and the 112 screen (`DutyNow.tsx`) keeps its look; the
+take-back field's label is shown only on screen readers on a desktop and phone, its words are the placeholder (see
+question 1); English only, the Indian-script screens not looked at by eye; a long month at a big station is still one
+take-back field per entry (see question 2).
+
+Next: (g) continued: policies, then load data, property out, forensic and medical, and the admin screens.
+
+Questions for Sumit:
+1. Each roster entry's "Reason for taking it back" field shows its words as a placeholder (the label is read by screen
+   readers), so the month stays compact. Is that clear enough, or should the words stay visible above every field?
+2. A later feature session could show the take-back field only after "Take back" is pressed (one button per entry, the
+   reason asked in a small panel). That is a behaviour change, not design. Would you like it?
 
 ### 5 Dec 2026: (g) Remaining screens, part 5: the district view and the supervisor review
 Branch `ui/design-20261205` from `ui/design-20261204` (areas c to f and parts 1 to 4 of g, their PRs not yet merged into
