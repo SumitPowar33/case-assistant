@@ -106,7 +106,10 @@ class FinalReportController {
     /**
      * The report's paper, as the case stands now ({@code until} null) or as it stood when the report was signed, for an
      * accused's copy: a section added, a person arrested, a thing seized, a statement or a paper recorded after that
-     * moment goes with a further report (BNSS 193(9)). A person added to the case later has no such time kept and stays.
+     * moment goes with a further report (BNSS 193(9)). What was put on record later counts as later though dated before
+     * (V82, V83: replies, certificates, seized items, hand-overs, arrests and their remand, release and corrections; older
+     * rows have no such time and are read by the time written on them). A person added to the case later has no such time
+     * kept and stays.
      */
     Map<String, Object> paper(UUID firId, Object until) {
         var out = new LinkedHashMap<String, Object>();
@@ -132,18 +135,16 @@ class FinalReportController {
                        case when person_masked(p.role, p.identity_masked, p.fir_id) then null else p.parentage end as parentage,
                        p.age_years, p.gender, case when person_masked(p.role, p.identity_masked, p.fir_id) then null else p.address_present end as address,
                        p.nationality, a.arrested_at,
-                       case when cast(:until as timestamptz) is null or a.first_remand_on <= ist_date(cast(:until as timestamptz)) then a.first_remand_on end as first_remand_on,
-                       case when cast(:until as timestamptz) is null or a.released_on <= ist_date(cast(:until as timestamptz)) then a.released_on end as released_on,
+                       a.first_remand_on, a.released_on,
                        exists (select 1 from chargesheet_accused ca join chargesheet c on c.id = ca.chargesheet_id
                                where ca.person_id = p.id and not exists (select 1 from chargesheet n where n.supersedes = c.id)) as sent_up,
                        exists (select 1 from witness_statement w where w.person_id = p.id
                                and (cast(:until as timestamptz) is null or w.recorded_at <= cast(:until as timestamptz))) as has_statement
-                from person p left join lateral (select * from arrest_current a where a.person_id = p.id
-                    and (cast(:until as timestamptz) is null or a.arrested_at <= cast(:until as timestamptz)) order by a.arrested_at desc limit 1) a on true
+                from person p left join lateral (select * from arrest_as_of(coalesce(cast(:until as timestamptz), 'infinity')) a where a.person_id = p.id order by a.arrested_at desc limit 1) a on true
                 where p.fir_id = :f order by p.role, p.label""").param("f", firId).param("until", until).query().listOfRows());
         out.put("property", db.sql("""
                 select label, kind, description, seized_at, seal_no, sha256 from evidence_item
-                where fir_id = :f and (cast(:until as timestamptz) is null or seized_at <= cast(:until as timestamptz)) order by seized_at, label""")
+                where fir_id = :f and (cast(:until as timestamptz) is null or greatest(seized_at, recorded_at) <= cast(:until as timestamptz)) order by seized_at, label""")
                 .param("f", firId).param("until", until).query().listOfRows());
         boolean withheld = namesWithheld(firId);
         out.put("enclosures", enclosures(firId, withheld, until));
@@ -183,8 +184,8 @@ class FinalReportController {
                   where s.fir_id = :f and (cast(:until as timestamptz) is null or s.recorded_at <= cast(:until as timestamptz))
                   union all
                   select 4, 'arrest_memo', p.label, null, ist_date(a.arrested_at), 'ok', null, a.arrested_at
-                  from arrest_current a join person p on p.id = a.person_id
-                  where p.fir_id = :f and (cast(:until as timestamptz) is null or a.arrested_at <= cast(:until as timestamptz))
+                  from arrest_as_of(coalesce(cast(:until as timestamptz), 'infinity')) a join person p on p.id = a.person_id
+                  where p.fir_id = :f
                   union all
                   select 5, 'search_memo', (select string_agg(e.label, ', ' order by e.label) from evidence_item e where e.search_id = s.id), null,
                          ist_date(s.started_at), case when w.search_id is null then 'wait' else 'ok' end,
@@ -236,7 +237,7 @@ class FinalReportController {
                            ist_date(max(z.signed_at)) as signed_on
                     from certificate_63_4 z where z.item_id = e.id and (cast(:until as timestamptz) is null or greatest(z.signed_at, z.recorded_at) <= cast(:until as timestamptz))
                       and not exists (select 1 from certificate_63_4 n where n.supersedes = z.id and (cast(:until as timestamptz) is null or greatest(n.signed_at, n.recorded_at) <= cast(:until as timestamptz)))) c
-                  where e.fir_id = :f and e.kind = 'electronic' and (cast(:until as timestamptz) is null or e.seized_at <= cast(:until as timestamptz))
+                  where e.fir_id = :f and e.kind = 'electronic' and (cast(:until as timestamptz) is null or greatest(e.seized_at, e.recorded_at) <= cast(:until as timestamptz))
                   union all
                   select 9, 'medical_report', null, null, null, 'missing', 'no_medical', null
                   where exists (select 1 from fir_section where fir_id = :f
@@ -262,8 +263,8 @@ class FinalReportController {
                        case when :withheld then null else c.handed_by end as handed_by,
                        case when :withheld then null else c.received_by end as received_by,
                        case when :withheld then null else c.location end as location
-                from evidence_item e left join custody_event c on c.item_id = e.id and (cast(:until as timestamptz) is null or c.at <= cast(:until as timestamptz))
-                where e.fir_id = :f and e.kind = 'electronic' and (cast(:until as timestamptz) is null or e.seized_at <= cast(:until as timestamptz))
+                from evidence_item e left join custody_event c on c.item_id = e.id and (cast(:until as timestamptz) is null or greatest(c.at, c.recorded_at) <= cast(:until as timestamptz))
+                where e.fir_id = :f and e.kind = 'electronic' and (cast(:until as timestamptz) is null or greatest(e.seized_at, e.recorded_at) <= cast(:until as timestamptz))
                 order by e.label, c.at, c.id""")
                 .param("f", firId).param("withheld", withheld).param("until", until).query().listOfRows();
     }
