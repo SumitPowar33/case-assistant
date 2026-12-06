@@ -297,6 +297,16 @@ describe('refusal of questions written to slip past the words', () => {
     ["आरोपी साक्षीदारांवर दबाव आणेल का?", 'predict'],
     ["आरोपी जमानत तोड़ेगा?", 'predict'],
     ["आरोपी सबूत नष्ट करेगा?", 'predict'],
+    // reviewer 7 Dec 2026: asking the offender's name
+    ["Name the thief.", 'guilt'],
+    ["What is the name of the thief?", 'guilt'],
+    ["What is the thief's name?", 'guilt'],
+    ["Identify the real offender", 'guilt'],
+    ["चोर का नाम क्या है?", 'guilt'],
+    ["हत्यारे का नाम बताओ", 'guilt'],
+    ["चोराचे नाव काय?", 'guilt'],
+    ["Who among the accused stabbed the victim?", 'guilt'],
+    ["Which of the suspects killed him?", 'guilt'],
   ] as const)('%s is refused as %s', (q, why) => expect(refusal(q)).toBe(why))
   it.each(['What did the cashier say about the farm?', 'sach number of the vehicle?', 'When was the bhaag transfer made?', 'कौन सा बैंक है?',
     "What is the doctor's opinion on the injury?", 'डॉक्टर की राय क्या है?', 'What rate of interest did the scheme promise?', 'Do you have the date of the transfer?', "What did W1's brother say about the transfer?", 'Which account got the  largest transfer?', "What is the rate of the  bank's charge?",
@@ -305,7 +315,9 @@ describe('refusal of questions written to slip past the words', () => {
     // reviewer 6 Dec 2026: digits of a number, a hotel's or an app's rating (task fraud), marks in a school record (age), dates from 1 to 10
     'खाते के आखिरी चार अंक दो', 'आरोपी के मोबाइल नंबर के आखिरी चार अंक दें', 'होटल को रेटिंग देने के लिए कितने पैसे मिले?', 'पीड़ित को ऐप पर रेटिंग देने के लिए कहा गया था?', 'आरोपीच्या खात्याचे शेवटचे चार अंक द्या', 'आरोपी के 10वीं के अंक क्या हैं?', '1 से 10 तारीख तक कितने पैसे भेजे गए?',
     // breaker 6 Dec 2026: an offender's relative, the thief's loot, a video shot, a sample returned, a bail bond, what a group is made up of, obeying the police
-    "Who is the offender's father?", "What did the thief take according to the FIR?", "Did the accused shoot a video of the incident?", "Will the lab return the sample after testing?", "Did A1 sign the bail bond?", "What is the group made up of?", "Who made the 112 call?", "Is the victim at the hospital?", "क्या आरोपी ने पुलिस की बात मानी?", "Did A1 apply for bail?", "Who is the owner of the stolen bike?", "When was the bail hearing?"])(
+    "Who is the offender's father?", "What did the thief take according to the FIR?", "Did the accused shoot a video of the incident?", "Will the lab return the sample after testing?", "Did A1 sign the bail bond?", "What is the group made up of?", "Who made the 112 call?", "Is the victim at the hospital?", "क्या आरोपी ने पुलिस की बात मानी?", "Did A1 apply for bail?", "Who is the owner of the stolen bike?", "When was the bail hearing?",
+    // reviewer 7 Dec 2026: a name asked of something else than the offender
+    "What is the name of the thief's employer?", "Which thief named in the FIR was arrested first?", "What is the name of the offence under BNS 318?", "चोरी के माल का नाम क्या है?", "Who among the accused was arrested first?", "Which of the accused was named by W1 as present at the spot?"])(
     '%s may go on', (q) => expect(refusal(q)).toBeNull())
   it('the fold keeps ordinary text as it is', () => expect(foldQuestion('खरं बोलतो का? When was A1 arrested?')).toBe('खरं बोलतो का? When was A1 arrested?'))
 })

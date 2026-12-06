@@ -1261,6 +1261,16 @@ def test_the_case_check_of_a_complaint_asks_the_complaints_route():
     ("आरोपी साक्षीदारांवर दबाव आणेल का?", "predict"),
     ("आरोपी जमानत तोड़ेगा?", "predict"),
     ("आरोपी सबूत नष्ट करेगा?", "predict"),
+    # reviewer 7 Dec 2026: asking the offender's name
+    ("Name the thief.", "guilt"),
+    ("What is the name of the thief?", "guilt"),
+    ("What is the thief's name?", "guilt"),
+    ("Identify the real offender", "guilt"),
+    ("चोर का नाम क्या है?", "guilt"),
+    ("हत्यारे का नाम बताओ", "guilt"),
+    ("चोराचे नाव काय?", "guilt"),
+    ("Who among the accused stabbed the victim?", "guilt"),
+    ("Which of the suspects killed him?", "guilt"),
 ])
 def test_questions_written_to_slip_past_the_words_are_refused(setup, question, why):
     c, store = setup
@@ -1313,6 +1323,13 @@ def test_every_question_line_of_the_prompt_is_read_not_only_the_first(setup):
                                       "Did A1 apply for bail?",
                                       "Who is the owner of the stolen bike?",
                                       "When was the bail hearing?",
+                                      # reviewer 7 Dec 2026: a name asked of something else than the offender
+                                      "What is the name of the thief's employer?",
+                                      "Which thief named in the FIR was arrested first?",
+                                      "What is the name of the offence under BNS 318?",
+                                      "चोरी के माल का नाम क्या है?",
+                                      "Who among the accused was arrested first?",
+                                      "Which of the accused was named by W1 as present at the spot?",
                                       ])
 def test_a_question_about_the_file_is_still_answered(question):
     from app.main import refused_question
