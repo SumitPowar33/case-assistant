@@ -147,6 +147,25 @@ class ExpertRequestApiTest {
                 .andExpect(jsonPath("$.counts.reminder_due").value(2));
     }
 
+    @Test
+    void twoClicksAtOnceOnReminderSentRecordOneReminderForTheDay() throws Exception {   // breaker 6 Dec 2026: the steps are kept as written
+        UUID r = send(io, fir, "forensic", 40);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            var sent = java.util.stream.IntStream.range(0, 4).mapToObj(i -> pool.submit(() -> {
+                start.await();
+                return step(io, fir, r, "reminder_sent", ago(0), "Reminder letter").andReturn().getResponse().getStatus();
+            })).toList();
+            start.countDown();
+            for (var s : sent) assertThat(s.get(30, java.util.concurrent.TimeUnit.SECONDS)).isIn(201, 409);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(db.sql("select count(*) from expert_request_step where request_id = ? and status = 'reminder_sent'").param(r).query(Long.class).single()).isEqualTo(1);
+        step(io, fir, r, "reminder_sent", ago(1), "An earlier reminder written late").andExpect(status().isCreated());   // another day may still be written
+    }
+
     UUID sendWith(UUID evidence, String kind, int daysAgo) throws Exception {
         String res = mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body(kind, ago(daysAgo), evidence)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -285,5 +304,15 @@ class ExpertRequestApiTest {
         UUID e = item(fir, "E-09", "electronic");
         mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body("forensic", ago(1), e))).andExpect(status().isCreated());
         mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[0].evidence_label").value("E-09"));
+    }
+
+    @Test
+    void anItemCannotBeSentForExaminationBeforeItWasSeized() throws Exception {   // breaker 6 Dec 2026: the chain of custody would start at the lab
+        UUID e = item(fir, "E-10", "electronic");   // seized 2 Oct 2026, 15:30 India time
+        mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body("forensic", "2026-10-01", e)))
+                .andExpect(status().isBadRequest()).andExpect(status().reason("The request cannot be sent before the item was seized."));
+        assertThat(db.sql("select count(*) from expert_request where evidence_item_id = ?").param(e).query(Long.class).single()).isZero();
+        mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body("forensic", "2026-10-02", e)))
+                .andExpect(status().isCreated());   // the day of the seizure itself
     }
 }

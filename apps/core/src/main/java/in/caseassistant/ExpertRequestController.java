@@ -117,6 +117,10 @@ class ExpertRequestController {
         team.requireTeam(me, firId);
         LocalDate on = pastDate(r.date);
         UUID evidence = optionalId(r.evidenceId);
+        // an item is examined after it was seized, or its chain of custody would begin at the lab (breaker 6 Dec 2026)
+        if (evidence != null && db.sql("select ist_date(seized_at) > ? from evidence_item where id = ? and fir_id = ?").params(on, evidence, firId)
+                .query(Boolean.class).optional().orElse(false))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The request cannot be sent before the item was seized.");
         try {
             UUID id = db.sql("""
                     insert into expert_request (fir_id, kind, subject, sent_to, sent_on, evidence_item_id, recorded_by)
@@ -141,6 +145,10 @@ class ExpertRequestController {
         if (on.isBefore(sentOn)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The date cannot be before the request was sent.");
         if (db.sql("select count(*) from expert_request_step where request_id = ? and status = 'report_received'").param(id).query(Long.class).single() > 0)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The report has already been received for this request.");
+        // one reminder a day: two clicks on "reminder sent" must not write it twice in a log kept as written (breaker 6 Dec 2026)
+        if ("reminder_sent".equals(s.status) && db.sql("select count(*) from expert_request_step where request_id = ? and status = 'reminder_sent' and on_date = ?")
+                .params(id, on).query(Long.class).single() > 0)
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A reminder is already recorded for this request on that day.");
         String note = s.note == null || s.note.isBlank() ? null : s.note.trim();
         UUID stepId = db.sql("insert into expert_request_step (request_id, fir_id, status, on_date, note, recorded_by) values (?, ?, ?, ?, ?, ?) returning id")
                 .params(id, firId, s.status, on, note, me).query(UUID.class).single();
