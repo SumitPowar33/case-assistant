@@ -8,6 +8,7 @@ type Deadline = { fir_id: string; fir_no: number; fir_year: number; kind: string
 type Clash = { officer_id: string; full_name: string; rank: string; on_date: string; kind: string | null; shift: string | null; post: string | null
   fir_id: string; fir_no: number; fir_year: number }
 type Call = { id: string; place: string; kind: string; sent: { sent_at: string; to_you: boolean }[] }
+type CourtCase = { fir_id: string; fir_no: number; fir_year: number; next_date: string | null; summons_due?: number }
 type Board = { cases: number; due_in_7_days: number; notices_waiting: number; deadlines: Deadline[]; pocso_open?: { fir_id: string; fir_no: number; fir_year: number; open_steps: number }[] }
 
 /** How urgent a deadline is, as a word and a colour (the colour never alone). */
@@ -38,6 +39,9 @@ export default function Dashboard() {
   // item 16: 112 events sent to this officer in the last 24 hours
   const calls = useLoad<{ rows?: Call[] }>(user?.station_id ? `/calls-112?stationId=${user.station_id}` : null)
   const toYou = (calls.data?.rows ?? []).flatMap((c) => c.sent.filter((s) => s.to_you && Date.now() - Date.parse(s.sent_at) < 86_400_000).map((s) => ({ ...c, at: s.sent_at })))
+  // item 13i: summons not yet served with the next court date within 7 days (decision 94), from the court tracker (cases this officer may open)
+  const court = useLoad<{ cases?: CourtCase[] }>(user?.station_id ? '/court' : null)
+  const summons = (court.data?.cases ?? []).filter((c) => (c.summons_due ?? 0) > 0)
   return (
     <>
       <div className="page-head">
@@ -50,6 +54,7 @@ export default function Dashboard() {
       {error && <p role="alert">{error}</p>}
       {roster.error && <p role="alert">{roster.error}</p>}
       {calls.error && <p role="alert">{calls.error}</p>}
+      {court.error && <p role="alert">{court.error}</p>}
       {data && <>
         <div className="tiles" aria-label={t('nav.dashboard')} role="group">
           <div className="tile"><div>{t('dash.tileCases')}</div><div>{data.cases}</div></div>
@@ -76,6 +81,13 @@ export default function Dashboard() {
                 <a className="btn" href={`#/firs/${c.fir_id}/deadlines`}>{t('dash.open')}</a>
               </div>
             ))}
+            {summons.map((c) => (
+              <div className="row" key={`summons ${c.fir_id}`}>
+                <span className="chip c-crit">{t('chip.critical')}</span>
+                <div><strong>{t('fir.title', { no: c.fir_no, year: c.fir_year })} · {t('court.summonsDue', { n: Number(c.summons_due), date: String(c.next_date) })}</strong></div>
+                <a className="btn" href="#/court">{t('dash.open')}</a>
+              </div>
+            ))}
             {clashes.map((c) => (
               <div className="row" key={`${c.on_date} ${c.officer_id} ${c.fir_id}`}>
                 <span className="chip c-warn">{t('chip.action')}</span>
@@ -86,7 +98,7 @@ export default function Dashboard() {
                 <a className="btn" href="#/roster">{t('dash.open')}</a>
               </div>
             ))}
-            {soon.length === 0 && !data.pocso_open?.length && !clashes.length && !toYou.length ? <p className="row empty">{t('dash.nothing')}</p> : soon.map((d, i) => {
+            {soon.length === 0 && !data.pocso_open?.length && !clashes.length && !toYou.length && !summons.length ? <p className="row empty">{t('dash.nothing')}</p> : soon.map((d, i) => {
               const u = urgency(d.days_left)
               return (
                 <div className="row" key={i}>
