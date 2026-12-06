@@ -686,6 +686,58 @@ table.io-left thead td:last-child { width: 13rem; }
 table.io-left th:first-child, table.io-left td:first-child { padding-left: var(--sp-5); font-weight: var(--fw-semi); }
 table.io-left td:last-child { padding-right: var(--sp-5); }
 
+/* the duty roster: who is on duty now and the court dates to check side by side (amber edge on the court card); the
+   forms as cards with their fields three to a row; the swap requests as quiet boxes with an edge for their state; the
+   31 days as an agenda, the date in a column of its own and one ruled line per entry with its kind as a 3 px edge
+   (duty brand-tinted, leave amber, weekly off grey) and, for the officer in charge, "Take back" quietly at its right */
+.roster-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-5); align-items: start; }
+.roster-top:has(> .roster-court) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.roster-top > section { margin: 0; }
+main section.roster-now ul.plain > li { padding: var(--sp-2) 0; }
+main section.roster-now .empty, main section.roster-list > .empty { margin: var(--sp-3) 0 0; color: var(--muted); }
+main section.roster-court { box-shadow: inset 0 3px 0 var(--warn), var(--shadow-1); }
+main section.roster-court > .note { margin: 0 0 var(--sp-2); line-height: var(--lh-snug); }
+main section.roster-court ul.plain { gap: 0; margin: 0; }
+main section.roster-court ul.plain > li { margin: 0; padding: var(--sp-3) 0; border-top: 1px solid var(--line-soft); line-height: var(--lh-snug); }
+main section.roster-court ul.plain > li > .chip { margin-right: var(--sp-2); font-variant-numeric: tabular-nums; }
+main section.roster-court ul.plain > li > a { font-weight: var(--fw-semi); text-decoration: none; }
+main section.roster-court ul.plain > li > a:hover { text-decoration: underline; }
+main section.roster-court ul.plain > li > p { margin: var(--sp-1) 0 0; font-size: var(--fs-md); color: var(--text-2); }
+main > form.roster-form { max-width: none; grid-template-columns: repeat(auto-fill, minmax(max(14rem, calc((100% - 2 * var(--sp-4)) / 3)), 1fr)); }
+main > form.roster-form > .note { margin-top: calc(-1 * var(--sp-2)); }
+main section.roster-swaps ul.plain { margin-bottom: 0; }
+main section.roster-swaps li.swap { margin: 0; padding: var(--sp-3) var(--sp-4) var(--sp-4); background: var(--surface-2); border-color: var(--line-soft);
+  border-radius: var(--r-md); box-shadow: inset 3px 0 0 var(--line-strong); }
+main section.roster-swaps li.swap-waiting { box-shadow: inset 3px 0 0 var(--warn); }
+main section.roster-swaps li.swap-approved { box-shadow: inset 3px 0 0 var(--ok); }
+main section.roster-swaps li.swap > p { margin: var(--sp-2) 0 0; font-size: var(--fs-md); line-height: var(--lh-snug); }
+main section.roster-swaps li.swap > p:first-of-type { color: var(--text); font-weight: var(--fw-semi); }
+main section.roster-swaps li.swap > p:not(:first-of-type):not(.note) { color: var(--text-2); }
+.swap-decide { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: end; margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px solid var(--line); }
+.swap-decide > label { display: grid; gap: 6px; flex: 1 1 18rem; font-size: var(--fs-sm); font-weight: var(--fw-semi); color: var(--text-2); }
+.swap-decide input { width: 100%; font-weight: 400; color: var(--text); }
+.swap-decide > [role=alert] { flex-basis: 100%; margin: 0; }
+.swap-decide > .chips { flex-wrap: nowrap; }
+main section.roster-list > h2 { margin-bottom: var(--sp-2); }
+article.roster-day { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); column-gap: var(--sp-4); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+article.roster-day > h3 { margin: 0; padding-top: 10px; font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
+main article.roster-day > ul.plain { gap: 0; margin: 0; }
+main article.roster-day > ul.plain > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-4);
+  min-height: var(--control); margin: 0; padding: 6px 0 6px var(--sp-3); border-top: 1px solid var(--line-soft); box-shadow: inset 3px 0 0 var(--info-line); line-height: var(--lh-snug); }
+main article.roster-day > ul.plain > li:first-child { border-top: 0; }
+main article.roster-day > ul.plain > li.kind-leave { box-shadow: inset 3px 0 0 var(--warn); }
+main article.roster-day > ul.plain > li.kind-weekly_off { box-shadow: inset 3px 0 0 var(--line-strong); }
+main article.roster-day > ul.plain > li:not(.kind-duty) > .entry { color: var(--text-2); }
+.roster-day .entry { flex: 1 1 18rem; font-size: var(--fs-md); }
+form.take-back { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+form.take-back > label { display: block; }
+form.take-back .take-back-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+form.take-back input { width: 15rem; min-height: var(--control-sm); font-size: var(--fs-sm); }
+form.take-back button[type=submit] { min-height: var(--control-sm); background: var(--surface); color: var(--crit); border-color: var(--line-strong); }
+form.take-back button[type=submit]:hover { background: var(--crit-soft); border-color: var(--crit); color: var(--crit); }
+form.take-back > [role=alert] { flex-basis: 100%; margin: 0; }
+@media (max-width: 64rem) { .roster-top:has(> .roster-court) { grid-template-columns: minmax(0, 1fr); } }
+
 /* ---- the case screen (FirDetail.tsx; docs/DESIGN.md "Case screen") ---- */
 /* the head: where you are, the FIR, when and what, its sections; a hairline closes it off from the parts */
 .case-head { flex-direction: column; align-items: flex-start; gap: var(--sp-3); padding-bottom: var(--sp-5); border-bottom: 1px solid var(--line); }
@@ -881,4 +933,20 @@ main section .card > h3:first-child, main section section > h3:first-child { mar
   table.io-left th:first-child, table.io-left td:first-child, table.io-left td:last-child { padding-left: 0; padding-right: 0; }
   table.io-left td[data-label] { padding-left: 38%; }
   table.io-left tr > td:first-child { padding-left: 0; }
+}
+/* the duty roster on a phone: the date over its entries; each entry's words, then the take-back field and its button on
+   one row under them; the swap's two buttons side by side, full width; the court link a 44 px tap area */
+@media (max-width: 40rem) {
+  article.roster-day { grid-template-columns: minmax(0, 1fr); }
+  article.roster-day > h3 { padding: 0 0 var(--sp-1); }
+  main article.roster-day > ul.plain > li { display: block; padding: var(--sp-3) 0 var(--sp-3) var(--sp-3); }
+  .roster-day .entry { display: block; font-size: var(--fs-body); }
+  form.take-back { margin-top: var(--sp-2); }
+  form.take-back > label { flex: 1 1 0; min-width: 0; }
+  form.take-back input { width: 100%; min-height: var(--touch); font-size: 16px; }
+  form.take-back input::placeholder { font-size: var(--fs-sm); }
+  form.take-back button[type=submit] { flex: none; min-height: var(--touch); }
+  .swap-decide > .chips { width: 100%; }
+  .swap-decide > .chips > button { flex: 1 1 auto; }
+  main section.roster-court ul.plain > li > a { display: inline-flex; align-items: center; min-height: var(--touch); }
 }

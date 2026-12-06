@@ -137,7 +137,7 @@ phone; 20 px between the cards of a screen.
   chooses the language before signing in, on a phone too. The demo chip sits under the card.
 - An error is the usual red message box inside the card, above the button.
 
-## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies, court calendar, district view, supervisor review; `index.css` "station screens")
+## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies, court calendar, district view, supervisor review, duty roster; `index.css` "station screens")
 - Front desk: the page head has "Take a complaint" at its right as the screen's one filled button (full width under the
   words on a phone); "On duty now" is a card; the open complaints are a `table.cards` straight on the ground (no card
   around the card); no open complaint is one muted, centred line in a card (`p.empty.card`).
@@ -201,6 +201,17 @@ phone; 20 px between the cards of a screen.
   (no sections yet) is left out and the two buttons sit side by side, full width, 44 px. "Cases whose IO has left the
   station" is a card with its title and words in the head over a hairline and the table flush (`table.cards io-left`);
   on a phone the card goes and its rows are the usual cards. No open case is `p.empty.card`.
+- Duty roster (`#/roster`, no board): the usual page head (title and lede). "On duty now" (`section.panel`, ruled lines)
+  and "Court dates to check" side by side (2 : 3) from 1024 px up, one column below; the court card has a 3 px amber
+  line along its top, each clash a ruled line with the date chip, the FIR link semibold and the officer's entry in
+  `--text-2` under it. "Write an entry" and "Ask for a swap" are `record-form` cards, three fields to a row (fewer when
+  narrow), Save filled. Swap requests: each a sunken box with a 3 px edge (amber waiting, green approved, grey refused or
+  lapsed), the exchange semibold, the reason in `--text-2`; the officer in charge's note and the two buttons under a
+  hairline, on one row (full width, side by side, on a phone). "Next 31 days" is an agenda: the date (tabular figures) in
+  a 7.5 rem column, one ruled line per entry with its kind as a 3 px edge (duty `--info-line`, leave amber, weekly off
+  grey; leave and off in `--text-2`); the take-back field and a quiet secondary "Take back" in red text at the line's
+  right (36 px; its label for screen readers, the same words as its placeholder). On a phone the date over its entries,
+  the field and button on one 44 px row under the entry's words.
 
 ## Boards and screens
 
