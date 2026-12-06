@@ -159,3 +159,79 @@ test('the subject of a request of a protected case is shown as withheld, in the 
   fireEvent.click(await screen.findByRole('button', { name: 'Withheld (BNS 72)' }))
   expect(await screen.findByRole('heading', { name: 'Steps of this request: Withheld (BNS 72)' })).toBeTruthy()
 })
+
+test('a reminder due drafts a letter from the record without what was asked; the officer changes it, prints it and records it as sent', async () => {
+  const calls = stub({ ...list, requests: [req({ id: 'r2', kind: 'medical', subject: 'Injury report of the fictional victim', sent_to: 'Fictional Hospital', sent_on: '2026-10-01',
+    status: 'at_lab', days_waiting: 40, reminder_due: true, evidence_label: '7/E-02', reminded_on: '2026-10-20' })] })
+  const print = vi.fn()
+  vi.stubGlobal('print', print)
+  render(<ExpertRequests />)
+  const row = (await screen.findByRole('table', { name: 'Forensic and medical requests' })).querySelectorAll('tr')[1]
+  expect(row.textContent).toContain('Last reminder 2026-10-20')
+  fireEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Injury report of the fictional victim' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Draft a reminder letter' }))
+  const box = screen.getByRole('textbox', { name: 'Reminder letter' }) as HTMLTextAreaElement
+  expect(box.value).toContain('Fictional Hospital')
+  expect(box.value).toContain('Subject: Reminder: report awaited on our request of 1 October 2026, FIR No. 7/2026, Fictional PS')
+  expect(box.value).toContain('a request for a medical examination report of the item labelled 7/E-02 in FIR No. 7/2026. No report has reached us in the 40 days since.')
+  expect(box.value).toContain('Our reminder of 20 October 2026 has had no answer either.')
+  expect(box.value).toMatch(/SI Fictional\nSI, Fictional PS\nDate: \d{1,2} \w+ 20\d\d$/)
+  expect(box.value).not.toContain('Injury report')   // what was asked may name a victim; the lab has the request already
+  fireEvent.change(box, { target: { value: box.value + '\nWith regards.' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Ready to print' }))
+  const paper = screen.getByRole('region', { name: 'Reminder letter' })
+  expect(paper.className).toBe('print-copy')
+  expect(paper.textContent).toContain('With regards.')
+  fireEvent.click(screen.getByRole('button', { name: 'Print' }))
+  expect(print).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Change the letter' }))
+  expect((screen.getByRole('textbox', { name: 'Reminder letter' }) as HTMLTextAreaElement).value).toContain('With regards.')
+  fireEvent.click(screen.getByRole('button', { name: 'Record the reminder as sent today' }))
+  await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(1))
+  const sent = calls.find((c) => c.method === 'POST')!
+  expect(sent.url).toBe('/api/firs/f1/expert-requests/r2/steps')
+  expect(sent.body).toEqual({ status: 'reminder_sent', date: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), note: 'Reminder letter' })
+  await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Reminder letter' })).toBeNull())
+})
+
+test('a forensic letter with no item or earlier reminder says so plainly, an empty letter is not printed, and a refused record shows why', async () => {
+  stub({ ...list, requests: [req({ reminder_due: true, days_waiting: 31, evidence_label: null, reminded_on: null })] }, steps, { status: 403 })
+  render(<ExpertRequests />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Phone extraction' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Draft a reminder letter' }))
+  const box = screen.getByRole('textbox', { name: 'Reminder letter' }) as HTMLTextAreaElement
+  expect(box.value).toContain('a request for a forensic examination in FIR No. 7/2026. No report has reached us in the 31 days since.\n')
+  expect(box.value).not.toContain('Our reminder')
+  expect(box.value).toMatch(/SI Fictional\nSI, Fictional PS\n/)
+  fireEvent.change(box, { target: { value: '  ' } })
+  expect((screen.getByRole('button', { name: 'Ready to print' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Record the reminder as sent today' }))
+  expect((await screen.findByRole('alert')).textContent).toBe('Only the case team can do this.')
+  expect(screen.getByRole('textbox', { name: 'Reminder letter' })).toBeTruthy()
+})
+
+test('no letter is offered when no reminder is due, or to a reader outside the case team', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: RequestInfo | URL) => {
+    const u = String(url)
+    if (u.includes('/r9/steps')) return { ok: false, status: 404, json: async () => ({ message: 'Not found' }) } as Response
+    if (u.includes('/steps')) return { ok: true, status: 200, json: async () => steps } as Response
+    if (u.startsWith('/api/firs?')) return { ok: true, status: 200, json: async () => [] } as Response
+    return { ok: true, status: 200, json: async () => ({ ...list, requests: [req({ reminder_due: false }), req({ id: 'r9', subject: 'Other', reminder_due: true })] }) } as Response
+  }))
+  render(<ExpertRequests />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Phone extraction' }))
+  await screen.findByText('Queue 14')
+  expect(screen.queryByRole('button', { name: 'Draft a reminder letter' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Other' }))
+  await screen.findByRole('alert')   // the steps of a case outside one's team are not read, so nothing to remind from
+  expect(screen.queryByRole('button', { name: 'Draft a reminder letter' })).toBeNull()
+})
+
+test('without a session the letter leaves the officer\'s name and rank for the officer to write', async () => {
+  setSession(null)
+  stub({ ...list, requests: [req({ reminder_due: true, days_waiting: 31 })] })
+  render(<ExpertRequests />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Phone extraction' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Draft a reminder letter' }))
+  expect((screen.getByRole('textbox', { name: 'Reminder letter' }) as HTMLTextAreaElement).value).toMatch(/Yours faithfully,\n\n\n, Fictional PS\nDate: /)
+})

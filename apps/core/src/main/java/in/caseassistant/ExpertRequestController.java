@@ -26,8 +26,9 @@ import org.springframework.web.server.ResponseStatusException;
  * Forensic and medical requests (design board 16, V44): requests sent to a lab or a hospital and the steps until the
  * report is back. The list is of the cases the caller may open (case team, station readers); writing is for the case
  * team. Steps are kept as written; the status of a request is its newest step. A request with no report for the days of
- * the policy {@code expert_reminder_days} of its FIR's station (30 nationally; a unit may only choose fewer) is marked
- * "reminder due" (the officer decides to send it). A report not yet received is a gap of the readiness check
+ * the policy {@code expert_reminder_days} of its FIR's station (30 nationally; a unit may only choose fewer), counted from
+ * the request or from the newest reminder sent, is marked "reminder due" (the officer decides to send it; the screen drafts
+ * the letter). A report not yet received is a gap of the readiness check
  * ({@code ReadinessController}). Nothing here judges a report.
  */
 @RestController
@@ -54,6 +55,7 @@ class ExpertRequestController {
         var rows = db.sql("""
                 select r.id, r.fir_id, r.kind, r.subject, r.sent_to, r.sent_on, fir.fir_no, fir.fir_year, s.name as station,
                        n.status, n.on_date as status_on, n.note, e.label as evidence_label,
+                       (select max(on_date) from expert_request_step where request_id = r.id and status = 'reminder_sent') as reminded_on,
                        effective_policy_days(fir.station_id, 'expert_reminder_days', 30) as reminder_days,
                        identity_protected_case(fir.id) and not (""" + team.includesSql("fir.id") + """
                        ) as withheld
@@ -75,9 +77,11 @@ class ExpertRequestController {
                 r.put("note", null);
             }
             boolean done = "report_received".equals(r.get("status"));
-            long days = ChronoUnit.DAYS.between(((java.sql.Date) r.get("sent_on")).toLocalDate(), today);
-            r.put("days_waiting", done ? null : days);
-            boolean due = !done && days >= ((Number) r.get("reminder_days")).intValue();
+            LocalDate sent = ((java.sql.Date) r.get("sent_on")).toLocalDate();
+            LocalDate from = r.get("reminded_on") instanceof java.sql.Date d && d.toLocalDate().isAfter(sent) ? d.toLocalDate() : sent;
+            r.put("days_waiting", done ? null : ChronoUnit.DAYS.between(sent, today));
+            // the days run again from the newest reminder sent, so a reminder sent stops the mark until they have passed once more
+            boolean due = !done && ChronoUnit.DAYS.between(from, today) >= ((Number) r.get("reminder_days")).intValue();
             r.put("reminder_due", due);
             counts.merge(done ? "report_received" : "open", 1, Integer::sum);
             if (due) counts.merge("reminder_due", 1, Integer::sum);

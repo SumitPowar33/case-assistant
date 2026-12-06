@@ -1,6 +1,6 @@
 """Forensic and medical requests in a real browser: the IO raises a lab request on a case, records the lab's receipt and the report,
-the list follows each newest step, nothing can be added after the report, and an IO of another station sees nothing of it.
-Fictional data only."""
+the list follows each newest step, nothing can be added after the report, and an IO of another station sees nothing of it; a
+reminder due is drafted as a letter without what was asked, printed alone and recorded as a step. Fictional data only."""
 from playwright.sync_api import expect
 
 from test_load_data import setup_station, sign_in
@@ -65,3 +65,43 @@ def test_the_io_raises_a_request_follows_its_steps_and_the_report_closes_it(core
     sign_in(page, "io.exs", other["io.exs"])
     page.goto(page.url.split("#")[0] + "#/expert")
     expect(page.get_by_text("None yet.")).to_be_visible()
+
+
+def test_a_reminder_due_is_drafted_printed_alone_and_recorded(core, page):
+    import datetime as dt
+    api, _, _ = core
+    accounts = setup_station(core, "exm", roles=("io",))
+    io = api.token("io.exm", accounts["io.exm"])
+    _, me = api.call("GET", "/api/me", token=io)
+    status, fir = api.call("POST", "/api/firs", {
+        "stationId": me["station_id"], "firYear": 2026, "firNo": 62, "gdEntryNo": "GD-62", "registeredAt": "2026-09-01T10:00:00+05:30",
+        "informationReceivedAt": "2026-09-01T09:30:00+05:30", "contentsOriginal": "Fictional information about a fictional assault.",
+        "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, io)
+    assert status == 201, fir
+    sent = (dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))) - dt.timedelta(days=40)).date().isoformat()
+    status, _ = api.call("POST", f"/api/firs/{fir['id']}/expert-requests", {
+        "kind": "medical", "subject": "Injury report of the fictional victim", "sentTo": "Fictional District Hospital", "date": sent}, io)
+    assert status == 201
+
+    sign_in(page, "io.exm", accounts["io.exm"])
+    page.goto(page.url.split("#")[0] + "#/expert")
+    expect(page.get_by_text("Reminder due: 1")).to_be_visible()
+    page.get_by_role("table", name="Forensic and medical requests").get_by_role("button", name="Injury report of the fictional victim").click()
+    page.get_by_role("button", name="Draft a reminder letter").click()
+    box = page.get_by_role("textbox", name="Reminder letter")
+    letter = box.input_value()
+    assert "Fictional District Hospital" in letter and "FIR No. 62/2026" in letter and "No report has reached us in the 40 days since." in letter
+    assert "Injury report" not in letter   # what was asked may name the victim
+    box.fill(letter + "\nWith regards.")
+    page.get_by_role("button", name="Ready to print").click()
+    paper = page.locator(".print-copy")
+    expect(paper).to_contain_text("With regards.")
+    page.emulate_media(media="print")   # printed alone: the list, the steps and the form are not on the paper
+    expect(paper).to_be_visible()
+    expect(page.get_by_role("table", name="Forensic and medical requests")).to_be_hidden()
+    expect(page.get_by_role("button", name="Record the reminder as sent today")).to_be_hidden()
+    page.emulate_media(media="screen")
+    page.get_by_role("button", name="Record the reminder as sent today").click()
+    expect(page.get_by_text("Reminder due: 0")).to_be_visible()
+    expect(page.get_by_text("Last reminder")).to_be_visible()
+    expect(page.get_by_role("table", name="Steps of this request: Injury report of the fictional victim").get_by_role("row")).to_have_count(3)

@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { useId, useState, type MouseEvent } from 'react'
 import { ai, aiUpload, send } from './api'
 import { NOTICE_PROMPT_VERSION, REMINDER_PROMPT_VERSION, noticePrompt, reminderPrompt, type NoticeFacts } from './noticePrompt'
 import { Form } from './Forms'
@@ -53,6 +53,7 @@ function ReplyForm({ firId, notice, victimProtected, onSaved }: { firId: string;
   const t = useT()
   const items = notice.items_requested.length ? notice.items_missing : [FULL_REPLY]
   const [ticks, setTicks] = useState<boolean[]>(() => items.map(() => false))
+  const receivedHelp = useId()
   const [cert, setCert] = useState(false)   // BNSS 94 only: did a BSA 63(4) certificate come with this reply (kept in the reply's checks; the readiness check reads it)
   const asksCert = notice.kind === 'BNSS_94' && notice.items_requested.length > 0
   const [text, setText] = useState('')
@@ -110,7 +111,8 @@ function ReplyForm({ firId, notice, victimProtected, onSaved }: { firId: string;
         }
         return result
       }}>
-      <label>{t('notice.received')} <input name="received" type="datetime-local" required /></label>
+      <label>{t('notice.received')} <input name="received" type="datetime-local" required aria-describedby={receivedHelp} /></label>
+      <p className="note" id={receivedHelp}><small>{t('notice.receivedHelp')}</small></p>
       <label>{t('notice.channel')} <select name="channel">{CHANNELS.map((c) => <option key={c} value={c}>{t.code('notice.channel', c)}</option>)}</select></label>
       <div>
         <label>{t('notice.scanLabel')} <input type="file" accept="application/pdf,image/png,image/jpeg,image/tiff" disabled={scanning} onChange={(e) => void readScan(e.target.files?.[0])} /></label>

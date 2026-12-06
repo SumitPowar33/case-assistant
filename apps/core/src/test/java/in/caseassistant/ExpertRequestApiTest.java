@@ -129,6 +129,23 @@ class ExpertRequestApiTest {
         mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[?(@.id=='" + late + "')].status").value("sent"));
     }
 
+    @Test
+    void aReminderSentStopsTheMarkUntilTheDaysHavePassedAgainFromIt() throws Exception {   // session 165: the mark stayed after a reminder
+        UUID twice = send(io, fir, "forensic", 70), once = send(io, fir, "forensic", 40), sameDay = send(io, fir, "medical", 30);
+        step(io, fir, sameDay, "reminder_sent", ago(30), "Asked on the day it went").andExpect(status().isCreated());
+        step(io, fir, twice, "reminder_sent", ago(35), null).andExpect(status().isCreated());
+        step(io, fir, twice, "reminder_sent", ago(30), "Second reminder").andExpect(status().isCreated());
+        step(io, fir, once, "reminder_sent", ago(29), null).andExpect(status().isCreated());
+        mvc.perform(get("/api/expert-requests").header("Authorization", io))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + twice + "')].reminder_due").value(true))    // 30 days from the newest reminder
+                .andExpect(jsonPath("$.requests[?(@.id=='" + twice + "')].reminded_on").value(ago(30)))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + twice + "')].days_waiting").value(70))     // still counted from the request
+                .andExpect(jsonPath("$.requests[?(@.id=='" + once + "')].reminder_due").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + once + "')].reminded_on").value(ago(29)))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + sameDay + "')].reminder_due").value(true))
+                .andExpect(jsonPath("$.counts.reminder_due").value(2));
+    }
+
     ResultActions policy(String who, int days) throws Exception {
         return mvc.perform(post("/api/policy-settings").header("Authorization", who).contentType(MediaType.APPLICATION_JSON).content(
                 "{\"level\":\"station\",\"stateCode\":\"IN\",\"stationId\":\"" + station + "\",\"key\":\"expert_reminder_days\",\"value\":" + days

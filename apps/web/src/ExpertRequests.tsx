@@ -1,12 +1,14 @@
 import { istToday } from './formats'
 import { useState } from 'react'
-import { send } from './api'
+import { currentSession, send } from './api'
 import { useLoad } from './useLoad'
 import { useT } from './i18n'
+import { useOnePaper } from './onePaper'
 
 type Request = {
   id: string; fir_id: string; fir_no: number; fir_year: number; kind: string; subject: string | null; withheld: boolean; sent_to: string; sent_on: string
   station: string; status: string; note: string | null; days_waiting: number | null; reminder_due: boolean
+  evidence_label: string | null; reminded_on: string | null
 }
 type List = { requests: Request[]; counts: Record<string, number> }
 type Step = { id: string; status: string; on_date: string; note: string | null }
@@ -15,6 +17,61 @@ type FirRow = { id: string; fir_no: number; fir_year: number }
 const STATUS_CHIP: Record<string, string> = { sent: 'c-neu', at_lab: 'c-info', sample_sent: 'c-info', report_received: 'c-ok' }
 const NEXT = ['at_lab', 'sample_sent', 'report_received', 'reminder_sent'] as const
 const today = () => istToday()
+const dayText = (iso: string) => new Date(iso.slice(0, 10) + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+
+/**
+ * The reminder to a lab or hospital, drafted from the record without the AI, in English like the other papers. It names
+ * the request by its day, kind, the item's label and the FIR, never by what was asked: that text may name a victim
+ * (BNS 72), and the lab already has the request. The officer reads and changes it; it is not kept.
+ */
+function reminderLetter(r: Request, officer: { full_name: string; rank: string } | undefined, on: string): string {
+  const fir = `FIR No. ${r.fir_no}/${r.fir_year}`
+  const what = r.kind === 'medical' ? 'a medical examination report' : 'a forensic examination'
+  return [
+    'To,', r.sent_to, '',
+    `Subject: Reminder: report awaited on our request of ${dayText(r.sent_on)}, ${fir}, ${r.station}`, '',
+    'Sir/Madam,', '',
+    `On ${dayText(r.sent_on)} this police station sent you a request for ${what}${r.evidence_label ? ` of the item labelled ${r.evidence_label}` : ''} in ${fir}. `
+      + `No report has reached us in the ${r.days_waiting} days since.`
+      + (r.reminded_on ? ` Our reminder of ${dayText(r.reminded_on)} has had no answer either.` : ''), '',
+    'Kindly send the report at the earliest, or let us know by when it may be expected, as it is needed for the investigation.', '',
+    'Yours faithfully,', '', officer?.full_name ?? '', `${officer?.rank ?? ''}, ${r.station}`, `Date: ${dayText(on)}`,
+  ].join('\n')
+}
+
+/** A reminder due: the letter drafted, changed by the officer, printed, and its sending recorded as a step. */
+function Reminder({ request, path, onSaved }: { request: Request; path: string; onSaved: () => void }) {
+  const t = useT()
+  const [letter, setLetter] = useState<string | null>(null)
+  const [paper, setPaper] = useState(false)
+  const [error, setError] = useState('')
+  const opened = useOnePaper(() => setPaper(false))
+  async function record() {
+    setError('')
+    try {
+      await send(path, 'POST', { status: 'reminder_sent', date: today(), note: 'Reminder letter' })
+      setLetter(null)
+      setPaper(false)
+      onSaved()
+    } catch (err) { setError((err as Error).message) }
+  }
+  if (letter === null) return <p><button type="button" className="btn" onClick={() => setLetter(reminderLetter(request, currentSession()?.user, today()))}>{t('exp.draftReminder')}</button></p>
+  return (
+    <div>
+      <p className="note no-print"><small>{t('exp.letterNote')}</small></p>
+      {paper
+        ? <section className="print-copy" aria-label={t('exp.letter')} lang="en"><p style={{ whiteSpace: 'pre-wrap' }}>{letter}</p></section>
+        : <textarea aria-label={t('exp.letter')} lang="en" rows={16} value={letter} onChange={(e) => setLetter(e.target.value)} style={{ width: '100%' }} />}
+      {error && <p role="alert">{error}</p>}
+      <p className="no-print">
+        {paper
+          ? <><button type="button" onClick={() => window.print()}>{t('exp.print')}</button>{' '}<button type="button" onClick={() => setPaper(false)}>{t('exp.change')}</button></>
+          : <button type="button" disabled={letter.trim() === ''} onClick={() => { opened(); setPaper(true) }}>{t('exp.ready')}</button>}{' '}
+        <button type="button" onClick={() => void record()}>{t('exp.recordReminder')}</button>
+      </p>
+    </div>
+  )
+}
 
 /** The steps of one request, oldest first, and the form that adds the next one (steps are kept as written, V44). */
 function Steps({ request, onSaved }: { request: Request; onSaved: () => void }) {
@@ -49,6 +106,7 @@ function Steps({ request, onSaved }: { request: Request; onSaved: () => void }) 
         </table></div>
       )}
       {error && <p role="alert">{error}</p>}
+      {request.reminder_due && !loadError && data && <Reminder request={request} path={path} onSaved={() => { setVersion((n) => n + 1); onSaved() }} />}
       {request.status !== 'report_received' && (
         <form className="record-form" onSubmit={(e) => void save(e)}>
           <h3>{t('exp.record')}</h3>
@@ -102,8 +160,8 @@ function NewRequest({ onSaved }: { onSaved: () => void }) {
 
 /**
  * Forensic and medical requests (design board 16): the requests of the cases the person may open, where each stands by
- * its newest step, how many days it has waited, and a "reminder due" mark after 30 days without a report (the officer
- * decides whether to send one). The board's MedLEaPR link and queue positions are not built (no such interface here).
+ * its newest step, how many days it has waited, and a "reminder due" mark after the unit's days without a report or a
+ * reminder (the officer decides whether to send one; the letter is drafted from the record). The board's MedLEaPR link and queue positions are not built (no such interface here).
  */
 export default function ExpertRequests() {
   const t = useT()
@@ -135,7 +193,8 @@ export default function ExpertRequests() {
               <td><span className={`chip ${STATUS_CHIP[r.status] ?? 'c-neu'}`}>{t.code('expStatus', r.status)}</span>
                 {r.note && <div className="sub">{r.note}</div>}</td>
               <td>{r.days_waiting === null ? '—' : t('exp.days', { n: r.days_waiting })}
-                {r.reminder_due && <div><span className="chip c-warn">{t('exp.reminderDue')}</span></div>}</td>
+                {r.reminder_due && <div><span className="chip c-warn">{t('exp.reminderDue')}</span></div>}
+                {r.reminded_on && <div className="sub">{t('exp.lastReminder', { date: r.reminded_on })}</div>}</td>
             </tr>
           ))}</tbody>
         </table></div>
