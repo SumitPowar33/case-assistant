@@ -35,6 +35,13 @@ def test_the_io_raises_a_request_follows_its_steps_and_the_report_closes_it(core
     expect(row.locator(".chip", has_text="Sent")).to_be_visible()
     expect(page.get_by_text("Open: 1")).to_be_visible()
 
+    # a report not received yet is a gap of the case's readiness check (weekly review 5 Dec 2026), named without the lab
+    base = page.url.split("#")[0]
+    page.goto(base + f"#/firs/{fir['id']}/readiness")
+    gap = page.locator(".gaps li", has_text="has not been received")
+    expect(gap).to_contain_text("The forensic report asked for on")
+    expect(gap).not_to_contain_text("Fictional Document Examiner")
+    page.goto(base + "#/expert")
     table.get_by_role("button", name="Handwriting comparison (fictional)").click()
     step = page.get_by_role("heading", name="Record the next step").locator("xpath=ancestor::form")
     step.get_by_label("Status").select_option("at_lab")
@@ -49,6 +56,9 @@ def test_the_io_raises_a_request_follows_its_steps_and_the_report_closes_it(core
     log = page.get_by_role("table", name="Steps of this request: Handwriting comparison (fictional)")
     expect(log.get_by_role("row")).to_have_count(4)   # header, sent, at lab, report: the log only grows
     expect(page.get_by_role("heading", name="Record the next step")).to_have_count(0)   # nothing after the report
+    page.goto(base + f"#/firs/{fir['id']}/readiness")
+    expect(page.locator("select[name=playbook]")).to_be_visible()   # the part has loaded (no playbook chosen yet)
+    expect(page.locator(".gaps li", has_text="has not been received")).to_have_count(0)   # the report closed the gap
 
     # the IO of another station has no such case: an empty list
     page.get_by_role("button", name="Sign out").click()

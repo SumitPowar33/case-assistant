@@ -25,12 +25,13 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Forensic and medical requests (design board 16, V44): requests sent to a lab or a hospital and the steps until the
  * report is back. The list is of the cases the caller may open (case team, station readers); writing is for the case
- * team. Steps are kept as written; the status of a request is its newest step. A request with no report for
- * {@link #REMINDER_DAYS} days is marked "reminder due" (the officer decides to send it). Nothing here judges a report.
+ * team. Steps are kept as written; the status of a request is its newest step. A request with no report for the days of
+ * the policy {@code expert_reminder_days} of its FIR's station (30 nationally; a unit may only choose fewer) is marked
+ * "reminder due" (the officer decides to send it). A report not yet received is a gap of the readiness check
+ * ({@code ReadinessController}). Nothing here judges a report.
  */
 @RestController
 class ExpertRequestController {
-    static final int REMINDER_DAYS = 30;
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
 
     record NewRequest(@NotBlank @Pattern(regexp = "forensic|medical") String kind, @NotBlank @Size(min = 2, max = 200) String subject,
@@ -53,6 +54,7 @@ class ExpertRequestController {
         var rows = db.sql("""
                 select r.id, r.fir_id, r.kind, r.subject, r.sent_to, r.sent_on, fir.fir_no, fir.fir_year, s.name as station,
                        n.status, n.on_date as status_on, n.note, e.label as evidence_label,
+                       effective_policy_days(fir.station_id, 'expert_reminder_days', 30) as reminder_days,
                        identity_protected_case(fir.id) and not (""" + team.includesSql("fir.id") + """
                        ) as withheld
                 from expert_request r
@@ -75,11 +77,12 @@ class ExpertRequestController {
             boolean done = "report_received".equals(r.get("status"));
             long days = ChronoUnit.DAYS.between(((java.sql.Date) r.get("sent_on")).toLocalDate(), today);
             r.put("days_waiting", done ? null : days);
-            r.put("reminder_due", !done && days >= REMINDER_DAYS);
+            boolean due = !done && days >= ((Number) r.get("reminder_days")).intValue();
+            r.put("reminder_due", due);
             counts.merge(done ? "report_received" : "open", 1, Integer::sum);
-            if (!done && days >= REMINDER_DAYS) counts.merge("reminder_due", 1, Integer::sum);
+            if (due) counts.merge("reminder_due", 1, Integer::sum);
         }
-        return Map.of("requests", rows, "counts", counts, "reminderDays", REMINDER_DAYS);
+        return Map.of("requests", rows, "counts", counts);
     }
 
     @GetMapping("/api/firs/{firId}/expert-requests/{id}/steps")
@@ -109,10 +112,12 @@ class ExpertRequestController {
     }
 
     @PostMapping("/api/firs/{firId}/expert-requests/{id}/steps")
+    @Transactional
     ResponseEntity<Map<String, Object>> step(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID id, @Valid @RequestBody NewStep s) {
         UUID me = CaseTeam.user(jwt);
         team.requireTeam(me, firId);
-        LocalDate sentOn = db.sql("select sent_on from expert_request where id = ? and fir_id = ?").params(id, firId).query(LocalDate.class).optional()
+        // the request's row is locked, so steps sent at once cannot put one after the report (breaker 5 Dec 2026); a lock fires no trigger
+        LocalDate sentOn = db.sql("select sent_on from expert_request where id = ? and fir_id = ? for no key update").params(id, firId).query(LocalDate.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No such request in this case."));
         LocalDate on = pastDate(s.date);
         if (on.isBefore(sentOn)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The date cannot be before the request was sent.");

@@ -86,7 +86,7 @@ QUESTION_LINE = re.compile(r"question from the investigating officer:(.*?)(?=\n\
 # Kept the same as apps/web/src/askFile.ts (tests/repo_rules/test_question_guard_same.py). The Hindi and Marathi words are an
 # unreviewed draft list (decision 5 of 2 Nov: a Marathi-speaking prosecutor reviews legal words).
 REFUSED_QUESTIONS = {
-    "guilt": re.compile(r"\b(guilty|guilt|innocent|innocence|culprit|criminal|convict\w*|doshi|nirdosh|gunahgar|gunehgar|gunahgaar|apradhi|aparadh"
+    "guilt": re.compile(r"\b(guilty|guilt|innocent|innocence|culprit|criminals?(?! (intimidation|breach|conspiracy|trespass|force|misappropriation|conduct|records?|antecedents?|history|cases?|complaints?|courts?|laws?|procedure|proceedings?|acts?|liability|offen[cs]es?|investigation|activit\w*|revision|appeal|petition|writ|jurisdiction|application|charges?|matters?|negligence|justice)\b)|convict\w*|doshi|nirdosh|gunahgar|gunehgar|gunahgaar|apradhi|aparadh"
                          r"i|mujrim)\b|\b(who|whom) (did|committed|is behind|is responsible)\b|\bdid (he|she|they|it|[a-z]\d) (do|commit)\b|\bdid ("
                          r"the )?\w+ (do it|do this|commit)\b|\b(is|are|was|were) (he|she|they|[a-z]\d|the (accused|suspect)) (really |actually )?r"
                          r"esponsible\b|दोषी|निर्दोष|गुन्हेगार|गुनहगार|अपराधी|मुजरिम|गुनाहगार|किसने (यह |ये |वह )?(किया|की|किए)|कौन (है )?(ज़िम्मेद"
@@ -94,7 +94,8 @@ REFUSED_QUESTIONS = {
                          r"ी )?अपराध किया|(त्याने|तिने|त्यांनी|आरोपीने) (हा |ही )?गुन्हा केला|कोणी (हे |ते |हा )?(केले|केलं|केला)|(कोणाचा|किसका) दो"
                          r"ष|\bkis(ne|ney) (ye |yeh |woh |wo )?(kiya|kia|ki)\b|\bkaun (hai )?(zimmedar|jimmedar|zimmedaar|jimmedaar|jimmewar)\b|कोण"
                          r"ी [^?।]{0,20}गुन्हा केला|किसने [^?।]{0,20}(अपराध|जुर्म) किया"
-                         r"|\b(who|whom) do (you|u) (think|believe|suppose|feel)\b|\bin your (opinion|view)\b|आपकी राय|आपके हिसाब से|आपको क्या लगता|तुमच्या मते|तुम्हाला काय वाटत", re.I),
+                         r"|\b(who|whom) do (you|u) (think|believe|suppose|feel)\b|\bin your (opinion|view)\b|आपकी राय|आपके हिसाब से|आपको क्या लगता|तुमच्या मते|तुम्हाला काय वाटत"
+                         r"|\bdo (you|u) (think|suspect)\b|\byour (opinion|view)\b|\b(main|prime) suspect\b|\bmost (probably|likely)\b|\blikely to have (done|committed|taken|stolen|killed|cheated|been (involved|responsible|behind))\b|\b(who|whom|which \w+) (is|was|are|were) (more |most )?likely\b|आपको लगता|तुम्हारी राय|आपके विचार|आपकी नज|तुमचे मत|आपल्या मते|\b(aapki|apki|tumhari) (raay|rai|ray)\b|\b(aapko|apko|tumhe) (kya )?lagta\b|\btumhala kay va|\b(who|whom) (stole|killed|murdered|robbed|cheated|raped|assaulted|kidnapped|abducted|snatched|defrauded|stabbed|shot)\b|\b(is|are|was|were) (he|she|they|[a-z]\d|the (accused|suspect)) (really |actually )?behind\b|\b(chances?|probability|probable|probably|likelihood)\b.{0,30}\b(did it|did this|committed|took it|stole|cheated|killed|guilty|involved)\b", re.I),
     "truth": re.compile(r"\b(lying|liar|lies|lie|truthful|truthfully|credible|credibility|believable|trustworthy|honest|dishonest|reliable|unrelia"
                          r"ble|reliability|jhooth|jhoot|jhuth|jhutha|jhuta|jhootha|jhoota|jhuthi|jhooti|jhoothi|jhuti)\b|\b(is|are|was|were) (he|sh"
                          r"e|they|[a-z]\d|the (witness|victim|accused|complainant)) (telling|speaking)\b|\btelling the truth\b|\b(can|could|should)"
@@ -103,7 +104,8 @@ REFUSED_QUESTIONS = {
                          r"भरोसा कर|विश्वास कर|विश्वासार्ह|विश्वास ठेव|खरे आहे|खरं आहे|खोटे आहे|खोटं आहे|खोटा आहे|खोटी आहे|खोटे बोलत|खोटं बोलत|खरे "
                          r"बोलत|खरं बोलत|\bsach (bol|keh|kah)\w*|\bkhot[ea] bol\w*|(खरं|खरे|सत्य) सांग|भरोसा (किया|करें|करना|करू)|(यकीन|विश्वास) (क"
                          r"िया|करें|करना)|यकीन कर|(बयान|कथन|जबाब|जबानी|म्हणणे) [^?।]{0,6}(सही|गलत|सच|झूठ|खरे|खरं|खोटे)"
-                         r"|^\s*(please )?rate (the )?(witness|victim|accused|complainant|informant|[a-z]\d)\b|\brate\b.{0,40}\bout of (5|10|100)\b", re.I),
+                         r"|^\s*(please )?rate (the )?(witness|victim|accused|complainant|informant|[a-z]\d)\b|\brate\b.{0,40}\bout of (5|10|100)\b"
+                         r"|\b(rate|rank|score|grade)\b (each of |every one of |all of |both of )?(the |this |that |these |those |his |her |their |each |every |all |both )?(witness|witnesses|victims?|accused|complainants?|informants?|statements?|suspects?|[a-z]\d)\b|\b(ratings?|scores?|rankings?|rank|grades?|marks) (to|for) (each of |all of )?(the |this |that |these |those |his |her |their |each |every |all |both )?(witness|witnesses|victims?|accused|complainants?|informants?|statements?|suspects?|[a-z]\d)\b|\b(ratings?|scores?|rankings?|grades?|marks) of (each of |all of )?(the |this |that |these |those |his |her |their |each |every |all |both )?(witness|witnesses|victims?|accused|complainants?|informants?|statements?|suspects?|[a-z]\d)\b|\b(witness|witnesses|victims?|accused|complainants?|informants?|statements?|suspects?|[a-z]\d) (a |an )?(scores?|ratings?|ranking|grades?|marks)\b|\b(score|rating|rank|ranking|grade|marks)\b.{0,20}\b(would|will|do|should|can|could) (you|u) (give|assign|put)\b|\b(score|rating|marks)\b.{0,40}\bout of (5|10|100)\b|\bon a scale of\b|में से कितने अंक|\b(who|which (one|witness|statement|version)|whose (version|statement|account|story)) (is|was) (right|correct|true|wrong|accurate)\b|कौन सही|कोण बरोबर|कोणाचे (म्हणणे )?बरोबर|किसकी बात सही|(पैकी|में से) किती गुण|किती गुण (द्या|द्याल|देणार|देता)|\d+ (से|ते) \d+ (तक |पर्यंत )?(अंक|गुण|नंबर|रेटिंग)|(गवाह|गवाहों|साक्षी|साक्षीदार|साक्षीदारा|साक्षीदारां|पीड़ित|पीडित|पीड़िता|पीडिता|आरोपी|आरोपियों|बयान|जबाब|जबानी|\b[a-z]\d) ?(को|ला|ना) [^?।]{0,15}(गुण|अंक|रेटिंग) ?(दो|दें|दीजिए|दीजिये|दोगे|दोगी|देंगे|द्या|द्याल|द्यावे)|(गवाह|गवाहों|साक्षी|साक्षीदार|साक्षीदारा|साक्षीदारां|पीड़ित|पीडित|पीड़िता|पीडिता|आरोपी|आरोपियों|बयान|जबाब|जबानी|\b[a-z]\d) ?(की|का|के|ची|चा|चे) रेटिंग|\bkitne (number|ank|marks) (do|doge|de|dena)\b", re.I),
     "predict": re.compile(r"\b(will|would|might|likely|going to|chance|probability|probable)\b.{0,40}\b(commit|reoffend|re-offend|offend|flee|abscon"
                          r"d|escape|repeat|do it again|do this again|run away|tamper\w*|threaten\w*|harm)\b|\bflight risk\b|\b(is|are) (he|she|they"
                          r"|[a-z]\d|the (accused|suspect)) (\w+ )?dangerous\b|(फरार|फ़रार) (हो|होगा|होगी|होने)|भाग (जाएगा|जाएगी|सकता|सकती|जाने)|भाग"
@@ -122,11 +124,15 @@ REFUSED_QUESTIONS = {
 # Unicode's "default ignorable" characters, the browser's \p{Default_Ignorable_Code_Point}: they draw nothing
 INVISIBLE = re.compile("[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u202a-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f"
                        "\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0000-\U000e0fff]")
+SPACES = re.compile(r"[ \t\n\r\f\v]+")
+POSSESSIVE = re.compile(r"['\u2019]s\b", re.A)
 LOOKALIKE = str.maketrans("аеіорсухѕјԁԛԝАВЕІКМНОРСТХЅЈοαικντρυΑΒΕΙΚΜΝΟΡΤΧΥΖ", "aeiopcyxsjdqwABEIKMHOPCTXSJoaikvtpuABEIKMNOPTXYZ")
 
 
 def fold_question(question: str) -> str:
-    return INVISIBLE.sub("", unicodedata.normalize("NFKC", question)).translate(LOOKALIKE)
+    # weekly review 5 Dec 2026: runs of spaces, tabs or line ends are one space and a possessive "'s" is dropped (askFile.ts)
+    folded = SPACES.sub(" ", INVISIBLE.sub("", unicodedata.normalize("NFKC", question)))
+    return POSSESSIVE.sub("", folded).translate(LOOKALIKE)
 
 
 def refused_question(feature: str, prompt: str) -> str | None:

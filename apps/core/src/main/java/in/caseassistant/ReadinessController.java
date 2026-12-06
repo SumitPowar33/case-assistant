@@ -186,6 +186,7 @@ class ReadinessController {
             // a section added without a report to the Magistrate is a gap of the file with or without a playbook
             var gaps = new ArrayList<>(sectionReportGaps(firId, overrides));
             gaps.addAll(pocsoGaps(firId, overrides));
+            gaps.addAll(expertGaps(firId, overrides));
             out.put("playbook", null);
             out.put("charges", List.of());
             out.put("accountHolders", List.of());
@@ -265,6 +266,7 @@ class ReadinessController {
         }
         gaps.addAll(sectionReportGaps(firId, overrides));
         gaps.addAll(pocsoGaps(firId, overrides));
+        gaps.addAll(expertGaps(firId, overrides));
         var covered = charges.stream().map(c -> (String) c.get("law")).toList();
         out.put("playbook", Map.of("id", pb.id(), "version", pb.version(), "status", pb.status(),
                 "reviewNote", Objects.requireNonNullElse(pb.reviewNote(), "")));
@@ -358,6 +360,25 @@ class ReadinessController {
         if (repeated > 0)
             gaps.add(gap("pocso-repeat-statement", "high", "More than one statement is recorded for a child victim. The child is not to be asked to repeat"
                     + " the account: reuse the first recorded statement, or accept this in writing with the reason (for example, the first was unclear).", overrides));
+        return gaps;
+    }
+
+    private static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy", java.util.Locale.ENGLISH);
+
+    /**
+     * A request to a lab or a hospital (V44) whose report has not been received: the report goes with the final report
+     * (BNSS 193(6)), or the officer accepts the gap in writing, for example where it will follow with a further report
+     * (193(9)). Named by its kind and day only: the subject and the lab's or hospital's name may name the victim.
+     */
+    private List<Map<String, Object>> expertGaps(UUID firId, Map<String, Map<String, Object>> overrides) {
+        var gaps = new ArrayList<Map<String, Object>>();
+        for (var r : db.sql("""
+                select r.id, r.kind, r.sent_on from expert_request r where r.fir_id = ?
+                  and not exists (select 1 from expert_request_step s where s.request_id = r.id and s.status = 'report_received')
+                order by r.sent_on, r.id""").param(firId).query().listOfRows())
+            gaps.add(gap("expert-report:" + r.get("id"), "high", "The " + r.get("kind") + " report asked for on "
+                    + DAY.format(((java.sql.Date) r.get("sent_on")).toLocalDate()) + " has not been received. Record it when it comes,"
+                    + " or accept this gap with the reason (for example, that it will follow with a further report).", overrides));
         return gaps;
     }
 

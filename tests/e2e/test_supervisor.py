@@ -69,3 +69,44 @@ def test_a_transferred_io_loses_the_case_and_the_sho_sees_it_waiting_for_a_new_i
     page.goto(page.url.split("#")[0] + "#/supervisor")
     expect(page.get_by_role("heading", name="Supervisor review")).to_be_visible()
     expect(page.get_by_role("table", name="Cases whose IO has left the station")).to_have_count(0)
+
+
+def test_the_sho_is_told_of_a_lab_report_awaited_with_the_final_report_due_within_15_days(core, page):
+    """Item 13h (5 Dec 2026): a case whose final report is due within 15 days (here the 60 days of BNSS 187(3) from a remand
+    44 days ago) with a lab request not yet answered is marked on its row and counted at the top, without the lab or the
+    subject; a case with the same request but more time is not marked. Reviewer 6 Dec 2026."""
+    import datetime as dt
+    ist = dt.timezone(dt.timedelta(hours=5, minutes=30))
+    api, _, _ = core
+    accounts = setup_station(core, "lab")
+    io = api.token("io.lab", accounts["io.lab"])
+    _, me = api.call("GET", "/api/me", token=io)
+    now = dt.datetime.now(ist).replace(microsecond=0)
+    for no, days in ((51, 44), (52, 30)):
+        status, fir = api.call("POST", "/api/firs", {
+            "stationId": me["station_id"], "firYear": 2026, "firNo": no, "gdEntryNo": f"GD-{no}", "registeredAt": (now - dt.timedelta(days=days + 1)).isoformat(),
+            "informationReceivedAt": (now - dt.timedelta(days=days + 1, hours=1)).isoformat(), "contentsOriginal": "Fictional information about a fictional cheating.",
+            "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, io)
+        assert status == 201, fir
+        status, person = api.call("POST", f"/api/firs/{fir['id']}/people", {"role": "accused", "label": "A1", "identityKnown": True, "fullName": "Fictional A1"}, io)
+        assert status == 201, person
+        status, arrest = api.call("POST", f"/api/firs/{fir['id']}/arrests", {
+            "personId": person["id"], "arrestedAt": (now - dt.timedelta(days=days, hours=6)).isoformat(), "place": "Fictional Market",
+            "grounds": ["Fictional ground"], "informedName": "Fictional Relative", "firstRemandOn": (now - dt.timedelta(days=days)).date().isoformat(),
+            "maxPunishment": "less_than_10_years"}, io)
+        assert status == 201, arrest
+        assert api.call("POST", f"/api/firs/{fir['id']}/expert-requests", {
+            "kind": "forensic", "subject": "Fictional handwriting comparison", "sentTo": "Fictional Examiner",
+            "date": (now - dt.timedelta(days=days)).date().isoformat()}, io)[0] == 201
+
+    sign_in(page, "sho.lab", accounts["sho.lab"])
+    page.goto(page.url.split("#")[0] + "#/supervisor")
+    expect(page.get_by_text("1 with a lab or hospital report awaited and the final report due within 15 days")).to_be_visible()
+    table = page.get_by_role("table", name="Open cases by nearest deadline")
+    tight = table.get_by_role("row").filter(has_text="FIR 51/2026")
+    expect(tight.locator(".chip", has_text="1 lab or hospital report(s) awaited")).to_be_visible()
+    expect(tight).not_to_contain_text("Fictional Examiner")
+    expect(tight).not_to_contain_text("handwriting")
+    roomy = table.get_by_role("row").filter(has_text="FIR 52/2026")
+    expect(roomy).to_be_visible()
+    expect(roomy.locator(".chip", has_text="awaited")).to_have_count(0)

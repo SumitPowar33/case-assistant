@@ -176,6 +176,7 @@ class FinalReportController {
                   from fir where id = :f
                   union all
                   select 2, 'complaint', null, null, ist_date(signed_at), 'ok', null, signed_at from complaint where fir_id = :f and signed_at is not null
+                    and (cast(:until as timestamptz) is null or signed_at <= cast(:until as timestamptz))
                   union all
                   select 3, 'statement', p.label, null, ist_date(s.recorded_at), 'ok', null, s.recorded_at
                   from witness_statement s join person p on p.id = s.person_id
@@ -188,13 +189,29 @@ class FinalReportController {
                   select 5, 'search_memo', (select string_agg(e.label, ', ' order by e.label) from evidence_item e where e.search_id = s.id), null,
                          ist_date(s.started_at), case when w.search_id is null then 'wait' else 'ok' end,
                          case when w.search_id is null then 'recording_not_sent' end, s.started_at
-                  from search_seizure s left join search_forward w on w.search_id = s.id
+                  from search_seizure s left join search_forward w on w.search_id = s.id and (cast(:until as timestamptz) is null or w.recorded_at <= cast(:until as timestamptz))
                   where s.fir_id = :f and (cast(:until as timestamptz) is null or s.frozen_at <= cast(:until as timestamptz))
                   union all
                   select 6, 'notice', kind, case when :withheld then null else addressee end, ist_date(issued_at),
                          case when waits then 'wait' else 'ok' end,
-                         case when not waits then null when status = 'reply_incomplete' then 'reply_incomplete' else 'no_reply' end, issued_at
-                  from (select *, status <> 'complete' and kind not in ('BNSS_35_3', 'BNSS_179', 'CrPC_41A', 'CrPC_160') as waits
+                         case when not waits then null when cast(:until as timestamptz) is null and status = 'reply_incomplete' then 'reply_incomplete'
+                              when cast(:until as timestamptz) is not null and replied then 'reply_incomplete' else 'no_reply' end, issued_at
+                  -- for a copy, as the notice stood at the signing: a reply received later does not make it complete (weekly review 5 Dec 2026),
+                  -- nor one put on record later though dated before (V82, breaker 5 Dec 2026; greatest() passes over an older row's null)
+                  -- A complete notice with a later reply (one may be logged on a complete notice) is read from the replies on record by
+                  -- the signing, by the reply route's own rule: every item ticked present, or (no items) one reply with every tick present
+                  -- (reviewer 6 Dec 2026: a supplementary reply after the signing turned a complete notice to "wait" in the copy).
+                  from (select *, (case when status = 'complete' and not exists (select 1 from notice_reply r where r.notice_id = notice.id
+                                          and greatest(r.received_at, r.recorded_at) > cast(:until as timestamptz)) then false
+                                     when status <> 'complete' then true
+                                     when cardinality(items_requested) > 0 then exists (select 1 from unnest(items_requested) i where not exists (
+                                          select 1 from notice_reply r, jsonb_array_elements(r.checks) x where r.notice_id = notice.id
+                                            and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz) and x->>'item' = i and (x->>'present')::boolean))
+                                     else not exists (select 1 from notice_reply r where r.notice_id = notice.id
+                                          and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz) and jsonb_array_length(r.checks) > 0
+                                          and not exists (select 1 from jsonb_array_elements(r.checks) x where (x->>'present')::boolean is not true)) end)
+                                  and kind not in ('BNSS_35_3', 'BNSS_179', 'CrPC_41A', 'CrPC_160') as waits,
+                               exists (select 1 from notice_reply r where r.notice_id = notice.id and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz)) as replied
                         from notice where fir_id = :f and status in ('sent', 'reply_incomplete', 'complete')
                           and (cast(:until as timestamptz) is null or issued_at <= cast(:until as timestamptz))) n
                   union all
@@ -207,14 +224,19 @@ class FinalReportController {
                                      and (cast(:until as timestamptz) is null or s.recorded_at <= cast(:until as timestamptz))) got on true
                   where r.fir_id = :f and (cast(:until as timestamptz) is null or r.recorded_at <= cast(:until as timestamptz))
                   union all
-                  select 8, 'certificate', c.label, null,
-                         (select ist_date(max(z.signed_at)) from certificate_63_4 z where z.item_id = c.id
-                          and not exists (select 1 from certificate_63_4 n where n.supersedes = z.id)),
+                  select 8, 'certificate', e.label, null, c.signed_on,
                          case when c.court_ready then 'ok' else 'missing' end,
                          case when c.court_ready then null when not c.has_part_a and not c.has_part_b then 'both_parts'
                               when not c.has_part_a then 'part_a' when not c.has_part_b then 'part_b' else 'hash' end, e.seized_at
-                  from electronic_item_readiness c join evidence_item e on e.id = c.id
-                  where c.fir_id = :f and (cast(:until as timestamptz) is null or e.seized_at <= cast(:until as timestamptz))
+                  -- electronic_item_readiness (V4) with only the certificates signed by the signing, for a copy (weekly review 5 Dec 2026)
+                  from evidence_item e cross join lateral (
+                    select bool_or(z.part = 'A') is true as has_part_a, bool_or(z.part = 'B') is true as has_part_b,
+                           bool_or(z.part = 'A') is true and bool_or(z.part = 'B') is true
+                             and coalesce(bool_and(z.hash_algo = 'SHA256' and lower(z.hash_value) = e.sha256), false) is true as court_ready,
+                           ist_date(max(z.signed_at)) as signed_on
+                    from certificate_63_4 z where z.item_id = e.id and (cast(:until as timestamptz) is null or greatest(z.signed_at, z.recorded_at) <= cast(:until as timestamptz))
+                      and not exists (select 1 from certificate_63_4 n where n.supersedes = z.id and (cast(:until as timestamptz) is null or greatest(n.signed_at, n.recorded_at) <= cast(:until as timestamptz)))) c
+                  where e.fir_id = :f and e.kind = 'electronic' and (cast(:until as timestamptz) is null or e.seized_at <= cast(:until as timestamptz))
                   union all
                   select 9, 'medical_report', null, null, null, 'missing', 'no_medical', null
                   where exists (select 1 from fir_section where fir_id = :f

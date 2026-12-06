@@ -148,7 +148,8 @@ class AuditLog {
 
     /**
      * The entries with "about": what the stored key of an accepted readiness gap points at, in words that name nobody (an
-     * account holder or an evidence item by its label, a notice by the day it was issued, a section, a POCSO step; the
+     * account holder or an evidence item by its label, a notice by the day it was issued, a lab or hospital request by the
+     * day it was sent, a section, a POCSO step; the
      * playbook's ingredient text is added by {@link #named}). Null for every other entry, and when the record is gone.
      */
     private static String described(String entries) {
@@ -157,6 +158,7 @@ class AuditLog {
                     (select p.label from person p where p.fir_id = x.fir_id and x.what = 'second-link:' || p.id),
                     (select i.label from evidence_item i where i.fir_id = x.fir_id and x.what = 'certificate:' || i.id),
                     (select to_char(ist_date(n.issued_at), 'FMDD Mon YYYY') from notice n where n.fir_id = x.fir_id and x.what = 'notice-certificate:' || n.id),
+                    (select to_char(r.sent_on, 'FMDD Mon YYYY') from expert_request r where r.fir_id = x.fir_id and x.what = 'expert-report:' || r.id),
                     case when x.what like 'section-report:%%' then substr(x.what, length('section-report:') + 1)
                          when x.what like 'pocso-step:%%' then substr(x.what, length('pocso-step:') + 1) end) end as about,
                   (select c.playbook_id from case_playbook c where c.fir_id = x.fir_id) as playbook_id

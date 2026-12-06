@@ -120,7 +120,10 @@ class LocalProvider(Provider):
             found = [ipaddress.ip_address(a[4][0]) for a in self.resolve(url.host, url.port, type=socket.SOCK_STREAM)]
         except OSError:
             raise ProviderError("the model server named in LOCAL_AI_URL cannot be found")
-        if not found or any((getattr(ip, "ipv4_mapped", None) or ip).is_global for ip in found):
+        # an IPv4-mapped address is its IPv4 one; a 6to4 or Teredo address goes out through a relay, so it is never taken (weekly review 5 Dec)
+        def public(ip):
+            return getattr(ip, "sixtofour", None) is not None or getattr(ip, "teredo", None) is not None or (getattr(ip, "ipv4_mapped", None) or ip).is_global
+        if not found or any(public(ip) for ip in found):
             raise ProviderError("LOCAL_AI_URL is not a server of this installation (it has a public address), so no text was sent")
 
     def complete(self, *, model, system, prompt, max_tokens):

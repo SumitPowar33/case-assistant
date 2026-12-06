@@ -139,8 +139,10 @@ class ComplaintController {
                 from complaint_version v join app_user u on u.id = v.replaced_by where v.complaint_id = ? order by v.replaced_at""")
                 .param(id).query().listOfRows());
         out.put("kind_label", kinds.get((String) c.get("kind")).label());
-        out.put("steps", steps(c, db.sql("select d.step_id, d.done_at, d.note, u.full_name as done_by_name from complaint_step d join app_user u on u.id = d.done_by where d.complaint_id = ?")
-                .param(id).query().listOfRows()));
+        var steps = steps(c, db.sql("select d.step_id, d.done_at, d.note, u.full_name as done_by_name from complaint_step d join app_user u on u.id = d.done_by where d.complaint_id = ?")
+                .param(id).query().listOfRows());
+        if (withheld) steps.forEach(s -> s.put("note", null));   // a note is written by hand and may name the victim (weekly review 5 Dec 2026)
+        out.put("steps", steps);
         out.put("sign_by", c.get("mode").equals("electronic") ? ((java.sql.Timestamp) c.get("received_at")).toInstant().plus(E_SIGN_LIMIT) : null);
         enquiry(out, c);
         return out;

@@ -139,6 +139,19 @@ def test_policies_have_a_default_inside_their_bounds():
             assert p["label"] and p["min"] <= p["default"] <= p["max"], key
 
 
+def test_every_policy_the_core_reads_is_declared_nationally_with_the_same_default():
+    """The core reads a policy with its default written in SQL (effective_policy_days(station, 'key', default)); the
+    national pack must declare that key with that default, which is also its loosest value (weekly review 5 Dec 2026)."""
+    national = json.loads((ROOT / "IN" / "policies.json").read_text(encoding="utf-8"))["policies"]
+    core = ROOT.parent / "apps" / "core" / "src" / "main"
+    read = {(k, int(n)) for f in list(core.rglob("*.java")) + list(core.rglob("*.sql"))
+            for k, n in re.findall(r"effective_policy_days\([^,()]+(?:\([^()]*\))?, *'([a-z_]+)', *(\d+)\)", f.read_text(encoding="utf-8"))}
+    assert ("expert_reminder_days", 30) in read and ("victim_update_days", 90) in read
+    for key, default in read:
+        assert key in national, key
+        assert national[key]["default"] == default == national[key]["max"], key
+
+
 def test_state_values_only_make_a_declared_policy_stricter():
     """The same rules Policies.java checks at start-up: a state module, a declared key, min <= value <= default, a reason."""
     declared = {}

@@ -6,10 +6,11 @@ import { useT } from './i18n'
 type Row = {
   id: string; fir_no: number; fir_year: number; sections: string; io_name: string | null; io_rank: string | null
   deadline_kind: string | null; due_on: string | null; days_left: number | null; open_gaps: number
+  reports_awaited: number   // lab or hospital reports awaited while the final report is due within 15 days (board 16)
   report_status: string | null; can_decide: boolean
 }
 type IoLeft = { id: string; fir_no: number; fir_year: number; io_name: string; io_active: boolean; io_station_name: string | null }
-type Queue = { waiting_approval: number; due_in_21_days: number; cases: Row[]; io_left: IoLeft[] }
+type Queue = { waiting_approval: number; due_in_21_days: number; reports_awaited_cases: number; cases: Row[]; io_left: IoLeft[] }
 
 const STATUS_CHIP: Record<string, string> = { draft: 'c-neu', returned: 'c-warn', submitted: 'c-info', approved: 'c-ok' }
 
@@ -36,6 +37,7 @@ export default function Supervisor() {
       <p className="chips head-chips">
         <span className="chip c-info">{t('sup.waiting', { n: data.waiting_approval })}</span>{' '}
         <span className="chip c-warn">{t('sup.due', { n: data.due_in_21_days })}</span>
+        {data.reports_awaited_cases > 0 && <>{' '}<span className="chip c-warn">{t('sup.reportsAwaitedCases', { n: data.reports_awaited_cases })}</span></>}
       </p></div>
       {data.cases.length === 0 ? <p className="empty card">{t('sup.none')}</p> : (
         <table className="cards review">
@@ -51,7 +53,8 @@ export default function Supervisor() {
               <td data-label={t('sup.colIo')}>{r.io_name ? `${r.io_name} (${r.io_rank})` : t('sup.noIo')}</td>
               <td data-label={t('sup.colDeadline')}>{r.due_on && r.deadline_kind && r.days_left !== null
                 ? <>{kind(r.deadline_kind)}<div className={r.days_left < 0 ? 'sub late' : 'sub'}>{r.due_on} · {left(r.days_left)}</div></> : t('sup.noDeadline')}</td>
-              <td data-label={t('sup.colGaps')}>{r.open_gaps > 0 ? <span className="chip c-crit">{r.open_gaps}</span> : t('sup.noGaps')}</td>
+              <td data-label={t('sup.colGaps')}>{r.open_gaps > 0 ? <span className="chip c-crit">{r.open_gaps}</span> : t('sup.noGaps')}
+                {r.reports_awaited > 0 && <div><span className="chip c-warn">{t('sup.reportsAwaited', { n: r.reports_awaited })}</span></div>}</td>
               <td data-label={t('sup.colReport')}>{r.report_status ? <span className={`chip ${STATUS_CHIP[r.report_status] ?? 'c-neu'}`}>{t.code('frStatus', r.report_status)}</span> : t('sup.notStarted')}</td>
               <td className="row-actions"><a className="btn" href={`#/firs/${r.id}/finalReport`}>{t('sup.review')}</a>{' '}
                 <button type="button" aria-pressed={briefing?.id === r.id} onClick={() => setBriefing(r)}>{t('sb.open')}</button></td>

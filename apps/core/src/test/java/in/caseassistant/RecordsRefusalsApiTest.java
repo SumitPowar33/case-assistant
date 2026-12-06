@@ -157,4 +157,17 @@ class RecordsRefusalsApiTest {
         String draft = idOf(send("/notices", "{\"kind\":\"BNSS_94\",\"addressee\":\"Fictional Bank\",\"itemsRequested\":[\"statement\"],\"body\":\"Please produce.\"}", 201));
         send("/notices/" + draft + "/replies", "{\"receivedAt\":\"2026-10-11T10:00:00Z\",\"channel\":\"post\"}", 409);
     }
+
+    @Test
+    void aReplyIsNotReceivedInTheFutureNorBeforeItsNoticeWasIssued() throws Exception {   // breaker 5 Dec 2026: either was taken
+        String sent = idOf(send("/notices", """
+                {"kind":"BNSS_94","addressee":"Fictional Bank","itemsRequested":["statement"],"body":"Please produce.",
+                 "status":"sent","issuedAt":"2026-10-10T10:00:00Z","replyDueOn":"2026-10-20"}""", 201));
+        String reply = "{\"receivedAt\":\"%s\",\"channel\":\"post\",\"checksJson\":\"[{\\\"item\\\":\\\"statement\\\",\\\"present\\\":true}]\"}";
+        send("/notices/" + sent + "/replies", reply.formatted(java.time.OffsetDateTime.now().plusHours(1)), 400);
+        send("/notices/" + sent + "/replies", reply.formatted("2026-10-10T09:59:00Z"), 400);
+        org.assertj.core.api.Assertions.assertThat(db.sql("select count(*) from notice_reply").query(Long.class).single()).isZero();
+        org.assertj.core.api.Assertions.assertThat(db.sql("select status from notice where id = ?::uuid").param(sent).query(String.class).single()).isEqualTo("sent");
+        send("/notices/" + sent + "/replies", reply.formatted("2026-10-10T10:00:00Z"), 201);
+    }
 }

@@ -486,6 +486,116 @@ class AccusedCopyApiTest {
     }
 
     @Test
+    void aPaperCompletedAfterTheSignatureStaysAsItStoodInTheCopy() throws Exception {   // weekly review 5 Dec 2026: the index showed today's state
+        UUID notice = db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,'BNSS_94','Fictional Bank', array['Fictional statement'], 'Fictional demand.', 'sent', ?, '2026-10-02T10:00:00Z') returning id""")
+                .params(fir, ioId).query(UUID.class).single();
+        UUID answered = db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,'BNSS_94','Fictional Telecom', array['Fictional CAF', 'Fictional CDR'], 'Fictional demand.', 'reply_incomplete', ?, '2026-10-02T10:00:00Z') returning id""")
+                .params(fir, ioId).query(UUID.class).single();
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, '2026-10-03T10:00:00Z', 'email', '[]')").param(answered).update();
+        UUID item = db.sql("""
+                insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo, sha256)
+                values (?,'1/E-01','Fictional phone','electronic','2026-10-02T10:00:00Z','Fictional memo',?) returning id""")
+                .params(fir, "a".repeat(64)).query(UUID.class).single();
+        String cert = "insert into certificate_63_4 (item_id, part, signer_name, device_type, hash_algo, hash_value, signed_at, place) values (?, ?, 'Fictional Signer', 'mobile phone', 'SHA256', ?, %s, 'Fictional Station')";
+        db.sql(cert.formatted("'2026-10-03T05:00Z'")).params(item, "A", "a".repeat(64)).update();
+        UUID search = db.sql("""
+                with s as (insert into search_seizure (fir_id, place, grounds, started_at, ended_at, no_witness_reason, recorded_by)
+                           values (?,'Fictional House','Fictional grounds for the search','2026-10-02T05:00:00Z','2026-10-02T06:00:00Z','No witness could be had in time',?) returning id, fir_id),
+                     r as (insert into search_recording (search_id, fir_id, sha256, seconds) select id, fir_id, repeat('c', 64), 60 from s)
+                select id from s""").params(fir, ioId).query(UUID.class).single();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io).get("enclosures");
+        assertThat(texts(before, "state")).contains("wait", "missing").doesNotContain("ok_later");
+
+        // after the signature: both replies complete, part B signed, the recording sent to the Magistrate
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, clock_timestamp(), 'email', '[]')").param(notice).update();
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, clock_timestamp(), 'email', '[]')").param(answered).update();
+        db.sql("update notice set status = 'complete' where id in (?, ?)").params(notice, answered).update();
+        db.sql(cert.formatted("clock_timestamp()")).params(item, "B", "a".repeat(64)).update();
+        db.sql("insert into search_forward (search_id, fir_id, forwarded_on, forwarded_to, recorded_by) values (?, ?, ist_date(now()), 'Fictional Magistrate', ?)")
+                .params(search, fir, ioId).update();
+
+        assertThat(read("/copies/" + accused, io).get("enclosures")).isEqualTo(before);
+        var now = read("/print", io).get("enclosures");   // the court's paper shows the case as it stands
+        assertThat(StreamSupport.stream(now.spliterator(), false).filter(e -> !e.get("kind").asText().equals("fir")
+                && !e.get("kind").asText().equals("exclusion_note")).map(e -> e.get("state").asText())).containsOnly("ok");
+        var lines = StreamSupport.stream(before.spliterator(), false).map(e -> e.get("kind").asText() + "|" + e.get("detail").asText() + "|" + e.get("state").asText() + "|" + e.get("note").asText()).toList();
+        assertThat(lines).contains("notice|Fictional Bank|wait|no_reply", "notice|Fictional Telecom|wait|reply_incomplete",
+                "certificate|null|missing|part_b", "search_memo|null|wait|recording_not_sent");
+    }
+
+    @Test
+    void aReplyOrCertificatePutOnRecordAfterTheSignatureButDatedBeforeItStaysOutOfTheCopy() throws Exception {   // breaker 5 Dec 2026
+        UUID notice = db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,'BNSS_94','Fictional Bank', array['Fictional statement'], 'Fictional demand.', 'sent', ?, '2026-10-02T10:00:00Z') returning id""")
+                .params(fir, ioId).query(UUID.class).single();
+        UUID item = db.sql("""
+                insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo, sha256)
+                values (?,'1/E-01','Fictional phone','electronic','2026-10-02T10:00:00Z','Fictional memo',?) returning id""")
+                .params(fir, "a".repeat(64)).query(UUID.class).single();
+        String cert = "insert into certificate_63_4 (item_id, part, signer_name, device_type, hash_algo, hash_value, signed_at, place) values (?, ?, 'Fictional Signer', 'mobile phone', 'SHA256', ?, '2026-10-03T05:00Z', 'Fictional Station')";
+        db.sql(cert).params(item, "A", "a".repeat(64)).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io).get("enclosures");
+
+        // put on record after the signature, each dated days before it
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, '2026-10-04T10:00:00Z', 'email', '[]')").param(notice).update();
+        db.sql("update notice set status = 'complete' where id = ?").param(notice).update();
+        db.sql(cert).params(item, "B", "a".repeat(64)).update();
+
+        assertThat(read("/copies/" + accused, io).get("enclosures")).isEqualTo(before);
+        var lines = StreamSupport.stream(before.spliterator(), false).map(e -> e.get("kind").asText() + "|" + e.get("state").asText() + "|" + e.get("note").asText()).toList();
+        assertThat(lines).contains("notice|wait|no_reply", "certificate|missing|part_b");
+        assertThat(texts(read("/print", io).get("enclosures"), "state")).doesNotContain("wait", "missing");   // the court's paper: as it stands
+    }
+
+    @Test
+    void aNoticeCompleteAtTheSignatureStaysCompleteInTheCopyAfterALaterReply() throws Exception {   // reviewer 6 Dec 2026
+        String notice = """
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,?,?, ?::text[], 'Fictional demand.', 'complete', ?, '2026-10-02T10:00:00Z') returning id""";
+        UUID withItems = db.sql(notice).params(fir, "BNSS_94", "Fictional Bank", "{\"Fictional statement\"}", ioId).query(UUID.class).single();
+        UUID noItems = db.sql(notice).params(fir, "follow_up", "Fictional Telecom", "{}", ioId).query(UUID.class).single();
+        String reply = "insert into notice_reply (notice_id, received_at, channel, checks) values (?, %s, 'email', ?::jsonb)";
+        db.sql(reply.formatted("'2026-10-03T10:00:00Z'")).params(withItems, "[{\"item\": \"Fictional statement\", \"present\": true}]").update();
+        db.sql(reply.formatted("'2026-10-03T10:00:00Z'")).params(noItems, "[{\"item\": \"Fictional CAF\", \"present\": true}]").update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io).get("enclosures");
+        var lines = StreamSupport.stream(before.spliterator(), false).filter(e -> e.get("kind").asText().equals("notice"))
+                .map(e -> e.get("detail").asText() + "|" + e.get("state").asText()).toList();
+        assertThat(lines).containsExactlyInAnyOrder("Fictional Bank|ok", "Fictional Telecom|ok");
+
+        // a supplementary reply to each, after the signature, with nothing ticked present
+        db.sql(reply.formatted("clock_timestamp()")).params(withItems, "[{\"item\": \"Fictional statement\", \"present\": false}]").update();
+        db.sql(reply.formatted("clock_timestamp()")).params(noItems, "[]").update();
+        assertThat(read("/copies/" + accused, io).get("enclosures")).isEqualTo(before);
+    }
+
+    @Test
+    void aNoticeCompletedOnlyAfterTheSignatureStillWaitsInTheCopy() throws Exception {   // reviewer 6 Dec 2026: the other side of the rule above
+        UUID n = db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at)
+                values (?,'BNSS_94','Fictional Bank', array['Fictional statement', 'Fictional KYC'], 'Fictional demand.', 'reply_incomplete', ?, '2026-10-02T10:00:00Z') returning id""")
+                .params(fir, ioId).query(UUID.class).single();
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, '2026-10-03T10:00:00Z', 'email', ?::jsonb)")
+                .params(n, "[{\"item\": \"Fictional statement\", \"present\": true}]").update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io).get("enclosures");
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks) values (?, clock_timestamp(), 'email', ?::jsonb)")
+                .params(n, "[{\"item\": \"Fictional KYC\", \"present\": true}]").update();
+        db.sql("update notice set status = 'complete' where id = ?").param(n).update();
+        var after = read("/copies/" + accused, io).get("enclosures");
+        assertThat(after).isEqualTo(before);
+        assertThat(StreamSupport.stream(after.spliterator(), false).filter(e -> e.get("kind").asText().equals("notice"))
+                .map(e -> e.get("state").asText() + "|" + e.get("note").asText()).toList()).containsExactly("wait|reply_incomplete");
+    }
+
+    @Test
     void theMissingMedicalReportLineIsAlsoAsAtTheSignature() throws Exception {
         sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
         String added = "insert into fir_section (fir_id, act, section, added_at, reason, chosen_by) values (?,'BNS','64', ?::timestamptz, 'Fictional reason.', ?)";

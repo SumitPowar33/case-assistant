@@ -77,6 +77,13 @@ class ReadinessApiTest {
     }
 
     @Test
+    void evidenceCannotBeLinkedToAnIngredientBeforeAPlaybookIsChosen() throws Exception {   // reviewer 6 Dec 2026: an untested refusal
+        call(post("/api/firs/" + fir + "/readiness/links"), io, link("cheating", "deception", statement))
+                .andExpect(status().isUnprocessableEntity());
+        org.assertj.core.api.Assertions.assertThat(db.sql("select count(*) from ingredient_evidence").query(Long.class).single()).isZero();
+    }
+
+    @Test
     void chargesComeFromTheFirSectionsAndEveryIngredientNeedsEvidence() throws Exception {
         call(put("/api/firs/" + fir + "/playbook"), io, "{\"playbookId\":\"cyber-fraud\"}").andExpect(status().isNoContent());
         report().andExpect(jsonPath("$.playbook.status").value("draft"))
@@ -143,10 +150,10 @@ class ReadinessApiTest {
     void aBankReplyLoggedWithoutAPartBCertificateIsAGapUntilAReplyBringsOne() throws Exception {
         call(put("/api/firs/" + fir + "/playbook"), io, "{\"playbookId\":\"cyber-fraud\"}");
         UUID n94 = db.sql("insert into notice (fir_id, kind, addressee, items_requested, body, signed_by, issued_at, status) "
-                + "select ?, 'BNSS_94', 'Fictional Bank', array['statement'], 'Fictional text', io_id, now(), 'sent' from fir where id = ? returning id")
+                + "select ?, 'BNSS_94', 'Fictional Bank', array['statement'], 'Fictional text', io_id, '2026-10-01T10:00:00Z', 'sent' from fir where id = ? returning id")
                 .params(fir, fir).query(UUID.class).single();
         UUID other = db.sql("insert into notice (fir_id, kind, addressee, items_requested, body, signed_by, issued_at, status) "
-                + "select ?, 'BNSS_94', 'Fictional Telecom', array['cdr'], 'Fictional text', io_id, now(), 'sent' from fir where id = ? returning id")
+                + "select ?, 'BNSS_94', 'Fictional Telecom', array['cdr'], 'Fictional text', io_id, '2026-10-01T10:00:00Z', 'sent' from fir where id = ? returning id")
                 .params(fir, fir).query(UUID.class).single();
         String key = "notice-certificate:" + n94;
         String url = "/api/firs/" + fir + "/notices/%s/replies";
@@ -164,6 +171,32 @@ class ReadinessApiTest {
         call(post(url.formatted(n94)), io, reply.formatted("[{\\\"item\\\":\\\"statement\\\",\\\"present\\\":true},{\\\"item\\\":\\\"certificate\\\",\\\"present\\\":true}]"))
                 .andExpect(status().isCreated());
         report().andExpect(jsonPath("$.gaps[?(@.key=='" + key + "')]").isEmpty());
+    }
+
+    @Test
+    void aLabOrMedicalReportNotYetReceivedIsAGapUntilItComesOrIsAcceptedWithAReason() throws Exception {
+        String url = "/api/firs/" + fir + "/expert-requests";
+        String lab = com.jayway.jsonpath.JsonPath.read(call(post(url), io, "{\"kind\":\"forensic\",\"subject\":\"Fictional phone extraction\",\"sentTo\":\"Fictional Lab\",\"date\":\"2026-10-03\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        String medical = com.jayway.jsonpath.JsonPath.read(call(post(url), io, "{\"kind\":\"medical\",\"subject\":\"Fictional injury report\",\"sentTo\":\"Fictional Hospital\",\"date\":\"2026-10-04\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        // a gap of the file with or without a playbook: the final report waits for the report or a written reason
+        report().andExpect(jsonPath("$.openGaps").value(2))
+                .andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')].severity").value("high"))
+                .andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')].text").value(Matchers.hasItem(Matchers.allOf(
+                        Matchers.containsString("forensic report"), Matchers.containsString("03 Oct 2026"), Matchers.not(Matchers.containsString("Fictional Lab"))))))
+                .andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + medical + "')].text").value(Matchers.hasItem(Matchers.containsString("medical report"))));
+        call(put("/api/firs/" + fir + "/playbook"), io, "{\"playbookId\":\"cyber-fraud\"}");
+        report().andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')]").isNotEmpty());
+        // a step that is not the report keeps the gap; the report closes it
+        call(post(url + "/" + lab + "/steps"), io, "{\"status\":\"at_lab\",\"date\":\"2026-10-05\"}").andExpect(status().isCreated());
+        report().andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')]").isNotEmpty());
+        call(post(url + "/" + lab + "/steps"), io, "{\"status\":\"report_received\",\"date\":\"2026-10-20\"}").andExpect(status().isCreated());
+        report().andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + lab + "')]").isEmpty());
+        // the report may follow with a further report (BNSS 193(9)): the officer may accept the gap in writing
+        call(post("/api/firs/" + fir + "/readiness/overrides"), io, "{\"gapKey\":\"expert-report:%s\",\"reason\":\"Hospital report to follow under 193(9)\"}".formatted(medical))
+                .andExpect(status().isCreated());
+        report().andExpect(jsonPath("$.gaps[?(@.key=='expert-report:" + medical + "')].override.reason").value(Matchers.hasItem("Hospital report to follow under 193(9)")));
     }
 
     UUID person(String role, String label) {

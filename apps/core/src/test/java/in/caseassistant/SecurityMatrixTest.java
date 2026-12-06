@@ -113,12 +113,31 @@ class SecurityMatrixTest {
         db.sql("insert into court_event (fir_id, kind, on_date, recorded_by) values (?, 'cognizance', '2026-10-20', ?)").params(fir, io).update();
         db.sql("insert into expert_request (fir_id, kind, subject, sent_to, sent_on, evidence_item_id, recorded_by) values (?, 'forensic', 'Fictional test', 'Fictional Lab', '2026-10-03', ?, ?)")
                 .params(fir, item, io).update();
+        // weekly review 5 Dec 2026: rows for the week's lists (custody clock, money holds, notice replies, property out, court
+        // calendar), so the walk below is not empty there; the case's own IO sees each of them, the outsider none
+        db.sql("update fir set io_id = ? where id = ?").params(io, fir).update();
+        UUID accused = db.sql("insert into person (fir_id, role, label, full_name) values (?, 'accused', 'A1', 'Fictional Held Accused') returning id").param(fir).query(UUID.class).single();
+        db.sql("""
+                insert into arrest (person_id, arrested_at, place, grounds, informed_name, arresting_officer, max_punishment)
+                values (?, now() - interval '3 hours', 'Fictional place', array['Fictional ground'], 'Fictional relative', ?, 'less_than_10_years')""").params(accused, io).update();
+        String notice = "insert into notice (fir_id, kind, addressee, items_requested, body, status, signed_by, issued_at, reply_due_on) values (?, ?, ?, array['Fictional item'], 'Fictional text.', 'sent', ?, now() - interval '20 days', ist_date(now()) - 5)";
+        db.sql(notice).params(fir, "BNSS_94", "Fictional Late Bank", io).update();
+        db.sql(notice).params(fir, "BNSS_106", "Fictional Freeze Bank", io).update();
+        db.sql("insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact, place) values (?, now() - interval '1 day', 'Fictional A', 'Fictional B', 'Fictional Lab shelf', 'Fictional test', true, 'lab')")
+                .param(item).update();
+        db.sql("insert into court_event (fir_id, kind, on_date, recorded_by) values (?, 'charge_framing', ist_date(now()) + 3, ?)").params(fir, io).update();
+        String near = TestAuth.bearer(tokens, io);
+        for (String list : List.of("/api/custody", "/api/money-holds", "/api/notice-replies", "/api/property/out", "/api/court-calendar"))
+            assertThat(mvc.perform(get(list).header("Authorization", near)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString())
+                    .as(list).contains(fir.toString());
         int checked = 0;
         for (Route r : all()) {
             if (!r.method().equals("GET") || r.path().contains("{")) continue;
             var res = mvc.perform(get(r.path()).header("Authorization", outsider)).andReturn().getResponse();
             if (res.getStatus() == 200) checked++;
-            assertThat(res.getContentAsString()).as(r.key()).doesNotContain(fir.toString()).doesNotContain(item.toString()).doesNotContain("Fictional seized item");
+            assertThat(res.getContentAsString()).as(r.key()).doesNotContain(fir.toString()).doesNotContain(item.toString()).doesNotContain("Fictional seized item")
+                    .doesNotContain("Fictional Held Accused").doesNotContain("Fictional Late Bank").doesNotContain("Fictional Freeze Bank")
+                    .doesNotContain("Fictional Lab shelf").doesNotContain("\"fir_no\":9,");
         }
         assertThat(checked).isGreaterThan(8);
     }

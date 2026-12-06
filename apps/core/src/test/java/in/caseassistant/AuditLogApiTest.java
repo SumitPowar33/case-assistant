@@ -293,6 +293,9 @@ class AuditLogApiTest {
         expected.put("second-link:" + holder, "A2");
         expected.put("certificate:" + item, "7/E-01");
         expected.put("notice-certificate:" + notice, "4 Oct 2026"); // 20:00 UTC is already the next day in India
+        UUID lab = db.sql("insert into expert_request (fir_id, kind, subject, sent_to, sent_on, recorded_by) values (?, 'forensic', 'Fictional subject naming a person', 'Fictional Lab', '2026-10-05', ?) returning id")
+                .params(fir, io).query(UUID.class).single();
+        expected.put("expert-report:" + lab, "5 Oct 2026");   // the day it was sent, never the subject or the lab
         expected.put("section-report:IT Act 66D", "IT Act 66D");
         expected.put("pocso-step:support_person", "support_person");
         expected.put("pocso-section", null);
