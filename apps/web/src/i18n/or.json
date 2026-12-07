@@ -923,6 +923,8 @@
  "prop.countIn": "ମାଲଖାନାରେ: {n}",
  "prop.countOut": "ଲ୍ୟାବ ବା ଅଦାଲତରେ: {n}",
  "prop.countReleased": "ମାଲିକଙ୍କୁ ଫେରାଇଲା: {n}",
+ "prop.countCourt": "୭ ଦିନ ମଧ୍ୟରେ ଅଦାଲତକୁ ଦରକାର: {n}",
+ "prop.courtOn": "{date} ରେ ଅଦାଲତ",
  "prop.truncated": "କେବଳ ସବୁଠୁ ନୂଆ 500 ବସ୍ତୁ ଦେଖାଯାଇଛି।",
  "prop.none": "ଦେଖାଇବାକୁ କୌଣସି ଜବତ ସମ୍ପତ୍ତି ନାହିଁ।",
  "prop.caption": "ଜବତ ବସ୍ତୁ",

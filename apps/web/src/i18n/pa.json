@@ -923,6 +923,8 @@
  "prop.countIn": "ਮਾਲਖਾਨੇ ਵਿੱਚ: {n}",
  "prop.countOut": "ਲੈਬ ਜਾਂ ਅਦਾਲਤ ਵਿੱਚ: {n}",
  "prop.countReleased": "ਮਾਲਕ ਨੂੰ ਵਾਪਸ: {n}",
+ "prop.countCourt": "7 ਦਿਨਾਂ ਵਿੱਚ ਅਦਾਲਤ ਨੂੰ ਚਾਹੀਦੇ: {n}",
+ "prop.courtOn": "{date} ਨੂੰ ਅਦਾਲਤ",
  "prop.truncated": "ਸਿਰਫ਼ ਸਭ ਤੋਂ ਨਵੀਆਂ 500 ਵਸਤੂਆਂ ਦਿਖਾਈਆਂ ਗਈਆਂ ਹਨ।",
  "prop.none": "ਦਿਖਾਉਣ ਲਈ ਕੋਈ ਜ਼ਬਤ ਸਮਾਨ ਨਹੀਂ।",
  "prop.caption": "ਜ਼ਬਤ ਵਸਤੂਆਂ",

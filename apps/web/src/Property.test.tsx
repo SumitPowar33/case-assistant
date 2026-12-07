@@ -57,6 +57,20 @@ test('the register shows each item with its case, newest place and a status word
   expect(screen.queryByText('Only the newest 500 items are shown.')).toBeNull()
 })
 
+test('an item needed in court within 7 days says the court date, and the count is at the top only when there is one', async () => {
+  stub({ ...register, items: [item({ court_date: '2026-12-10' }), item({ id: 'i2', label: '7/P-02' })], counts: { in_malkhana: 2, out: 0, released: 0, due_in_court: 1 } })
+  render(<Property />)
+  const rows = within(await screen.findByRole('table', { name: 'Seized items' })).getAllByRole('row')
+  expect(within(rows[1]).getByText('Court on 2026-12-10', { selector: '.chip' })).toBeTruthy()
+  expect(rows[2].textContent).not.toContain('Court on')
+  expect(screen.getByText('Needed in court within 7 days: 1')).toBeTruthy()
+  cleanup()
+  stub()
+  render(<Property />)
+  await screen.findByRole('table', { name: 'Seized items' })
+  expect(screen.queryByText(/Needed in court within/)).toBeNull()
+})
+
 test('a cut list says so, and an empty one says there is nothing', async () => {
   stub({ ...register, truncated: true, counts: {} })
   render(<Property />)

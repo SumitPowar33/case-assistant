@@ -923,6 +923,8 @@
  "prop.countIn": "మాల్‌ఖానాలో: {n}",
  "prop.countOut": "ల్యాబ్ లేదా కోర్టులో: {n}",
  "prop.countReleased": "యజమానికి తిరిగి: {n}",
+ "prop.countCourt": "7 రోజుల్లో కోర్టుకు కావాలి: {n}",
+ "prop.courtOn": "{date} న కోర్టు",
  "prop.truncated": "కొత్తవి 500 వస్తువులు మాత్రమే చూపబడ్డాయి.",
  "prop.none": "చూపడానికి స్వాధీన ఆస్తి లేదు.",
  "prop.caption": "స్వాధీన వస్తువులు",

@@ -923,6 +923,8 @@
  "prop.countIn": "मालखान्यात: {n}",
  "prop.countOut": "प्रयोगशाळा किंवा न्यायालयात: {n}",
  "prop.countReleased": "मालकाला परत: {n}",
+ "prop.countCourt": "७ दिवसांत न्यायालयात हवे: {n}",
+ "prop.courtOn": "{date} रोजी न्यायालय",
  "prop.truncated": "फक्त सर्वात नवीन 500 वस्तू दाखवल्या आहेत.",
  "prop.none": "दाखवण्यासाठी जप्त मुद्देमाल नाही.",
  "prop.caption": "जप्त वस्तू",

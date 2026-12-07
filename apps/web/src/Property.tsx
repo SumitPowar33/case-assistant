@@ -6,7 +6,7 @@ import { useT } from './i18n'
 
 type Item = {
   id: string; fir_id: string; fir_no: number; fir_year: number; label: string; description: string | null; withheld: boolean; station: string
-  moved_at: string | null; location: string | null; place: string | null; seal_intact: boolean | null; status: string
+  moved_at: string | null; location: string | null; place: string | null; seal_intact: boolean | null; status: string; court_date?: string | null
 }
 type Register = { items: Item[]; counts: Record<string, number>; truncated: boolean }
 
@@ -71,6 +71,7 @@ export default function Property() {
         <span className="chip c-ok">{t('prop.countIn', { n: data.counts?.in_malkhana ?? 0 })}</span>{' '}
         <span className="chip c-info">{t('prop.countOut', { n: data.counts?.out ?? 0 })}</span>{' '}
         <span className="chip c-neu">{t('prop.countReleased', { n: data.counts?.released ?? 0 })}</span>
+        {(data.counts?.due_in_court ?? 0) > 0 && <>{' '}<span className="chip c-warn">{t('prop.countCourt', { n: data.counts.due_in_court })}</span></>}
       </p>
       {data.truncated && <p className="note">{t('prop.truncated')}</p>}
       {items.length === 0 ? <p>{t('prop.none')}</p> : (
@@ -84,7 +85,8 @@ export default function Property() {
               <td data-label={t('prop.colCase')}>{t('fir.title', { no: i.fir_no, year: i.fir_year })}<div className="sub">{i.station}</div></td>
               <td data-label={t('prop.colPlace')}>{i.moved_at ? <>{i.location}<div className="sub">{istToday(Date.parse(i.moved_at))}</div></> : '—'}
                 {i.seal_intact === false && <div><span className="chip c-crit">{t('prop.sealBroken')}</span></div>}</td>
-              <td data-label={t('prop.colStatus')}><span className={`chip ${STATUS_CHIP[i.status] ?? 'c-neu'}`}>{t.code('propStatus', i.status)}</span></td>
+              <td data-label={t('prop.colStatus')}><span className={`chip ${STATUS_CHIP[i.status] ?? 'c-neu'}`}>{t.code('propStatus', i.status)}</span>
+                {i.court_date && <div><span className="chip c-warn">{t('prop.courtOn', { date: i.court_date })}</span></div>}</td>
             </tr>
           ))}</tbody>
         </table></div>

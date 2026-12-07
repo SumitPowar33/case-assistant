@@ -923,6 +923,8 @@
  "prop.countIn": "মালখানায়: {n}",
  "prop.countOut": "ল্যাব বা আদালতে: {n}",
  "prop.countReleased": "মালিককে ফেরত: {n}",
+ "prop.countCourt": "৭ দিনের মধ্যে আদালতে প্রয়োজন: {n}",
+ "prop.courtOn": "{date} তারিখে আদালত",
  "prop.truncated": "শুধু নতুনতম ৫০০টি বস্তু দেখানো হয়েছে।",
  "prop.none": "দেখানোর মতো জব্দ মালামাল নেই।",
  "prop.caption": "জব্দ বস্তু",

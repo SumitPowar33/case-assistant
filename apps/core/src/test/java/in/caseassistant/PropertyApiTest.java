@@ -89,6 +89,51 @@ class PropertyApiTest {
                 .andExpect(jsonPath("$.items[?(@.label=='E-07')]").isEmpty());
     }
 
+    void courtDate(UUID firId, int daysFromToday) {
+        db.sql("insert into court_event (fir_id, kind, on_date, recorded_by) values (?, 'other', ist_date(now()) + ?, (select io_id from fir where id = ?))")
+                .params(firId, daysFromToday, firId).update();
+    }
+
+    @Test
+    void anItemOfACaseWithACourtDateWithinSevenDaysIsMarkedUntilItIsAtTheCourtOrReturned() throws Exception {   // item 13g: due in court this week
+        UUID store = item(fir, "E-01", "physical"), lab = item(fir, "E-02", "physical"), court = item(fir, "E-03", "physical");
+        UUID owner = item(fir, "E-04", "physical");
+        item(fir, "E-05", "physical");   // no hand-over logged: the place is not known
+        item(otherFir, "F-01", "physical");
+        handOver(io, fir, store, "malkhana").andExpect(status().isCreated());
+        handOver(io, fir, lab, "lab").andExpect(status().isCreated());
+        handOver(io, fir, court, "court").andExpect(status().isCreated());
+        handOver(io, fir, owner, "owner").andExpect(status().isCreated());
+        courtDate(fir, 8);        // a later date: not yet
+        courtDate(fir, -2);       // a past date never
+        assertThat(dueDates(io).values()).containsOnly("");
+        assertThat(dueCount(io)).isZero();
+        courtDate(fir, 7);        // day 7 is due, day 8 is not
+        courtDate(fir, 20);
+        courtDate(otherFir, 0);   // today counts; another station's case
+        String day7 = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(7).toString();
+        assertThat(dueDates(io)).containsEntry("E-01", day7)   // in the malkhana, needed
+                .containsEntry("E-02", day7)                    // at a lab: still needed back
+                .containsEntry("E-05", day7)                    // place unknown
+                .containsEntry("E-03", "")                      // already at the court
+                .containsEntry("E-04", "");                     // returned to its owner
+        assertThat(dueCount(io)).isEqualTo(3);
+        assertThat(dueDates(otherIo)).containsEntry("F-01", java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString());
+        assertThat(dueCount(otherIo)).isEqualTo(1);
+    }
+
+    private java.util.Map<String, String> dueDates(String who) throws Exception {
+        var out = new java.util.TreeMap<String, String>();
+        for (var item : new com.fasterxml.jackson.databind.ObjectMapper().readTree(mvc.perform(get("/api/property").header("Authorization", who)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString()).get("items")) out.put(item.get("label").asText(), item.path("court_date").asText(""));
+        return out;
+    }
+
+    private int dueCount(String who) throws Exception {
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(mvc.perform(get("/api/property").header("Authorization", who)).andReturn().getResponse().getContentAsString())
+                .get("counts").get("due_in_court").asInt();
+    }
+
     @Test
     void whoSeesWhat() throws Exception {
         item(fir, "E-01", "physical");
