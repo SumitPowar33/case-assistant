@@ -700,6 +700,48 @@ class AccusedCopyApiTest {
     }
 
     @Test
+    void aChargesheetCorrectedAfterTheSignatureLeavesTheCopysPeopleAndCourtAsTheyStood() throws Exception {   // builder 7 Dec 2026
+        UUID second = person(fir, "accused", "A2", "Fictional Accused Two", false);
+        UUID first = db.sql("insert into chargesheet (fir_id, filed_on, court, report_no, recorded_by) values (?, '2026-10-10', 'Fictional First Court', 'CS-1', ?) returning id")
+                .params(fir, ioId).query(UUID.class).single();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(first, accused).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+
+        // a correction filed afterwards names both accused and another court
+        UUID later = db.sql("""
+                insert into chargesheet (fir_id, filed_on, court, report_no, recorded_by, supersedes, correction_reason, recorded_at)
+                values (?, '2026-10-20', 'Fictional Later Court', 'CS-1A', ?, ?, 'Fictional reason for the correction.', clock_timestamp()) returning id""")
+                .params(fir, ioId, first).query(UUID.class).single();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(later, accused).update();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(later, second).update();
+
+        var copy = read("/copies/" + accused, io).get("report");
+        assertThat(sentUp(copy, "A1")).isTrue();
+        assertThat(sentUp(copy, "A2")).isFalse();
+        assertThat(copy.get("head").get("court").asText()).isEqualTo("Fictional First Court");
+        // the court's own paper shows the case as it stands
+        var now = read("/print", io);
+        assertThat(sentUp(now, "A2")).isTrue();
+        assertThat(now.get("head").get("court").asText()).isEqualTo("Fictional Later Court");
+    }
+
+    @Test
+    void aFirstChargesheetFiledAfterTheSignatureIsStillReadAsBefore() throws Exception {   // builder 7 Dec 2026: the usual order, report signed then filed
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        UUID cs = db.sql("insert into chargesheet (fir_id, filed_on, court, report_no, recorded_by) values (?, '2026-10-10', 'Fictional First Court', 'CS-1', ?) returning id")
+                .params(fir, ioId).query(UUID.class).single();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(cs, accused).update();
+        var copy = read("/copies/" + accused, io).get("report");
+        assertThat(sentUp(copy, "A1")).isTrue();
+        assertThat(copy.get("head").get("court").asText()).isEqualTo("Fictional First Court");
+    }
+
+    private static boolean sentUp(JsonNode paper, String label) {
+        for (JsonNode p : paper.get("people")) if (label.equals(p.path("label").asText())) return p.get("sent_up").asBoolean();
+        throw new AssertionError("no person " + label);
+    }
+
+    @Test
     void aNoticeLoadedBeforeTheSignatureIsInTheCopy() throws Exception {   // reviewer 7 Dec 2026: the other side of the rule above
         UUID batch = db.sql("""
                 insert into import_batch (station_id, entity, profile, filename, file_sha256, complaint_language, rows_total, created_by, status, approved_by, approved_at)

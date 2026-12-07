@@ -173,7 +173,7 @@ class FirApiTest {
     @Test
     void anFirWithoutAComplaintNeedsTheInformationItsLanguageAndTheTimeReceived() throws Exception {
         int no = 40;
-        for (var gap : new Object[][] {{"informationReceivedAt", null}, {"contentsOriginal", null}, {"contentsOriginal", "   "},
+        for (var gap : new Object[][] {{"informationReceivedAt", null}, {"contentsOriginal", null}, {"contentsOriginal", "   "}, {"contentsOriginal", "\u00a0\u3000\u200b"},
                                         {"contentsLanguage", null}, {"contentsLanguage", " "}}) {
             var b = new java.util.HashMap<String, Object>(body(++no));
             b.put((String) gap[0], gap[1]);

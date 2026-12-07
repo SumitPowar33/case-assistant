@@ -104,7 +104,7 @@ class FirController {
             received = c.get("received_at");
             contents = c.get("text_original");
             language = c.get("text_language");
-        } else if (f.informationReceivedAt == null || f.contentsOriginal == null || f.contentsOriginal.isBlank() || f.contentsLanguage == null || f.contentsLanguage.isBlank())
+        } else if (f.informationReceivedAt == null || f.contentsOriginal == null || !VisibleTextConfig.hasVisible(f.contentsOriginal) || f.contentsLanguage == null || f.contentsLanguage.isBlank())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The information, its language and the time it was received are needed.");
         // when the offence happened (optional): it decides BNS or IPC (BNS 358, Article 20(1)); it cannot follow the information
         if (f.occurrenceFrom != null && f.occurrenceTo != null && f.occurrenceTo.isBefore(f.occurrenceFrom))

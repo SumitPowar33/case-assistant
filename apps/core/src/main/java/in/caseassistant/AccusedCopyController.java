@@ -56,10 +56,10 @@ class AccusedCopyController {
     static final int SHORTEST_PART = 10;
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
-    record Part(@NotNull UUID statementId, @NotBlank @Size(max = 20000) String passage,
-                @NotBlank @Pattern(regexp = "not_relevant|not_essential") String ground, @NotBlank @Size(max = 2000) String reason) {}
-    record TakeBack(@NotBlank @Size(max = 2000) String reason) {}
-    record Translated(@NotBlank @Size(max = 20000) String passage) {}
+    record Part(@NotNull UUID statementId, @NotNull @Size(max = 20000) String passage,   // a passage and a reason of nothing visible are refused by the checks below, with their own words
+                @NotBlank @Pattern(regexp = "not_relevant|not_essential") String ground, @NotNull @Size(max = 2000) String reason) {}
+    record TakeBack(@NotNull @Size(max = 2000) String reason) {}
+    record Translated(@NotNull @Size(max = 20000) String passage) {}
     record Given(@NotNull UUID personId, @NotBlank @Pattern(regexp = "court|accused") String to, @NotNull LocalDate on, Boolean translations) {}
     record NotGiven(@NotBlank @Pattern(regexp = "wrong_accused|wrong_day|wrong_receiver|not_given|wrong_translation") String reason) {}
 

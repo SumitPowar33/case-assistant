@@ -283,6 +283,15 @@ class ExpertRequestApiTest {
     }
 
     @Test
+    void aLabOfOnlyInvisibleSpacesIsNoLab() throws Exception {   // builder 7 Dec 2026: every @NotBlank refuses it, not only the ordinary space
+        for (String blanks : new String[] {"\\u00a0\\u00a0", "\\u3000\\u3000", "\\u200b\\u200b\\u200b", "\\u2003 \\u00ad", "\\ufeff\\u2060"})
+            mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON)
+                    .content(body("forensic", ago(1), null).replace("Fictional Lab", blanks))).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON)
+                .content(body("forensic", ago(1), null).replace("Fictional Lab", "Fictional\\u00a0Lab"))).andExpect(status().isCreated());   // a no-break space inside a name is fine
+    }
+
+    @Test
     void onlyTheCaseTeamWritesAndStationReadersSeeOnlyTheirStation() throws Exception {
         UUID r = send(io, fir, "forensic", 2);
         mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", otherIo).contentType(MediaType.APPLICATION_JSON).content(body("forensic", ago(1), null))).andExpect(status().isForbidden());

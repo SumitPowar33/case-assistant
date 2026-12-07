@@ -114,6 +114,9 @@ class FinalReportApiTest {
         call(post(url("/submit")), io, null).andExpect(status().isConflict());                                // no draft yet
         call(put(url("")), io, words("short", "")).andExpect(status().isOk());
         call(post(url("/submit")), io, null).andExpect(status().isConflict());
+        call(put(url("")), io, words("\\u00a0".repeat(30), "\\u200b".repeat(30))).andExpect(status().isOk());   // 7 Dec 2026: nothing that can be seen is no text, however long
+        call(post(url("/submit")), io, null).andExpect(status().isConflict())
+                .andExpect(status().reason("Write the facts in brief and the evidence (at least 20 characters each) before submitting."));
         call(put(url("")), io, words(FACTS, EVIDENCE)).andExpect(status().isOk());
         call(post(url("/submit")), io, null).andExpect(status().isConflict());                                // readiness not checked
         playbook();

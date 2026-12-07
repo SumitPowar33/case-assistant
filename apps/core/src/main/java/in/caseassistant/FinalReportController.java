@@ -29,6 +29,11 @@ class FinalReportController {
     /** Which law's sections a paper of the FIR cites: one registered before 1 July 2024 (India time) stays under the CrPC. */
     static final String LAW = "case when ist_date(f.registered_at) < date '2024-07-01' then 'crpc' else 'bnss' end as law";
     static final String APPROVE = "chargesheet.approve";
+    /** The chargesheet in force at :until (null = now): a correction recorded after it, and the replacing of one, are left out (BNSS 193(9)). A first one filed later is still read. */
+    private static final String CHARGESHEET_AS_OF = """
+            (cast(:until as timestamptz) is null or c.supersedes is null or c.recorded_at <= cast(:until as timestamptz))
+            and not exists (select 1 from chargesheet n where n.supersedes = c.id
+                            and (cast(:until as timestamptz) is null or n.recorded_at <= cast(:until as timestamptz)))""";
 
     record Words(@NotBlank @Pattern(regexp = "[a-z]{2,3}") String language, @Size(max = 40000) String facts, @Size(max = 40000) String evidence,
                  UUID aiRequestId) {}
@@ -126,7 +131,7 @@ class FinalReportController {
                 from fir f join police_station s on s.id = f.station_id left join district dt on dt.id = s.district_id join state_pack sp on sp.code = s.state_code
                 left join app_user io on io.id = f.io_id left join final_report_draft d on d.fir_id = f.id
                 left join app_user ap on ap.id = d.decided_by and d.status in ('approved', 'signed') left join app_user sg on sg.id = d.signed_by
-                left join lateral (select * from chargesheet c where c.fir_id = f.id and not exists (select 1 from chargesheet n where n.supersedes = c.id)
+                left join lateral (select * from chargesheet c where c.fir_id = f.id and """ + CHARGESHEET_AS_OF + """
                                    order by c.recorded_at desc limit 1) c on true
                 where f.id = :f""").param("f", firId).param("until", until).query().singleRow());
         out.put("people", db.sql("""
@@ -137,7 +142,8 @@ class FinalReportController {
                        p.nationality, a.arrested_at,
                        a.first_remand_on, a.released_on,
                        exists (select 1 from chargesheet_accused ca join chargesheet c on c.id = ca.chargesheet_id
-                               where ca.person_id = p.id and not exists (select 1 from chargesheet n where n.supersedes = c.id)) as sent_up,
+                               where ca.person_id = p.id and """ + CHARGESHEET_AS_OF + """
+                              ) as sent_up,
                        exists (select 1 from witness_statement w where w.person_id = p.id
                                and (cast(:until as timestamptz) is null or w.recorded_at <= cast(:until as timestamptz))) as has_statement
                 from person p left join lateral (select * from arrest_as_of(coalesce(cast(:until as timestamptz), 'infinity')) a where a.person_id = p.id order by a.arrested_at desc limit 1) a on true
@@ -303,7 +309,7 @@ class FinalReportController {
         String status = (String) d.get("status");
         if (!status.equals("draft") && !status.equals("returned"))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This report was already submitted (now " + status + ").");
-        if (((String) d.get("facts_text")).isBlank() || ((String) d.get("evidence_text")).isBlank()
+        if (!VisibleTextConfig.hasVisible((String) d.get("facts_text")) || !VisibleTextConfig.hasVisible((String) d.get("evidence_text"))
                 || ((String) d.get("facts_text")).trim().length() < 20 || ((String) d.get("evidence_text")).trim().length() < 20)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Write the facts in brief and the evidence (at least 20 characters each) before submitting.");
         if (!db.sql("select exists (select 1 from case_playbook where fir_id = ?)").param(firId).query(Boolean.class).single())
