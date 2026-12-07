@@ -863,7 +863,57 @@ sidebar, (g) the remaining screens one by one; then a review pass from (b).
 | (d) Lists and tables | done 28 Nov 2026 | `ui/design-20261128` |
 | (e) Case screen | done 29 Nov 2026 | `ui/design-20261129` |
 | (f) Sign-in, header, sidebar | done 30 Nov 2026 | `ui/design-20261130b` |
-| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; court calendar done 4 Dec 2026; district view and supervisor review done 5 Dec 2026; duty roster done 6 Dec 2026; **next** policies, then load data, property out, forensic and medical, reads, audit, state setup, acting charge, typing, law finder, password, admin, settings | `ui/design-20261206` |
+| (g) Remaining screens | in progress: front desk, complaint, live board done 1 Dec 2026; 112 events and custody clock done 2 Dec 2026; money holds and notice replies done 3 Dec 2026; court calendar done 4 Dec 2026; district view and supervisor review done 5 Dec 2026; duty roster done 6 Dec 2026; policies done 7 Dec 2026; **next** load data, then property out, forensic and medical, reads, audit, state setup, acting charge, typing, law finder, password, admin, settings | `ui/design-20261207` |
+
+### 7 Dec 2026: (g) Remaining screens, part 7: policies
+Branch `ui/design-20261207` from `ui/design-20261206` (areas c to f and parts 1 to 6 of g, their PRs not yet merged into
+`setup/seed`), with `setup/seed` merged in: the conflicts in `Court.tsx` (the design branch's `data-label`s against the
+working branch's "serve by" chips) and in DESIGN.md's board map (row 12 and 13) are resolved keeping both. This PR
+carries all of them and tonight's screen. Looked at the policies screen as the demo SHO (who may make a policy stricter)
+and the demo IO at 1440 and 390 px on the demo case with three fictional changes (the SP: victim update 60 days for the
+district; the SHO: lab reminder 21 days and sign-in 6 hours for the station)
+(`docs/design/shots/2026-12-07/before-policies-*`, `after-policies-*`).
+
+What was weak:
+1. No page head: a bare h1 with a wide gap above a loose lede.
+2. The rules in force: every rule's words (whole sentences) semibold, so the table was one heavy block; the value, the
+   thing an officer looks for, was a plain 14 px figure like the range; "Value now" and "Allowed range" broke over two
+   lines in the head; the columns' widths came from the words.
+3. "Make a policy stricter" was not styled as a form at all: labels beside the fields, running on in two wrapping lines
+   on a desktop ("Level [..] Unit [..] Policy [..] New value [..]"), and on a phone labels and fields jumbled
+   ("[field] Reason (at / least 10 characters)"); no card.
+4. "Recent changes": a bulleted list of long sentences straight on the ground; "No changes you may see." a bare line.
+
+What changed (`index.css` "station screens" and a phone block at its end; DESIGN.md "Station screens"; markup in
+`PoliciesPage.tsx` only: the usual `page-head`, `table.cards policies` with `num value` / `num` on the two figure cells,
+the form `record-form policy-form` with the reason's label `wide`, "Recent changes" a `section.panel policy-changes`
+labelled by its h2 with `ul.plain` and `p.empty`; no text, label, role or behaviour changed):
+- Head and lede as on the other station screens.
+- Rules in force: fixed columns (Value now 8 rem, Allowed range 9 rem), the rule's words in the body weight, the value a
+  17 px semibold figure, the range quieter. On a phone each rule a card, its words over two sunken boxes side by side
+  (Value now, Allowed range; the name small above the figure).
+- The form a card with labels above the fields, three to a row, the reason full width, Save filled.
+- Recent changes a card with ruled lines; none is the centred muted empty line.
+- First try kept the column heads on one line; in Tamil and Malayalam that made the table wider than its card
+  (`test_indian_scripts.py` caught it), so the heads now wrap between words in a longer language.
+
+Tests: `scripts/test-all.sh` before (baseline, on the merged branch): 7 of 8 suites PASS; the e2e suite failed once in
+`test_expert_requests.py` (a "Sample hand-over not written" line still shown) while tonight's before-shots ran beside
+it; the file passed 3 of 3 when run again alone, so a timing flake, not touched. After: all 8 of 8 suites PASS
+(`test_layout.py`, `test_phone.py`, `test_indian_scripts.py`, `test_screen_language.py` and `PoliciesPage.test.tsx`
+among them). Web coverage 99.98 % / 98.26 % / 99.49 %; gates unchanged; no test changed.
+
+Skipped / not checked: the policy list in the form shows each policy's key (`ai_cloud_allowed`), not its words (see
+question 1); a yes/no policy shows 1 or 0 (question 2); the Indian-script screens checked by the test only, not by eye.
+
+Next: (g) continued: load data, then property out, forensic and medical, reads, audit, state setup, acting charge,
+typing, law finder, password, admin, settings.
+
+Questions for Sumit:
+1. "Make a policy stricter" lists the policies by their key (`victim_update_days`), and "Recent changes" says them that
+   way too. Should a later feature session show each policy's words (a short name per policy in the packs) instead?
+2. A yes/no policy (cloud AI allowed, self-approval of imports) shows "1" or "0" as its value. Would you like "Yes" or
+   "No" there instead (new words to translate, so a feature change)?
 
 ### 6 Dec 2026: (g) Remaining screens, part 6: the duty roster
 Branch `ui/design-20261206` from `ui/design-20261205` (areas c to f and parts 1 to 5 of g, their PRs not yet merged into
