@@ -55,6 +55,46 @@ The Builder entry was there. Fresh container: PostgreSQL started, role `caseapp`
 **For the reviewer:** (1) the new filler list in `VisibleTextConfig` (`FILLERS`) against Unicode's default-ignorable set, and whether the web's own blank checks need the same; (2) the new `strong|weak case` refusal, which may refuse a legitimate "strong prima facie case" question; (3) the Hindi and Marathi additions are an unreviewed draft like the rest.
 
 
+### Reviewer (session 170, Tuesday, started 02:05 IST)
+The Builder and Breaker entries were there. Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed; `add_repo` is not offered, the clone, `git fetch` and `git push` work. Baseline on the breaker's head (bc52ea4), run in a separate clean copy: all 8 suites PASS.
+
+**Reviewed:** the night's diff (760c81c..bc52ea4), starting with the breaker's three points.
+
+**Fixed** (2, each test seen failing first)
+1. **A supplementary chargesheet recorded after the signing still changed the accused's copy** (the court and who was "sent up"). The builder cut off only corrections, but the app records a supplementary chargesheet as a new one (own report number, replaces nothing). Now nothing recorded after the signing is read; when no chargesheet was on record at the signing, the first filing is read and nothing after it (decision 98). `AccusedCopyApiTest` (2 new).
+2. **A text of only variation selectors** (for example a lone emoji selector U+FE0F) was still taken as a required text: the rest of Unicode's default-ignorable marks (breaker's point 1). `VisibleTextTest.variationSelectorsAloneAreNoText`. The web's own blank checks need no change: the server refuses.
+
+**Looked at, left as is**
+- `strong|weak case` refusal (breaker's point 2): "a strong prima facie case" is not refused (words in between). "How strong is ..." also refuses a question about, say, how strong an acid was; and "(सजा|शिक्षा) (होगी|होईल)" also refuses "what punishment does this section carry". Both err on the refusing side (the law finder answers the second), so not loosened.
+- Hindi and Marathi: the 2 new Case property texts read right; the new refusal words stay an unreviewed draft (breaker's point 3).
+- `court_date` on the register, the four `@NotNull` accused-copy fields, `hasVisible` in the FIR and final report checks: no fault found. No migration tonight.
+
+**Coverage and docs:** tonight's files have no missed line; `VisibleTextConfig` misses one branch (the upper bound of a character range). CLAUDE.md's accused-copy line corrected. TESTING, README, PLAN: nothing of tonight's makes them wrong. "Not covered yet" in TESTING.md: browser and upgrade tests are done.
+
+**Tests:** `scripts/test-all.sh` on the final code (1b4183c, clean copy): all 8 PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser).
+- Counts: repo rules + packs 84 / 84, typing engine 77 / 77, gateway 440 / 440, web 1189 / 1190 (1 runs only with a real model), database rules 507 / 507, core 628 / 628, browser 73 / 76 (3 skipped: no nginx here).
+- Core 99.28% lines / 98.45% branches (gates 98 / 96). Web 99.98% statements / 98.25% branches / 99.49% functions (gates 99 / 96 / 97). Gateway 99.9% (gate 98). No gate raised (nothing rose 2 points).
+
+**For tomorrow's builder**
+1. Left from earlier nights: the other 13 changes of `case_deadline` in `scripts/mutate_legal_sql.py` (add an `--only`); a field edited while a save is on its way; vitest 5 or a newer Stryker (development only: full `npm audit` shows 3 critical, 5 high, none in what ships); screenshots of the Admin and call-record side panels.
+2. Optional notes still use `isBlank()`, so an invisible-only optional note is stored (junk, not a leak).
+3. Then the next unblocked item 13 left-over under Next, saying which and why (the 16 Nov list has only blocked parts left).
+
+**Blocked:** as last night (item 18's other papers in a copy, each state's own form layout, real models' download and scoring, more Maharashtra playbooks and the Hindi and Marathi word lists, duty shifts, the ICJS feed).
+
+**Skipped:** no further building (the night's time went to the review and two full test runs); mutation runs; the 3 nginx tests (cannot be installed here).
+
+**Decisions taken for Sumit:** 98 below.
+
+**Questions for Sumit** (session 170): none new. Still open, most important first: what to build next now that your 16 Nov list has only blocked parts (session 161's 4); may the checked English translation go into the accused's copy (156); should a lab report not yet received hold back the final report (162's 1).
+
+### Tonight in short (7 to 8 Dec: sessions 168, 169 and 170)
+- Session 168 (21:05, builder): the accused's copy reads the chargesheet as at the signing (corrections only); required fields refuse text of only invisible spaces; the property register shows items needed in court within 7 days.
+- Session 169 (23:35, breaker): 2 fixes: invisible filler characters still counted as text; "Ask the case file" answered 9 wordings it must refuse (verdict, strength of the case, who tells the truth, playing the judge).
+- Session 170 (02:05, reviewer): 2 fixes: a supplementary chargesheet recorded after the signing still changed the copy; a lone variation selector counted as text.
+- Tests: all 8 suites PASS; coverage level (core branches -0.01, web statements -0.01 and branches -0.01, within rounding); no gate raised.
+- UI design pull requests waiting for Sumit's merge: #8 to #17; `ui/design-20261206` has no pull request. Those of 28 Nov to 6 Dec conflict with the working branch (mostly `Court.tsx` and `DESIGN.md`); #17 merges cleanly.
+
 ## Tonight 6 Dec 2026 (night of 6 to 7 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 165, Sunday, started 21:05 IST)
@@ -776,6 +816,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 | 4 to 5 Dec | 83 / 83 | 77 / 77 | 270 / 270 | 1009 / 1010 (1 runs only with a real model) | 501 / 501 | 594 / 594 | 71 / 71 | 99.28 / 98.44 | 99.99 / 98.26 | 99 | accused's copies: side-form refusals, translations in the copy record (item 18 part) | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) |
 | 5 to 6 Dec | 84 / 84 | 77 / 77 | 356 / 356 | 1095 / 1096 (1 runs only with a real model) | 503 / 503 | 606 / 606 | 69 / 72 (3 skipped: no nginx here) | 99.28 / 98.45 | 99.98 / 98.25 | 99.91 | weekly review; 13h forensic and medical reports in the readiness check, unit reminder policy, SHO told | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) + 3 new (162: 2, 163: 1) = 9 |
 | 6 to 7 Dec | 84 / 84 | 77 / 77 | 424 / 424 | 1172 / 1173 (1 runs only with a real model) | 507 / 507 | 618 / 618 | 72 / 75 (3 skipped: no nginx here) | 99.28 / 98.46 | 99.99 / 98.26 | 99.91 | 13h's reminder letter and sample mark, V83 entry times for the copy; 13i's summons due (Court tracker and Dashboard) | 9 (162: 2, 150: 2, 151: 1, 153: 1, 156: 1, 157: 1, 167: 1; 163's 1 answered by default) |
+| 7 to 8 Dec | 84 / 84 | 77 / 77 | 440 / 440 | 1189 / 1190 (1 runs only with a real model) | 507 / 507 | 628 / 628 | 73 / 76 (3 skipped: no nginx here) | 99.28 / 98.45 | 99.98 / 98.25 | 99.9 | accused's copy reads the chargesheet as at the signing; required texts need a visible character; 13g court date on the property register | 9 (none new, none answered) |
+
+7 to 8 Dec against the night before: **a very small coverage drop, within rounding** (core line equal and branch -0.01, web statements -0.01 and branch -0.01, gateway equal), all far above the gates. Every suite has as many tests or more (gateway +16, web +17, core +10, browser +1). Open questions equal at 9.
 
 6 to 7 Dec against the night before: no drop (core line equal and branch +0.01, web statements +0.01 and branch +0.01, gateway equal; every suite has as many tests or more: gateway +68, web +77, database rules +4, core +12, browser +3). Open questions equal at 9 (one answered by default, one new). The week (1 Dec to 7 Dec): core 99.15 / 98.22 to 99.28 / 98.46, web branches 98.09 to 98.26, tests up in every suite (core 564 to 618, web 959 to 1172, gateway 254 to 424), no drop on any night.
 
@@ -903,6 +946,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 95. **The Dashboard also names each case with a summons due** (session 167, answer to the breaker's point 2 of session 166): one red line per case under "Needs your attention" ("FIR n/yyyy · Serve before <date>: n"), opening the Court and trial tracker; read from `GET /api/court`, so it lists only cases the officer may open, and asked only by an officer posted at a station. The 7 days stay a fixed number (no state has asked for another; question 1 of session 167). Reverse: drop the `court` read in `Dashboard.tsx`.
 96. **"Ask the case file" refuses asking the offender's name and which accused did the act** (session 167): "Name the thief", "What is the name of the thief?", "the thief's name", "Identify the real offender", "चोर का नाम", "हत्यारे का नाम", "चोराचे नाव", "Who among the accused stabbed the victim?", "Which of the suspects killed him?". A name asked of something else ("the name of the thief's employer", "the name of the offence", "चोरी के माल का नाम") and "Who among the accused was arrested first?" still go on. Reverse: remove the two alternations before `\bto blame\b` in `askFile.ts` and the gateway's `REFUSED_QUESTIONS` together.
 97. **An item "due in court" when its case has a court date within 7 days** (session 168, item 13g): the property register marks an item not yet at the court and not returned to its owner (an item at a lab, or with no hand-over written, too), shows the date and counts them at the top. The 7 days are fixed, as the summons rule of decision 94; a unit setting is one pack line and one lookup if a state asks. Reverse it by saying so.
+98. **Which chargesheet an accused's copy reads** (session 170): the ones on record when the report was signed; a supplementary chargesheet or a correction recorded later is left out. When none was on record yet (signed first, filed after), the first filing is read and nothing recorded after it, so a correction of that first filing (a mistyped court name) does not reach the copy either; the court's paper shows it.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
