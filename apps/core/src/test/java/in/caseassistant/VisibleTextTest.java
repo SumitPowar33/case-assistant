@@ -19,6 +19,14 @@ class VisibleTextTest {
         assertThat(VisibleTextConfig.hasVisible("\u3164A\u2800")).isTrue();
     }
 
+    /** The rest of Unicode's default-ignorable marks: variation selectors (a lone emoji selector), and the fourth Mongolian one. */
+    @Test
+    void variationSelectorsAloneAreNoText() {
+        for (String nothing : new String[] {"\uFE00", "\uFE0F", "\uFE0F\uFE0F ", "\u180F", "\uDB40\uDD00", "\uDB40\uDDEF"})
+            assertThat(VisibleTextConfig.hasVisible(nothing)).as("[" + nothing + "]").isFalse();
+        assertThat(VisibleTextConfig.hasVisible("\u2764\uFE0F")).isTrue();
+    }
+
     @Test
     void ordinaryTextInAnyScriptIsKeptWithItsInnerSpacesAndJoiners() {
         for (String text : new String[] {"Fictional Lab", "x", " Fictional Lab ", "क्ष‍त्र", "माझे नाव", "😀", "​0​"})
