@@ -38,6 +38,9 @@ test('a notice shows what has come and what is still missing; a reply sends chec
   expect(screen.getByText(/issued 5 Oct 2026, 10:00 am IST by SI Fictional/i)).toBeTruthy()
   const form = screen.getByText('Log a reply').closest('details')!
   type(/^Received/, '2026-10-11T15:00', within(form))
+  // a late reply is still recorded; the server refuses one before the notice or in the future (reviewer 6 Dec 2026)
+  const help = document.getElementById(within(form).getByLabelText(/^Received/).getAttribute('aria-describedby')!)
+  expect(help?.textContent).toMatch(/after its reply day is still recorded; it cannot be before the notice was issued or in the future/)
   fireEvent.click(within(form).getByLabelText('KYC documents'))
   expect(within(form).queryByLabelText('Account statement')).toBeNull() // already received
   fireEvent.click(within(form).getByRole('button', { name: 'Save' }))

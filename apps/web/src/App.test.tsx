@@ -20,6 +20,7 @@ const routes: Record<string, unknown> = {
   '/api/firs/f1/evidence': [{ id: 'e1', label: 'Bank statement', kind: 'electronic', sha256: null, court_ready: false }],
   '/api/duty-roster?stationId=s1': { court_clashes: [] },   // the dashboard asks the station's roster for court dates to check
   '/api/calls-112?stationId=s1': { rows: [], can_handle: false },   // and its 112 events, for calls sent to this officer
+  '/api/court': { cases: [], counts: { coming: 0, no_date: 0, summons_due: 0 } },   // and the court tracker, for summons due
 }
 function mockApi() {
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {

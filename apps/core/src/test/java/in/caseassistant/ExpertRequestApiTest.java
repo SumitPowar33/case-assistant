@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -129,6 +130,112 @@ class ExpertRequestApiTest {
         mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[?(@.id=='" + late + "')].status").value("sent"));
     }
 
+    @Test
+    void aReminderSentStopsTheMarkUntilTheDaysHavePassedAgainFromIt() throws Exception {   // session 165: the mark stayed after a reminder
+        UUID twice = send(io, fir, "forensic", 70), once = send(io, fir, "forensic", 40), sameDay = send(io, fir, "medical", 30);
+        step(io, fir, sameDay, "reminder_sent", ago(30), "Asked on the day it went").andExpect(status().isCreated());
+        step(io, fir, twice, "reminder_sent", ago(35), null).andExpect(status().isCreated());
+        step(io, fir, twice, "reminder_sent", ago(30), "Second reminder").andExpect(status().isCreated());
+        step(io, fir, once, "reminder_sent", ago(29), null).andExpect(status().isCreated());
+        mvc.perform(get("/api/expert-requests").header("Authorization", io))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + twice + "')].reminder_due").value(true))    // 30 days from the newest reminder
+                .andExpect(jsonPath("$.requests[?(@.id=='" + twice + "')].reminded_on").value(ago(30)))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + twice + "')].days_waiting").value(70))     // still counted from the request
+                .andExpect(jsonPath("$.requests[?(@.id=='" + once + "')].reminder_due").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + once + "')].reminded_on").value(ago(29)))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + sameDay + "')].reminder_due").value(true))
+                .andExpect(jsonPath("$.counts.reminder_due").value(2));
+    }
+
+    @Test
+    void twoClicksAtOnceOnReminderSentRecordOneReminderForTheDay() throws Exception {   // breaker 6 Dec 2026: the steps are kept as written
+        UUID r = send(io, fir, "forensic", 40);
+        var pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            var start = new java.util.concurrent.CountDownLatch(1);
+            var sent = java.util.stream.IntStream.range(0, 4).mapToObj(i -> pool.submit(() -> {
+                start.await();
+                return step(io, fir, r, "reminder_sent", ago(0), "Reminder letter").andReturn().getResponse().getStatus();
+            })).toList();
+            start.countDown();
+            for (var s : sent) assertThat(s.get(30, java.util.concurrent.TimeUnit.SECONDS)).isIn(201, 409);
+        } finally {
+            pool.shutdown();
+        }
+        assertThat(db.sql("select count(*) from expert_request_step where request_id = ? and status = 'reminder_sent'").param(r).query(Long.class).single()).isEqualTo(1);
+        step(io, fir, r, "reminder_sent", ago(1), "An earlier reminder written late").andExpect(status().isCreated());   // another day may still be written
+    }
+
+    @Test
+    void aHandOverIsReadByItsDayInIndiaNotInUtc() throws Exception {   // breaker 6 Dec 2026 (held): 00:30 India time is the day before in UTC
+        UUID early = item(fir, "1/E-11", "electronic"), late = item(fir, "1/E-12", "electronic");
+        UUID onTheDay = sendWith(early, "forensic", 5), dayBefore = sendWith(late, "forensic", 5);
+        db.sql("""
+                insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact, place)
+                values (?, (?::date + time '00:30') at time zone 'Asia/Kolkata', 'Fictional A', 'Fictional B', 'Fictional lab', 'Fictional', true, 'lab'),
+                       (?, (?::date - 1 + time '23:30') at time zone 'Asia/Kolkata', 'Fictional A', 'Fictional B', 'Fictional lab', 'Fictional', true, 'lab')""")
+                .params(early, ago(5), late, ago(5)).update();
+        for (UUID r : List.of(onTheDay, dayBefore)) step(io, fir, r, "sample_sent", ago(5), null).andExpect(status().isCreated());
+        mvc.perform(get("/api/expert-requests").header("Authorization", io))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + onTheDay + "')].sample_not_logged").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + dayBefore + "')].sample_not_logged").value(true));
+    }
+
+    UUID sendWith(UUID evidence, String kind, int daysAgo) throws Exception {
+        String res = mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body(kind, ago(daysAgo), evidence)))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return UUID.fromString(res.replaceAll(".*\"id\":\"([^\"]+)\".*", "$1"));
+    }
+
+    void handOver(UUID item, String place, int daysAgo) {
+        db.sql("""
+                insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact, place)
+                values (?, (?::date + time '12:00') at time zone 'Asia/Kolkata', 'Fictional A', 'Fictional B', 'Fictional shelf', 'Fictional', true, ?)""")
+                .params(item, ago(daysAgo), place).update();
+    }
+
+    @Test
+    void aSampleSaidToHaveGoneIsMarkedUntilThePropertyRegisterShowsItHandedToALab() throws Exception {   // item 13h: sample custody tied to the register
+        UUID phone = item(fir, "1/E-01", "electronic"), cloth = item(fir, "1/P-01", "physical"), knife = item(fir, "1/P-02", "physical"), blood = item(fir, "1/P-03", "physical");
+        UUID logged = sendWith(phone, "forensic", 10), unlogged = sendWith(cloth, "forensic", 10), waiting = sendWith(knife, "forensic", 10),
+                early = sendWith(blood, "medical", 10), none = send(io, fir, "medical", 10);
+        handOver(phone, "malkhana", 9);
+        handOver(phone, "lab", 8);
+        handOver(cloth, "malkhana", 9);
+        handOver(blood, "lab", 12);      // a trip before the request was sent is not this sample's
+        handOver(blood, "malkhana", 11);
+        for (UUID r : List.of(logged, unlogged, early)) step(io, fir, r, "sample_sent", ago(8), null).andExpect(status().isCreated());
+        step(io, fir, none, "at_lab", ago(8), null).andExpect(status().isCreated());
+        mvc.perform(get("/api/expert-requests").header("Authorization", io))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + logged + "')].sample_not_logged").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + logged + "')].item_status").value("out"))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + logged + "')].evidence_label").value("1/E-01"))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + unlogged + "')].sample_not_logged").value(true))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + unlogged + "')].item_status").value("in_malkhana"))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + waiting + "')].sample_not_logged").value(false))    // only the letter has gone so far
+                .andExpect(jsonPath("$.requests[?(@.id=='" + waiting + "')].item_status").value("not_logged"))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + early + "')].sample_not_logged").value(true))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + none + "')].sample_not_logged").value(false))      // no item named: nothing to tie
+                .andExpect(jsonPath("$.requests[?(@.id=='" + none + "')].item_status").value(org.hamcrest.Matchers.contains(org.hamcrest.Matchers.nullValue())))
+                .andExpect(jsonPath("$.counts.sample_not_logged").value(2));
+        // the report in, the hand-over to the lab still not written: still marked; once written (late), it is not
+        step(io, fir, unlogged, "report_received", ago(1), null).andExpect(status().isCreated());
+        mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[?(@.id=='" + unlogged + "')].sample_not_logged").value(true));
+        handOver(cloth, "lab", 8);
+        handOver(cloth, "malkhana", 1);
+        mvc.perform(get("/api/expert-requests").header("Authorization", io))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + unlogged + "')].sample_not_logged").value(false))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + unlogged + "')].item_status").value("in_malkhana"));
+        // a hospital is not a lab on the register: a medical sample handed "elsewhere" counts
+        handOver(blood, "other", 7);
+        mvc.perform(get("/api/expert-requests").header("Authorization", io))
+                .andExpect(jsonPath("$.requests[?(@.id=='" + early + "')].sample_not_logged").value(false))
+                .andExpect(jsonPath("$.counts.sample_not_logged").value(0));
+        // the station's readers outside the case team see the same codes and no hand-over words
+        mvc.perform(get("/api/expert-requests").header("Authorization", desk)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Fictional shelf"))));
+    }
+
     ResultActions policy(String who, int days) throws Exception {
         return mvc.perform(post("/api/policy-settings").header("Authorization", who).contentType(MediaType.APPLICATION_JSON).content(
                 "{\"level\":\"station\",\"stateCode\":\"IN\",\"stationId\":\"" + station + "\",\"key\":\"expert_reminder_days\",\"value\":" + days
@@ -212,5 +319,15 @@ class ExpertRequestApiTest {
         UUID e = item(fir, "E-09", "electronic");
         mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body("forensic", ago(1), e))).andExpect(status().isCreated());
         mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[0].evidence_label").value("E-09"));
+    }
+
+    @Test
+    void anItemCannotBeSentForExaminationBeforeItWasSeized() throws Exception {   // breaker 6 Dec 2026: the chain of custody would start at the lab
+        UUID e = item(fir, "E-10", "electronic");   // seized 2 Oct 2026, 15:30 India time
+        mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body("forensic", "2026-10-01", e)))
+                .andExpect(status().isBadRequest()).andExpect(status().reason("The request cannot be sent before the item was seized."));
+        assertThat(db.sql("select count(*) from expert_request where evidence_item_id = ?").param(e).query(Long.class).single()).isZero();
+        mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body("forensic", "2026-10-02", e)))
+                .andExpect(status().isCreated());   // the day of the seizure itself
     }
 }

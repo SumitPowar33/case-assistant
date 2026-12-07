@@ -21,12 +21,13 @@ import org.springframework.web.server.ResponseStatusException;
 /**
  * Court and trial tracker (design board 12, V45): the dates of a case in court and the summons to each witness. The list
  * is of the cases the caller may open; writing is for the case team. Rows are kept as written. The "next date" is the
- * earliest coming court date. The board's ICJS feed, AI prosecutor brief and victim-update button are not built here
+ * earliest coming court date; a summons not yet served is due when that date is within 7 days. The board's ICJS feed, AI prosecutor brief and victim-update button are not built here
  * (the victim update is on the FIR's own part, BNSS 193(3)(ii)). Nothing here judges a witness, an accused or the case.
  */
 @RestController
 class CourtController {
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
+    private static final int SUMMONS_DUE_DAYS = 7;
 
     record NewEvent(@NotBlank @Pattern(regexp = "chargesheet_filed|cognizance|copies_given|charge_framing|prosecution_evidence|arguments|judgment|other") String kind,
             @NotBlank String date, @Size(max = 160) String court, @Size(max = 60) String caseNo, @Size(max = 500) String note) {}
@@ -56,8 +57,17 @@ class CourtController {
                 from fir join police_station s on s.id = fir.station_id
                 where exists (select 1 from court_event where fir_id = fir.id) and """ + " " + team.canReadFirSql() + """
                  order by next_date nulls last, fir.fir_year desc, fir.fir_no desc limit 500""").params(LocalDate.now(IST), me).query().listOfRows();
+        LocalDate today = LocalDate.now(IST);
+        long due = 0;
+        for (var c : cases) {
+            // a summons not yet served with the next court date within 7 days (today included) is due: the officer sees to it
+            // before the date (item 13i, decision 94); a past date alone never makes it due
+            boolean soon = c.get("next_date") instanceof java.sql.Date next && !next.toLocalDate().isAfter(today.plusDays(SUMMONS_DUE_DAYS));
+            c.put("summons_due", soon ? ((Number) c.get("summons_open")).longValue() : 0L);
+            if ((Long) c.get("summons_due") > 0) due++;
+        }
         long coming = cases.stream().filter(c -> c.get("next_date") != null).count();
-        return Map.of("cases", cases, "counts", Map.of("coming", coming, "no_date", cases.size() - coming));
+        return Map.of("cases", cases, "counts", Map.of("coming", coming, "no_date", cases.size() - coming, "summons_due", due));
     }
 
     @GetMapping("/api/firs/{firId}/court")

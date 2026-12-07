@@ -640,6 +640,115 @@ class AccusedCopyApiTest {
         assertThat(a1.get("first_remand_on").asText()).startsWith("2026-10-03");
     }
 
+    @Test
+    void anArrestASeizureOrAHandOverPutOnRecordAfterTheSignatureButDatedBeforeItStaysOutOfTheCopy() throws Exception {   // breaker 5 Dec 2026, open risk 1
+        UUID kept = db.sql("""
+                insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo, sha256)
+                values (?,'1/E-01','Fictional phone','electronic','2026-10-02T10:00:00Z','Fictional memo',?) returning id""")
+                .params(fir, "a".repeat(64)).query(UUID.class).single();
+        db.sql("insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact) values (?, '2026-10-03T10:00:00Z', 'Fictional A', 'Fictional B', 'Fictional shelf', 'Fictional', true)")
+                .param(kept).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io);
+
+        // put on record after the signature, each dated days before it
+        UUID late = db.sql("""
+                insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo, sha256)
+                values (?,'1/E-02','Fictional backdated tablet','electronic','2026-10-02T11:00:00Z','Fictional memo',?) returning id""")
+                .params(fir, "b".repeat(64)).query(UUID.class).single();
+        db.sql("insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact) values (?, '2026-10-04T10:00:00Z', 'Fictional B', 'Fictional C', 'Fictional backdated lab', 'Fictional', true)")
+                .param(kept).update();
+        db.sql("insert into custody_event (item_id, at, handed_by, received_by, location, purpose, seal_intact) values (?, '2026-10-04T10:00:00Z', 'Fictional B', 'Fictional C', 'Fictional backdated room', 'Fictional', true)")
+                .param(late).update();
+        db.sql("""
+                insert into arrest (person_id, arrested_at, place, grounds, informed_name, arresting_officer, max_punishment, first_remand_on, remand_recorded_by, remand_recorded_at)
+                values (?, '2026-10-02T10:00:00Z', 'Fictional backdated place', array['Fictional ground'], 'Fictional relative', ?, 'less_than_10_years', '2026-10-03', ?, clock_timestamp())""")
+                .params(accused, ioId, ioId).update();
+
+        var copy = read("/copies/" + accused, io);
+        assertThat(copy.get("enclosures")).isEqualTo(before.get("enclosures"));
+        assertThat(copy.get("report").get("property")).isEqualTo(before.get("report").get("property"));
+        assertThat(copy.get("report").get("custody")).isEqualTo(before.get("report").get("custody"));
+        assertThat(copy.get("report").get("people")).isEqualTo(before.get("report").get("people"));
+        assertThat(copy.toString()).doesNotContain("backdated").doesNotContain("1/E-02");
+        // the court's paper shows the case as it stands
+        var now = read("/print", io);
+        assertThat(texts(now.get("property"), "label")).containsExactly("1/E-01", "1/E-02");
+        assertThat(texts(now.get("custody"), "location")).contains("Fictional backdated lab", "Fictional backdated room");
+        assertThat(texts(now.get("enclosures"), "kind")).contains("arrest_memo");
+    }
+
+    @Test
+    void aNoticeLoadedFromTheOldRegisterAfterTheSignatureButIssuedBeforeItStaysOutOfTheCopy() throws Exception {   // reviewer 7 Dec 2026
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io);
+        // a load of old notices approved after the signing: the notice is dated days before it, but was put on record at the approval
+        UUID batch = db.sql("""
+                insert into import_batch (station_id, entity, profile, filename, file_sha256, complaint_language, rows_total, created_by, status, approved_by, approved_at)
+                values (?, 'notice', 'Fictional profile', 'fictional-notices.csv', ?, 'en', 1, ?, 'imported', ?, clock_timestamp()) returning id""")
+                .params(station, "c".repeat(64), shoId, shoId).query(UUID.class).single();
+        db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, issued_at, import_batch_id)
+                values (?,'BNSS_94','Fictional Loaded Bank', array['Fictional statement'], 'Fictional demand.', 'sent', '2026-10-05T10:00:00Z', ?)""")
+                .params(fir, batch).update();
+
+        var copy = read("/copies/" + accused, io);
+        assertThat(copy.get("enclosures")).isEqualTo(before.get("enclosures"));
+        assertThat(copy.toString()).doesNotContain("Loaded Bank");
+        // the court's paper shows the case as it stands
+        assertThat(read("/print", io).toString()).contains("Fictional Loaded Bank");
+    }
+
+    @Test
+    void aNoticeLoadedBeforeTheSignatureIsInTheCopy() throws Exception {   // reviewer 7 Dec 2026: the other side of the rule above
+        UUID batch = db.sql("""
+                insert into import_batch (station_id, entity, profile, filename, file_sha256, complaint_language, rows_total, created_by, status, approved_by, approved_at)
+                values (?, 'notice', 'Fictional profile', 'fictional-notices.csv', ?, 'en', 1, ?, 'imported', ?, clock_timestamp()) returning id""")
+                .params(station, "d".repeat(64), shoId, shoId).query(UUID.class).single();
+        db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status, issued_at, import_batch_id)
+                values (?,'BNSS_94','Fictional Earlier Loaded Bank', array['Fictional statement'], 'Fictional demand.', 'sent', '2026-10-05T10:00:00Z', ?)""")
+                .params(fir, batch).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        assertThat(read("/copies/" + accused, io).toString()).contains("Fictional Earlier Loaded Bank");
+    }
+
+    static List<String> arrests(JsonNode people) {
+        return StreamSupport.stream(people.spliterator(), false).filter(p -> p.get("role").asText().equals("accused"))
+                .map(p -> p.get("label").asText() + "|" + p.get("arrested_at").asText().substring(0, 13) + "|" + p.get("first_remand_on").asText() + "|" + p.get("released_on").asText())
+                .toList();
+    }
+
+    @Test
+    void anArrestStandsInTheCopyAsItWasOnRecordAtTheSignature() throws Exception {   // weekly review 5 Dec 2026, open risk: a correction after the signing showed
+        UUID arrest = db.sql("""
+                insert into arrest (person_id, arrested_at, place, grounds, informed_name, arresting_officer, max_punishment, first_remand_on, remand_recorded_by, remand_recorded_at)
+                values (?, '2026-10-02T10:00:00Z', 'Fictional place', array['Fictional ground'], 'Fictional relative', ?, 'less_than_10_years', '2026-10-03', ?, '2026-10-03T10:00:00Z') returning id""")
+                .params(accused, ioId, ioId).query(UUID.class).single();
+        UUID other = person(fir, "accused", "A2", "Fictional Accused Two", false);
+        UUID second = db.sql("""
+                insert into arrest (person_id, arrested_at, place, grounds, informed_name, arresting_officer, max_punishment)
+                values (?, '2026-10-02T12:00:00Z', 'Fictional place', array['Fictional ground'], 'Fictional relative', ?, 'less_than_10_years') returning id""")
+                .params(other, ioId).query(UUID.class).single();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io);
+
+        // after the signature: the time corrected, the remand corrected with a release, and the second accused remanded and released
+        db.sql("insert into arrest_time_correction (arrest_id, arrested_at, reason, recorded_by) values (?, '2026-10-02T08:00:00Z', 'Fictional later reason.', ?)")
+                .params(arrest, ioId).update();
+        db.sql("insert into arrest_correction (arrest_id, first_remand_on, max_punishment, released_on, release_basis, reason, recorded_by) values (?, '2026-10-02', 'life', '2026-10-05', 'bail', 'Fictional later reason.', ?)")
+                .params(arrest, ioId).update();
+        db.sql("update arrest set first_remand_on = '2026-10-03', remand_recorded_by = ?, remand_recorded_at = clock_timestamp() where id = ?").params(ioId, second).update();
+        db.sql("update arrest set released_on = '2026-10-04', release_basis = 'bail', release_recorded_by = ?, release_recorded_at = clock_timestamp() where id = ?").params(ioId, second).update();
+
+        var copy = read("/copies/" + accused, io);
+        assertThat(copy.get("report").get("people")).isEqualTo(before.get("report").get("people"));
+        assertThat(copy.get("enclosures")).isEqualTo(before.get("enclosures"));
+        assertThat(arrests(copy.get("report").get("people"))).containsExactly("A1|2026-10-02T10|2026-10-03|null", "A2|2026-10-02T12|null|null");
+        // the court's paper: as it stands
+        assertThat(arrests(read("/print", io).get("people"))).containsExactly("A1|2026-10-02T08|2026-10-02|2026-10-05", "A2|2026-10-02T12|2026-10-03|2026-10-04");
+    }
+
     ResultActions give(String who, UUID person, String to, Object on) throws Exception {
         return call(post(url("/given")), who, Map.of("personId", person, "to", to, "on", String.valueOf(on)));
     }

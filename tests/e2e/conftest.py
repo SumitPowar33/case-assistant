@@ -24,7 +24,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 DIST = ROOT / "apps/web/dist"
-DB = "caseapp_e2e"
+DB = os.environ.get("E2E_DATABASE", "caseapp_e2e")
 PG = dict(host=os.environ.get("PGHOST", "localhost"), user=os.environ.get("DATABASE_USER", "caseapp"),
           password=os.environ.get("DATABASE_PASSWORD", "caseapp"))
 

@@ -139,3 +139,37 @@ test('a court date on a day with nothing rostered for the investigating officer 
   render(<Dashboard />)
   expect(await screen.findByText('Investigating officer SI Fictional Rao (SI) has nothing on the roster that day')).toBeTruthy()
 })
+
+// item 13i: the Court and trial tracker's summons due (decision 94) also on the dashboard (reviewer 7 Dec 2026)
+test('summons not served before a court date within 7 days are an attention line per case that opens the court tracker', async () => {
+  const calls: string[] = []
+  const row = (over: object) => ({ fir_id: 'f1', fir_no: 7, fir_year: 2026, station: 'Fictional PS', court: null, case_no: null, next_date: '2026-12-10', events: 1, summons_open: 2, summons_due: 2, ...over })
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    calls.push(url)
+    const body = url.startsWith('/api/dashboard') ? { cases: 1, due_in_7_days: 0, notices_waiting: 0, deadlines: [] }
+      : url === '/api/court' ? { cases: [row({}), row({ fir_id: 'f2', fir_no: 8, next_date: '2027-01-20', summons_due: 0 })], counts: { coming: 2, no_date: 0, summons_due: 1 } } : []
+    return { ok: true, status: 200, json: async () => body }
+  }))
+  render(<Dashboard />)
+  const attention = await screen.findByRole('region', { name: 'Needs your attention' })
+  expect(await within(attention).findByText('FIR 7/2026 · Serve before 2026-12-10: 2')).toBeTruthy()
+  expect(within(attention).queryByText(/FIR 8\/2026/)).toBeNull()   // its summons are not yet due
+  expect(within(attention).getByText('Critical')).toBeTruthy()
+  expect(within(attention).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('#/court')
+  expect(within(attention).queryByText('Nothing falls due in your cases.')).toBeNull()
+  cleanup()
+  calls.length = 0
+  setSession({ token: 't', user: { id: 'u2', username: 'admin.fictional', full_name: 'Fictional Admin', rank: 'Admin', role: 'state_admin', station_id: null } })
+  render(<Dashboard />)
+  expect(await screen.findByRole('group', { name: 'Dashboard' })).toBeTruthy()
+  expect(calls).not.toContain('/api/court')   // the court tracker is a screen of the station
+})
+
+test('a court tracker that cannot be read says so and the rest of the dashboard shows', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/court' ? { ok: false, status: 500, json: async () => ({}) }
+    : { ok: true, status: 200, json: async () => url.startsWith('/api/dashboard') ? { cases: 0, due_in_7_days: 0, notices_waiting: 0, deadlines: [] } : [] }))
+  render(<Dashboard />)
+  expect((await screen.findByRole('alert')).textContent).toContain('500')
+  expect(screen.getByRole('group', { name: 'Dashboard' })).toBeTruthy()
+  expect(within(screen.getByRole('region', { name: 'Needs your attention' })).getByText('Nothing falls due in your cases.')).toBeTruthy()
+})
