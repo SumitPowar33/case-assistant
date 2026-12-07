@@ -737,6 +737,19 @@ form.take-back button[type=submit] { min-height: var(--control-sm); background: 
 form.take-back button[type=submit]:hover { background: var(--crit-soft); border-color: var(--crit); color: var(--crit); }
 form.take-back > [role=alert] { flex-basis: 100%; margin: 0; }
 @media (max-width: 64rem) { .roster-top:has(> .roster-court) { grid-template-columns: minmax(0, 1fr); } }
+/* policies: the rules in force as one card with fixed columns (the rule's words in the body weight, the value a semibold
+   figure, the range quieter), the form to make one stricter a card with its fields three to a row and the reason full
+   width, the recent changes ruled lines in a card of their own */
+table.policies { table-layout: fixed; }
+table.policies th[scope=col]:nth-child(2) { width: 8rem; }
+table.policies th[scope=col]:nth-child(3) { width: 9rem; }
+table.policies tbody th { padding-left: var(--sp-5); font-weight: 400; color: var(--text); line-height: var(--lh-snug); }
+table.policies thead th:first-child { padding-left: var(--sp-5); }
+table.policies td.num { font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+table.policies td.value { font-size: var(--fs-lg); font-weight: var(--fw-semi); color: var(--text); line-height: var(--lh-tight); }
+main > form.policy-form { max-width: none; grid-template-columns: repeat(auto-fill, minmax(max(14rem, calc((100% - 2 * var(--sp-4)) / 3)), 1fr)); }
+main > form.policy-form > label.wide { grid-column: 1 / -1; }
+main section.policy-changes ul.plain > li { color: var(--text-2); font-size: var(--fs-md); }
 
 /* ---- the case screen (FirDetail.tsx; docs/DESIGN.md "Case screen") ---- */
 /* the head: where you are, the FIR, when and what, its sections; a hairline closes it off from the parts */
@@ -949,4 +962,15 @@ main section .card > h3:first-child, main section section > h3:first-child { mar
   .swap-decide > .chips { width: 100%; }
   .swap-decide > .chips > button { flex: 1 1 auto; }
   main section.roster-court ul.plain > li > a { display: inline-flex; align-items: center; min-height: var(--touch); }
+}
+/* policies on a phone: each rule's words over its value and range, side by side as two small sunken boxes */
+@media (max-width: 40rem) {
+  table.policies th[scope=col]:nth-child(n) { width: auto; }
+  table.policies tbody th { padding-left: 0; }
+  table.policies tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  table.policies tr > th[scope=row] { grid-column: 1 / -1; }
+  table.policies td.num[data-label] { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3);
+    background: var(--surface-2); border: 0; border-radius: var(--r-md); }
+  table.policies td.num[data-label]::before { content: attr(data-label); float: none; width: auto; margin: 0; font-size: var(--fs-xs);
+    font-weight: var(--fw-semi); color: var(--muted); }
 }

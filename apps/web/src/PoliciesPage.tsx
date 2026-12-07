@@ -49,16 +49,18 @@ export default function PoliciesPage() {
   if (!policies) return <p>{t('common.loading')}</p>
   return (
     <>
-      <h1>{t('policies.title')}</h1>
-      <p className="lede">{t('policies.intro')}</p>
+      <div className="page-head"><div>
+        <h1>{t('policies.title')}</h1>
+        <p className="lede">{t('policies.intro')}</p>
+      </div></div>
       {error && <p role="alert">{error}</p>}
       {done && <p role="status">{done}</p>}
-      <table className="cards">
+      <table className="cards policies">
         <caption>{t('policies.caption')}</caption>
         <thead><tr><th scope="col">{t('policies.colPolicy')}</th><th scope="col">{t('policies.colValue')}</th><th scope="col">{t('policies.colRange')}</th></tr></thead>
-        <tbody>{policies.map((p) => <tr key={p.key}><th scope="row">{p.label}</th><td data-label={t('policies.colValue')}>{p.effective}</td><td data-label={t('policies.colRange')}>{t('policies.range', { min: p.min, max: p.max })}</td></tr>)}</tbody>
+        <tbody>{policies.map((p) => <tr key={p.key}><th scope="row">{p.label}</th><td data-label={t('policies.colValue')} className="num value">{p.effective}</td><td data-label={t('policies.colRange')} className="num">{t('policies.range', { min: p.min, max: p.max })}</td></tr>)}</tbody>
       </table>
-      {currentSession()?.user.can_set_policy && <form onSubmit={save} aria-label={t('policies.formTitle')}>
+      {currentSession()?.user.can_set_policy && <form onSubmit={save} aria-label={t('policies.formTitle')} className="record-form policy-form">
         <h2>{t('policies.formTitle')}</h2>
         <label>{t('policies.level')} <select value={level} onChange={(e) => setLevel(e.target.value)}>
           <option value="state">{t('policies.optState')}</option><option value="district">{t('policies.optDistrict')}</option><option value="station">{t('common.policeStation')}</option></select></label>
@@ -69,15 +71,17 @@ export default function PoliciesPage() {
         </select></label>
         <label>{t('policies.colPolicy')} <select name="key" required>{policies.map((p) => <option key={p.key} value={p.key}>{p.key}</option>)}</select></label>
         <label>{t('policies.newValue')} <input name="value" type="number" required /></label>
-        <label>{t('outcome.reason')} <input name="reason" required minLength={10} /></label>
+        <label className="wide">{t('outcome.reason')} <input name="reason" required minLength={10} /></label>
         <button type="submit">{t('form.save')}</button>
       </form>}
-      <h2>{t('policies.recent')}</h2>
-      {changes.length === 0 ? <p>{t('policies.noChanges')}</p> : (
-        <ul>{changes.map((c) => (
+      <section aria-labelledby="policies-recent" className="panel policy-changes">
+      <h2 id="policies-recent">{t('policies.recent')}</h2>
+      {changes.length === 0 ? <p className="empty">{t('policies.noChanges')}</p> : (
+        <ul className="plain">{changes.map((c) => (
           <li key={c.id}>{t('policies.change', { key: c.key, value: c.value, unit: c.station_name ?? c.district ?? c.state_code, level: t.code('policies.unitKind', c.level), by: c.set_by_name, date: fmt(c.set_at), reason: c.reason })}</li>
         ))}</ul>
       )}
+      </section>
     </>
   )
 }

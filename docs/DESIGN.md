@@ -137,7 +137,7 @@ phone; 20 px between the cards of a screen.
   chooses the language before signing in, on a phone too. The demo chip sits under the card.
 - An error is the usual red message box inside the card, above the button.
 
-## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies, court calendar, district view, supervisor review, duty roster; `index.css` "station screens")
+## Station screens (front desk, a complaint, the live board, 112 events, custody clock, money holds, notice replies, court calendar, district view, supervisor review, duty roster, policies; `index.css` "station screens")
 - Front desk: the page head has "Take a complaint" at its right as the screen's one filled button (full width under the
   words on a phone); "On duty now" is a card; the open complaints are a `table.cards` straight on the ground (no card
   around the card); no open complaint is one muted, centred line in a card (`p.empty.card`).
@@ -212,6 +212,12 @@ phone; 20 px between the cards of a screen.
   grey; leave and off in `--text-2`); the take-back field and a quiet secondary "Take back" in red text at the line's
   right (36 px; its label for screen readers, the same words as its placeholder). On a phone the date over its entries,
   the field and button on one 44 px row under the entry's words.
+- Policies (`#/policies`, no board): the usual page head. "In force at your own station" is one `table.cards policies`
+  with fixed columns (Value now 8 rem, Allowed range 9 rem; a longer language wraps its heads); the rule's words in the body weight (not
+  semibold: they are sentences), the value a 17 px semibold tabular figure, the range in `--text-2`. "Make a policy
+  stricter" is a `record-form` card, three fields to a row, the reason full width, Save filled. "Recent changes" is a
+  `section.panel` with ruled lines in `--text-2`; none is the centred muted empty line. On a phone each rule is a card,
+  its words over the value and range as two sunken boxes side by side (the name small above the figure).
 
 ## Boards and screens
 
