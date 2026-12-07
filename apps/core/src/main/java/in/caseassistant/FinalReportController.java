@@ -29,11 +29,13 @@ class FinalReportController {
     /** Which law's sections a paper of the FIR cites: one registered before 1 July 2024 (India time) stays under the CrPC. */
     static final String LAW = "case when ist_date(f.registered_at) < date '2024-07-01' then 'crpc' else 'bnss' end as law";
     static final String APPROVE = "chargesheet.approve";
-    /** The chargesheet in force at :until (null = now): a correction recorded after it, and the replacing of one, are left out (BNSS 193(9)). A first one filed later is still read. */
-    private static final String CHARGESHEET_AS_OF = """
-            (cast(:until as timestamptz) is null or c.supersedes is null or c.recorded_at <= cast(:until as timestamptz))
-            and not exists (select 1 from chargesheet n where n.supersedes = c.id
-                            and (cast(:until as timestamptz) is null or n.recorded_at <= cast(:until as timestamptz)))""";
+    /**
+     * The chargesheets in force at :until (null = now). One recorded after it, supplementary or a correction, is left out
+     * (BNSS 193(9)). When none was on record then, the first filing is still read, and nothing recorded after that.
+     */
+    private static final String CUT = "greatest(cast(:until as timestamptz), (select min(x.recorded_at) from chargesheet x where x.fir_id = c.fir_id))";
+    private static final String CHARGESHEET_AS_OF = "(cast(:until as timestamptz) is null or c.recorded_at <= " + CUT + ")\n"
+            + "and not exists (select 1 from chargesheet n where n.supersedes = c.id and (cast(:until as timestamptz) is null or n.recorded_at <= " + CUT + "))\n";
 
     record Words(@NotBlank @Pattern(regexp = "[a-z]{2,3}") String language, @Size(max = 40000) String facts, @Size(max = 40000) String evidence,
                  UUID aiRequestId) {}

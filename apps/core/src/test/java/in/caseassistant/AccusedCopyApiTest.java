@@ -761,6 +761,36 @@ class AccusedCopyApiTest {
         assertThat(copy.get("head").get("court").asText()).isEqualTo("Fictional First Court");
     }
 
+    @Test
+    void aSupplementaryChargesheetRecordedAfterTheSignatureStaysOutOfTheCopy() throws Exception {   // reviewer 8 Dec 2026: a supplementary one is a new chargesheet, not a correction
+        UUID second = person(fir, "accused", "A2", "Fictional Accused Two", false);
+        original("Court One", "CS-1", accused);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        original("Court Two", "CS-2", second);
+        var copy = read("/copies/" + accused, io).get("report");
+        assertThat(sentUp(copy, "A2")).isFalse();
+        assertThat(copy.get("head").get("court").asText()).isEqualTo("Court One");
+        assertThat(sentUp(read("/print", io), "A2")).isTrue();
+    }
+
+    @Test
+    void whenTheReportIsSignedBeforeFilingOnlyTheFirstFilingIsReadNotALaterSupplementaryOne() throws Exception {   // reviewer 8 Dec 2026
+        UUID second = person(fir, "accused", "A2", "Fictional Accused Two", false);
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        original("Court One", "CS-1", accused);
+        original("Court Two", "CS-2", second);
+        var copy = read("/copies/" + accused, io).get("report");
+        assertThat(sentUp(copy, "A1")).isTrue();
+        assertThat(sentUp(copy, "A2")).isFalse();
+        assertThat(copy.get("head").get("court").asText()).isEqualTo("Court One");
+    }
+
+    private void original(String court, String reportNo, UUID named) {
+        UUID cs = db.sql("insert into chargesheet (fir_id, filed_on, court, report_no, recorded_by, recorded_at) values (?, '2026-10-10', ?, ?, ?, clock_timestamp()) returning id")
+                .params(fir, court, reportNo, ioId).query(UUID.class).single();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(cs, named).update();
+    }
+
     private static boolean sentUp(JsonNode paper, String label) {
         for (JsonNode p : paper.get("people")) if (label.equals(p.path("label").asText())) return p.get("sent_up").asBoolean();
         throw new AssertionError("no person " + label);
