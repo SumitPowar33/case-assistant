@@ -2,6 +2,17 @@
 
 Working branch: `setup/seed` (open a PR to `master` when ready: https://github.com/SumitPowar33/case-assistant/pull/new/setup/seed)
 
+## Tonight 7 Dec 2026 (night of 7 to 8 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
+
+### Builder (session 168, Monday, started 21:05 IST)
+Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed; `add_repo` is not offered here, the clone was there and `git fetch` worked. Baseline on the branch (760c81c): see the test summary below. No weekly review (next on Saturday).
+
+**Item:** the reviewer's points 1 and 2 for tonight's builder (session 167): the copy's `sent_up` read as at the signing, and the shared check that refuses a value of only invisible spaces.
+
+**Acceptance criteria**
+1. An accused's copy reads "sent up" and the court's name by the chargesheet in force at the signing: a supplementary chargesheet recorded after the signing (one that supersedes another) does not change the copy's people list or court; a first chargesheet recorded later is still read as before; the court's own paper shows the case as it stands.
+2. A text of only no-break, wide, zero-width or other invisible spaces is refused wherever a field is `@NotBlank` and wherever a hand check uses `isBlank()` on a required text; the two accused-copy tests keep their own messages (the controller's checks run first).
+
 ## Tonight 6 Dec 2026 (night of 6 to 7 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 165, Sunday, started 21:05 IST)
