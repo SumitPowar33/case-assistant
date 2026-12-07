@@ -26,9 +26,12 @@ class VisibleTextConfig {
         };
     }
 
+    /** Draw nothing, yet are letters, symbols or marks: Hangul fillers, Hangul choseong/jungseong fillers, blank Braille cell, Khmer inherent vowels, combining grapheme joiner. */
+    private static final java.util.Set<Integer> FILLERS = java.util.Set.of(0x3164, 0x115F, 0x1160, 0xFFA0, 0x2800, 0x17B4, 0x17B5, 0x034F, 0x180B, 0x180C, 0x180D);
+
     static boolean hasVisible(CharSequence text) {
         return text.codePoints().anyMatch(c -> !Character.isWhitespace(c) && !Character.isSpaceChar(c)
-                && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT);
+                && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT && !FILLERS.contains(c));
     }
 
     public static class Visible implements ConstraintValidator<NotBlank, CharSequence> {

@@ -726,6 +726,31 @@ class AccusedCopyApiTest {
     }
 
     @Test
+    void aChainOfCorrectionsIsReadAtTheSignatureNewestBeforeItWinsAndALaterOneStaysOut() throws Exception {   // breaker 8 Dec 2026: c1, c2 before the signing, c3 after
+        UUID second = person(fir, "accused", "A2", "Fictional Accused Two", false);
+        UUID c1 = db.sql("insert into chargesheet (fir_id, filed_on, court, report_no, recorded_by) values (?, '2026-10-10', 'Court One', 'CS-1', ?) returning id")
+                .params(fir, ioId).query(UUID.class).single();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(c1, accused).update();
+        UUID c2 = db.sql("""
+                insert into chargesheet (fir_id, filed_on, court, report_no, recorded_by, supersedes, correction_reason, recorded_at)
+                values (?, '2026-10-12', 'Court Two', 'CS-1A', ?, ?, 'Fictional reason for the correction.', clock_timestamp()) returning id""").params(fir, ioId, c1).query(UUID.class).single();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(c2, accused).update();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(c2, second).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        UUID c3 = db.sql("""
+                insert into chargesheet (fir_id, filed_on, court, report_no, recorded_by, supersedes, correction_reason, recorded_at)
+                values (?, '2026-10-20', 'Court Three', 'CS-1B', ?, ?, 'Fictional second reason.', clock_timestamp()) returning id""").params(fir, ioId, c2).query(UUID.class).single();
+        db.sql("insert into chargesheet_accused (chargesheet_id, person_id) values (?,?)").params(c3, accused).update();
+        var copy = read("/copies/" + accused, io).get("report");
+        assertThat(sentUp(copy, "A1")).isTrue();
+        assertThat(sentUp(copy, "A2")).isTrue();     // c2 names both; c1 alone would not
+        assertThat(copy.get("head").get("court").asText()).isEqualTo("Court Two");
+        var now = read("/print", io);
+        assertThat(sentUp(now, "A2")).isFalse();     // c3, the one in force now, names A1 only
+        assertThat(now.get("head").get("court").asText()).isEqualTo("Court Three");
+    }
+
+    @Test
     void aFirstChargesheetFiledAfterTheSignatureIsStillReadAsBefore() throws Exception {   // builder 7 Dec 2026: the usual order, report signed then filed
         sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
         UUID cs = db.sql("insert into chargesheet (fir_id, filed_on, court, report_no, recorded_by) values (?, '2026-10-10', 'Fictional First Court', 'CS-1', ?) returning id")

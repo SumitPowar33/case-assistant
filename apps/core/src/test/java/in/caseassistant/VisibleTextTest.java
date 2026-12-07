@@ -11,6 +11,14 @@ class VisibleTextTest {
             assertThat(VisibleTextConfig.hasVisible(nothing)).as("[" + nothing + "]").isFalse();
     }
 
+    /** Fillers that draw nothing but are letters, symbols or marks, not white space or format characters: the Hangul fillers, the blank Braille cell, the Khmer inherent vowels, the combining grapheme joiner, the Mongolian vowel separator. */
+    @Test
+    void fillersThatDrawNothingAreNoText() {
+        for (String nothing : new String[] {"\u3164", "\u115F\u1160", "\uFFA0", "\u2800", "\u17B4\u17B5", "\u034F", "\u180E", " \u3164\u2800 ", "\u200B\u3164\u034F", "\uDB40\uDC20"})
+            assertThat(VisibleTextConfig.hasVisible(nothing)).as("[" + nothing + "]").isFalse();
+        assertThat(VisibleTextConfig.hasVisible("\u3164A\u2800")).isTrue();
+    }
+
     @Test
     void ordinaryTextInAnyScriptIsKeptWithItsInnerSpacesAndJoiners() {
         for (String text : new String[] {"Fictional Lab", "x", " Fictional Lab ", "क्ष‍त्र", "माझे नाव", "😀", "​0​"})

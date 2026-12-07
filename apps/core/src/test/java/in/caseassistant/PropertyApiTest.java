@@ -122,6 +122,21 @@ class PropertyApiTest {
         assertThat(dueCount(otherIo)).isEqualTo(1);
     }
 
+    @Test
+    void aProtectedCasesCourtDateShowsToTheFrontDeskButItsDescriptionStaysWithheld() throws Exception {   // breaker: the date is not identifying, the words are
+        db.sql("insert into fir_section (fir_id, act, section) values (?, 'BNS', '64(1)')").param(fir).update();
+        db.sql("insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo) values (?, 'E-02', 'Fictional clothes of the victim', 'physical', '2026-10-02T10:00Z', 'SM-2')").param(fir).update();
+        courtDate(fir, 3);
+        String body = mvc.perform(get("/api/property").header("Authorization", desk)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body).doesNotContain("victim");
+        var item = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).get("items").get(0);
+        assertThat(item.get("description").isNull()).isTrue();
+        assertThat(item.get("court_date").asText()).isEqualTo(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).plusDays(3).toString());
+        // a station-less outsider with no role on the case reads nothing at all
+        String stranger = TestAuth.bearer(tokens, user(otherStation, "io"));
+        assertThat(new com.fasterxml.jackson.databind.ObjectMapper().readTree(mvc.perform(get("/api/property").header("Authorization", stranger)).andReturn().getResponse().getContentAsString()).get("items")).isEmpty();
+    }
+
     private java.util.Map<String, String> dueDates(String who) throws Exception {
         var out = new java.util.TreeMap<String, String>();
         for (var item : new com.fasterxml.jackson.databind.ObjectMapper().readTree(mvc.perform(get("/api/property").header("Authorization", who)).andExpect(status().isOk())

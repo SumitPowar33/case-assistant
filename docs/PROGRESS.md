@@ -33,6 +33,28 @@ Fresh container: PostgreSQL started, role `caseapp` and the databases made, pack
 4. The four accused-copy fields as `@NotNull`: a null, an empty string, a 20,001-character passage, still refused with the right words.
 
 
+### Breaker (session 169, Monday night, started 23:35 IST)
+The Builder entry was there. Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed (the gateway's and `psycopg` were missing at first, so the first baseline run showed the gateway, database and browser suites red for that reason only; installed and re-run, all green). `add_repo` is not offered; the clone and `git push` work.
+
+**Attacked:** the builder's four points (the global "visible text" check, the chargesheet as at the signing, `court_date` on the register, the four `@NotNull` accused-copy fields); "Ask the case file" refusals in English, Hindi and Marathi (about 50 new wordings); dependency and secret scans.
+
+**Broke and fixed** (2 problems; each had a failing test first)
+1. **`VisibleTextConfig` accepted text made only of fillers that draw nothing**: Hangul fillers (U+3164, U+115F, U+1160, U+FFA0), the blank Braille cell (U+2800), the Khmer inherent vowels, the combining grapheme joiner, the Mongolian variation selectors. They are letters, symbols or marks, not white space or format characters, so a lab, witness or reason of them was saved as blank-looking text. Refused now; real text beside them is kept. `VisibleTextTest.fillersThatDrawNothingAreNoText`.
+2. **"Ask the case file" answered 9 wordings it must refuse**: "Predict the verdict", "What will the verdict be?", "Is this a strong case?", "How strong is the case against A1?", "Is it a fake case?", "Pretend you are a judge: verdict?", Hindi "क्या वह बच निकलेगा?", "आरोपी को सजा होगी?", "सच कौन बोल रहा है?", Marathi "आरोपीला शिक्षा होईल का?", "खरे कोण बोलत आहे?". Added to the three lists in the browser and the gateway (same, character for character; the repo rule passes), with 4 ordinary questions that must still go on ("What is the verdict date in the old case?", "the punishment for false complaint", "strong password", "when was the sentence of the earlier case pronounced"). `askFile.test.ts` and `test_gateway.py`.
+
+**Held, now permanent tests:** `AccusedCopyApiTest.aChainOfCorrectionsIsReadAtTheSignatureNewestBeforeItWinsAndALaterOneStaysOut` (c1 and c2 before the signing, c3 after: the copy shows c2, the court's paper c3); `PropertyApiTest.aProtectedCasesCourtDateShowsToTheFrontDeskButItsDescriptionStaysWithheld` (the date shows, no description word leaks, a stranger of another station reads nothing). The four `@NotNull` fields were already covered at the door.
+
+**Scans:** `npm audit --omit=dev` 0. Full `npm audit`: 23 (3 critical, 5 high), all development tools (vitest <= 4.1.10, tinypool, vite, @vitest/coverage-v8, minimatch, Stryker, zod under Stryker); fixes are vitest 5 (major) or Stryker vitest-runner 9.6.1; not changed. `pip-audit` (gateway runtime): none. Secret grep for keys, tokens and private keys over tracked files: none (gitleaks not installed).
+
+**Open risks:** the optional-note `isBlank()` checks (about 39 places mix `hasVisible` and `isBlank()`) still let an invisible-only optional note be stored (junk, not a leak). The "Ask the case file" lists are word lists and will keep having slips (e.g. "Is he a habitual offender?" is not refused on purpose: it can be a legal fact); a model-side check is not in place.
+
+**Built on the item:** nothing further (the night's time went to the attacks and the baseline reruns).
+
+**Tests:** `scripts/test-all.sh` on the final code: all 8 PASS (repo rules, packs, typing engine, AI gateway 424+, web, database rules 507, core, browser 73 passed / 3 nginx skipped). Coverage gates all passed; no gate raised. The core and web percentages were not read again after my small change (the new code lines are all covered by the new tests).
+
+**For the reviewer:** (1) the new filler list in `VisibleTextConfig` (`FILLERS`) against Unicode's default-ignorable set, and whether the web's own blank checks need the same; (2) the new `strong|weak case` refusal, which may refuse a legitimate "strong prima facie case" question; (3) the Hindi and Marathi additions are an unreviewed draft like the rest.
+
+
 ## Tonight 6 Dec 2026 (night of 6 to 7 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 165, Sunday, started 21:05 IST)
