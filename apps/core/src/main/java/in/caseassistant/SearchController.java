@@ -57,14 +57,18 @@ class SearchController {
     private final JdbcClient db;
     private final CaseTeam team;
 
-    SearchController(JdbcClient db, CaseTeam team) {
+    private final ProtectedReads reads;
+
+    SearchController(JdbcClient db, CaseTeam team, ProtectedReads reads) {
         this.db = db;
         this.team = team;
+        this.reads = reads;
     }
 
     @GetMapping
     List<Map<String, Object>> list(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId) {
-        team.requireTeam(CaseTeam.user(jwt), firId);
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
         var out = new ArrayList<Map<String, Object>>();
         for (var s : db.sql("""
                 select s.id, s.place, s.grounds, s.started_at, s.ended_at, s.no_witness_reason, s.frozen_at, u.full_name as recorded_by_name,
@@ -78,6 +82,8 @@ class SearchController {
             row.put("items", db.sql("select id, label, description, kind, seal_no from evidence_item where search_id = ? order by label").param(id).query().listOfRows());
             out.add(row);
         }
+        // a witness, the place or the grounds may name the victim of a protected case
+        if (!out.isEmpty() && team.identityProtected(firId)) reads.fir(me, firId, "search");
         return out;
     }
 

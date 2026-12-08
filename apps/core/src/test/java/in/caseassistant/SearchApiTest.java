@@ -86,6 +86,26 @@ class SearchApiTest {
     }
 
     @Test
+    void aReadOfAProtectedCasesMemoIsLoggedSinceAWitnessOrThePlaceMayBeTheVictims() throws Exception {
+        String logged = "select count(*) from protected_read where fir_id = ? and what = 'search'";
+        save(good());
+        mvc.perform(get("/api/firs/" + fir + "/searches").header("Authorization", io)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();   // an ordinary case: nothing to log
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        mvc.perform(get("/api/firs/" + fir + "/searches").header("Authorization", otherIo)).andExpect(status().isNotFound());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();
+        mvc.perform(get("/api/firs/" + fir + "/searches").header("Authorization", io)).andExpect(jsonPath("$[0].witnesses[0].name").value("Fictional Neighbour"));
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void aProtectedCaseWithNoMemoLogsNothing() throws Exception {
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        mvc.perform(get("/api/firs/" + fir + "/searches").header("Authorization", io)).andExpect(jsonPath("$.length()").value(0));
+        assertThat(db.sql("select count(*) from protected_read where fir_id = ?").param(fir).query(Long.class).single()).isZero();
+    }
+
+    @Test
     void aMemoIsFrozenWithItsWitnessesRecordingAndItemsAndTheItemsJoinTheEvidence() throws Exception {
         UUID id = save(good());
         mvc.perform(get("/api/firs/" + fir + "/searches").header("Authorization", io)).andExpect(status().isOk())

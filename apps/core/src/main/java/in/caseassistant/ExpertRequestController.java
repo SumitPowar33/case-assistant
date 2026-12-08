@@ -46,7 +46,10 @@ class ExpertRequestController {
     private final JdbcClient db;
     private final CaseTeam team;
 
-    ExpertRequestController(JdbcClient db, CaseTeam team) {
+    private final ProtectedReads reads;
+
+    ExpertRequestController(JdbcClient db, CaseTeam team, ProtectedReads reads) {
+        this.reads = reads;
         this.db = db;
         this.team = team;
     }
@@ -65,6 +68,7 @@ class ExpertRequestController {
                          and not exists (select 1 from custody_event c where c.item_id = e.id and ist_date(c.at) >= r.sent_on
                                          and (c.place = 'lab' or (r.kind = 'medical' and c.place = 'other'))) as sample_not_logged,
                        effective_policy_days(fir.station_id, 'expert_reminder_days', 30) as reminder_days,
+                       identity_protected_case(fir.id) as protected_case,
                        identity_protected_case(fir.id) and not (""" + team.includesSql("fir.id") + """
                        ) as withheld
                 from expert_request r
@@ -86,9 +90,12 @@ class ExpertRequestController {
             r.put("item_status", r.get("evidence_label") == null ? null : PropertyController.status(place, handed));
             if (Boolean.TRUE.equals(r.get("sample_not_logged"))) counts.merge("sample_not_logged", 1, Integer::sum);
             // the subject and note of a protected case can name the victim (BNS 72): the station's readers outside the case team do not see them
+            boolean protectedCase = (Boolean) r.remove("protected_case");
             if (Boolean.TRUE.equals(r.get("withheld"))) {
                 r.put("subject", null);
                 r.put("note", null);
+            } else if (protectedCase) {
+                reads.fir(me, (UUID) r.get("fir_id"), "lab");
             }
             boolean done = "report_received".equals(r.get("status"));
             LocalDate sent = ((java.sql.Date) r.get("sent_on")).toLocalDate();
@@ -105,9 +112,12 @@ class ExpertRequestController {
 
     @GetMapping("/api/firs/{firId}/expert-requests/{id}/steps")
     List<Map<String, Object>> steps(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID id) {
-        team.requireTeam(CaseTeam.user(jwt), firId);
-        return db.sql("select id, status, on_date, note, recorded_at from expert_request_step where request_id = ? and fir_id = ? order by recorded_at, id")
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
+        var steps = db.sql("select id, status, on_date, note, recorded_at from expert_request_step where request_id = ? and fir_id = ? order by recorded_at, id")
                 .params(id, firId).query().listOfRows();
+        if (steps.stream().anyMatch(x -> x.get("note") != null) && team.identityProtected(firId)) reads.fir(me, firId, "lab");
+        return steps;
     }
 
     @PostMapping("/api/firs/{firId}/expert-requests")

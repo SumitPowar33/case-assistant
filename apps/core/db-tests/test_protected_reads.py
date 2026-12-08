@@ -30,23 +30,23 @@ def test_the_read_stays_when_the_fir_it_names_is_removed(db):
     assert one(db, "SELECT fir_id, fir_ref FROM protected_read") == (fir, "2026/214")
 
 
-def test_what_was_read_is_one_of_the_four_and_names_its_record(db):
+def test_what_was_read_is_a_listed_kind_and_names_its_record(db):
     st, io, fir = seed_case(db, sexual=True)
     c = one(db, """INSERT INTO complaint(station_id,received_at,mode,informant_name,kind,text_original,text_language,recorded_by)
                    VALUES (%s,now(),'written','Demo Informant','sexual_offence','Demo words','en',%s) RETURNING id""", st, io)[0]
     with pytest.raises(psycopg.errors.CheckViolation):
-        _read(db, st, io, fir, what="search")
+        _read(db, st, io, fir, what="browsing")
     with pytest.raises(psycopg.errors.CheckViolation):   # neither an FIR nor a complaint
         _read(db, st, io, None)
     with pytest.raises(psycopg.errors.CheckViolation):   # a complaint read names its complaint
         _read(db, st, io, fir, what="complaint")
     with pytest.raises(psycopg.errors.CheckViolation):   # an FIR read is not a complaint read
         _read(db, st, io, fir, what="people", complaint=c)
-    for what in ("people", "fir_text"):
+    for what in ("people", "fir_text", "diary", "statements", "court", "search", "lab"):
         _read(db, st, io, fir, what=what)
     for what in ("complaint", "complaint_list"):
         _read(db, st, io, None, what=what, complaint=c)
-    assert one(db, "SELECT count(*) FROM protected_read")[0] == 4
+    assert one(db, "SELECT count(*) FROM protected_read")[0] == 9
 
 
 def test_a_read_needs_a_reader_and_a_station(db):

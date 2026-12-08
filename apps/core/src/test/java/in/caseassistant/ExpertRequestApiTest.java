@@ -82,6 +82,27 @@ class ExpertRequestApiTest {
     }
 
     @Test
+    void aProtectedCasesSubjectAndNotesAreLoggedWhenShownSinceTheyMayNameTheVictim() throws Exception {
+        String logged = "select count(*) from protected_read where fir_id = ? and what = 'lab'";
+        UUID r = send(io, fir, "medical", 3);
+        mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(status().isOk());
+        mvc.perform(get("/api/firs/" + fir + "/expert-requests/" + r + "/steps").header("Authorization", io)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();   // an ordinary case: nothing to log
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        mvc.perform(get("/api/expert-requests").header("Authorization", desk)).andExpect(jsonPath("$.requests[0].withheld").value(true));
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();   // nothing was shown
+        mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[0].subject").value("Phone extraction, fictional"));
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isEqualTo(1);
+        // a reader of the steps alone is logged once a step carries a note; bare steps name nobody
+        String steps = "/api/firs/" + fir + "/expert-requests/" + r + "/steps";
+        mvc.perform(get(steps).header("Authorization", sho)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isEqualTo(1);
+        step(io, fir, r, "at_lab", ago(1), "Fictional note naming a person").andExpect(status().isCreated());
+        mvc.perform(get(steps).header("Authorization", sho)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isEqualTo(2);
+    }
+
+    @Test
     void aRequestStartsAsSentAndFollowsItsNewestStep() throws Exception {
         UUID r = send(io, fir, "forensic", 5);
         mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(status().isOk())
