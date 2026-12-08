@@ -61,6 +61,50 @@ The Builder entry was there. Fresh container: PostgreSQL started, role and datab
 **For the reviewer:** (1) whether a bare court name or case number on a protected case should also be logged (taken: no); (2) the new refusal patterns for over-refusing; (3) the unchecked case parts above for missing protected-read logging.
 
 
+### Reviewer (session 173, Wednesday, started 02:05 IST)
+The Builder and Breaker entries were there. Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed; `add_repo` is not offered, the clone, `git fetch` and `git push` work. Baseline on the breaker's head (e92242a), run in a separate clean copy: all 8 suites PASS.
+
+**Reviewed:** the night's diff (0431f0e..e92242a), starting with the breaker's three points.
+
+**Fixed** (2, each test seen failing first; e4b1d8a, V85)
+1. **A protected case's search and seizure memos were read without a log line**, though they hold witnesses' names and addresses and the place searched (breaker's point 3). `SearchApiTest` (2 new).
+2. **The same for lab and medical requests**: the typed subject and notes, in the register and in a request's steps, may name the victim. Logged when shown; readers who get them withheld, and steps with no note, add no line. `ExpertRequestApiTest` (1 new).
+
+New texts `reads.what.search` and `reads.what.lab` in 11 catalogs (the 10 other languages are drafts). One database test used `search` as its example of an unknown kind; it now uses another word and also checks that every listed kind is accepted.
+
+**Looked at, left as is**
+- A bare court name or case number is not logged (breaker's point 1): agreed.
+- New refusal patterns (breaker's point 2): "did A1 give a false ..." and "आरोपी सुटेल" also refuse some factual questions. They err on the refusing side; not loosened.
+- Notices (the bank or company asked, the items) and the money trail (accounts; accused by masked label): no field meant for a victim's name found in the notices list or money trail query; a notice's saved reply text was not checked.
+- Court dates on the Dashboard and Deadlines part, `VisibleTextConfig.optional`, V84, the 2 new Hindi and Marathi texts: no fault found.
+
+**Tests:** `scripts/test-all.sh` on the final code: 7 PASS, database rules FAIL on the one test above; after changing that test file only, the database suite was run again: 507 / 507.
+- PASS: repo rules, packs, typing engine, AI gateway, web, database rules (rerun), core, browser.
+- Counts: repo rules + packs 84 / 84, typing engine 77 / 77, gateway 467 / 467, web 1220 / 1221 (1 runs only with a real model), database rules 507 / 507, core 636 / 636, browser 74 / 77 (3 skipped: no nginx here).
+- Core 99.29% lines / 98.53% branches (gates 98 / 96). Web 99.98% statements / 98.24% branches / 99.49% functions (gates 99 / 96 / 97). Gateway 99.9% (gate 98). No gate raised (nothing rose 2 points).
+
+**Blocked:** nothing new (13i's other left-overs need the ICJS feed or an AI brief).
+
+**Skipped:** mutation runs; screenshots; the notice reply text check above.
+
+**Decisions taken for Sumit:** 100 below.
+
+**For tomorrow's builder**
+1. A notice's saved reply text on a protected case: does reading it need a log line?
+2. The Dashboard's court-date and summons lines have no limit; a district officer may get a very long list (show the nearest few and a link).
+3. Left from earlier nights: the other 13 changes of `case_deadline` in `scripts/mutate_legal_sql.py`; a field edited while a save is on its way; vitest 5 or a newer Stryker (development only); screenshots of the Admin and call-record side panels.
+4. Then the next unblocked item 13 left-over under Next, saying which and why.
+
+**Questions for Sumit** (session 173): none new. Still open, most important first: what to build next now that your 16 Nov list has only blocked parts (session 161's 4); may the checked English translation go into the accused's copy (156); should a lab report not yet received hold back the final report (162's 1).
+
+### Tonight in short (8 to 9 Dec: sessions 171, 172 and 173)
+- Session 171 (21:05, builder): the next court date of each case is on the Dashboard and the case's Deadlines part; optional notes of only invisible characters are no longer kept.
+- Session 172 (23:35, breaker): 3 fixes: a protected case's court record was read with no log line; a case's court date vanished past a list of 500; "Ask the case file" answered 19 wordings it must refuse.
+- Session 173 (02:05, reviewer): 2 fixes: reads of a protected case's search memos and lab requests are now logged.
+- Tests: all 8 suites pass (database rules after a rerun); coverage level (core up 0.01 / 0.08, web branches -0.01, within rounding); no gate raised.
+- UI design pull requests waiting for Sumit's merge: #8 to #17. #8 and #17 merge cleanly; #9 to #16 conflict with the working branch. `ui/design-20261206` has no pull request, and no `ui/design-20261208` branch was there.
+
+
 ## Tonight 7 Dec 2026 (night of 7 to 8 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 168, Monday, started 21:05 IST)
@@ -876,6 +920,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 | 5 to 6 Dec | 84 / 84 | 77 / 77 | 356 / 356 | 1095 / 1096 (1 runs only with a real model) | 503 / 503 | 606 / 606 | 69 / 72 (3 skipped: no nginx here) | 99.28 / 98.45 | 99.98 / 98.25 | 99.91 | weekly review; 13h forensic and medical reports in the readiness check, unit reminder policy, SHO told | 6 recent (sessions 150: 2, 151: 1, 153: 1, 156: 1, 157: 1) + 3 new (162: 2, 163: 1) = 9 |
 | 6 to 7 Dec | 84 / 84 | 77 / 77 | 424 / 424 | 1172 / 1173 (1 runs only with a real model) | 507 / 507 | 618 / 618 | 72 / 75 (3 skipped: no nginx here) | 99.28 / 98.46 | 99.99 / 98.26 | 99.91 | 13h's reminder letter and sample mark, V83 entry times for the copy; 13i's summons due (Court tracker and Dashboard) | 9 (162: 2, 150: 2, 151: 1, 153: 1, 156: 1, 157: 1, 167: 1; 163's 1 answered by default) |
 | 7 to 8 Dec | 84 / 84 | 77 / 77 | 440 / 440 | 1189 / 1190 (1 runs only with a real model) | 507 / 507 | 628 / 628 | 73 / 76 (3 skipped: no nginx here) | 99.28 / 98.45 | 99.98 / 98.25 | 99.9 | accused's copy reads the chargesheet as at the signing; required texts need a visible character; 13g court date on the property register | 9 (none new, none answered) |
+| 8 to 9 Dec | 84 / 84 | 77 / 77 | 467 / 467 | 1220 / 1221 (1 runs only with a real model) | 507 / 507 | 636 / 636 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.53 | 99.98 / 98.24 | 99.9 | 13i court date on the Dashboard and Deadlines part; optional notes need a visible character; protected reads of court, search and lab records logged | 9 (none new, none answered) |
+
+8 to 9 Dec against the night before: no real drop (core line +0.01 and branch +0.08; web statements equal and branch -0.01, within rounding; gateway equal). Every suite has as many tests or more (gateway +27, web +31, core +8, browser +1). Open questions equal at 9.
 
 7 to 8 Dec against the night before: **a very small coverage drop, within rounding** (core line equal and branch -0.01, web statements -0.01 and branch -0.01, gateway equal), all far above the gates. Every suite has as many tests or more (gateway +16, web +17, core +10, browser +1). Open questions equal at 9.
 
@@ -1007,6 +1054,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 97. **An item "due in court" when its case has a court date within 7 days** (session 168, item 13g): the property register marks an item not yet at the court and not returned to its owner (an item at a lab, or with no hand-over written, too), shows the date and counts them at the top. The 7 days are fixed, as the summons rule of decision 94; a unit setting is one pack line and one lookup if a state asks. Reverse it by saying so.
 98. **Which chargesheet an accused's copy reads** (session 170): the ones on record when the report was signed; a supplementary chargesheet or a correction recorded later is left out. When none was on record yet (signed first, filed after), the first filing is read and nothing recorded after it, so a correction of that first filing (a mistyped court name) does not reach the copy either; the court's paper shows it.
 99. **A court date is shown beside the deadlines, not made one** (session 171, item 13i): the Dashboard names a court date within 7 days under "Needs your attention" (not again where a summons or duty line already names it) and lists coming ones among "Coming deadlines", marked "Court date"; the case's Deadlines part shows the next one. It is not a row of `case_deadline`, so the "Deadlines in 7 days" count, the Supervisor review, the district view and the live board count legal limits only. Reverse it by saying court dates should count as deadlines.
+100. **Reading a protected case's search memos and lab or medical requests is logged** (session 173, V85), as the court record is since session 172: their typed text may name the victim. It only adds lines to the Protected reads list. Reverse: remove the two `reads.fir` calls in `SearchController` and `ExpertRequestController`.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
