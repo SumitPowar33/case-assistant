@@ -187,7 +187,7 @@ class DutyRosterController {
         lockOfficers(give.officer, take.officer);
         if (db.sql("select exists (select 1 from duty_swap_decision where swap_id = ?)").param(id).query(Boolean.class).single())
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This request has already been decided.");
-        String note = d.note == null || d.note.isBlank() ? null : d.note.trim();
+        String note = VisibleTextConfig.optional(d.note);
         if (!d.approve && (note == null || note.length() < 10))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Say why the swap is refused (at least 10 characters).");
         if (d.approve) requirePossible(duty(give.id).orElseThrow(), duty(take.id).orElseThrow());   // read again, now that both officers are locked
@@ -273,7 +273,7 @@ class DutyRosterController {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "The officer already has an entry that day" + (sameShift ? " for this shift." : "; take it back first."));
         }
         UUID id = db.sql("insert into duty_assignment (station_id, officer_id, on_date, kind, shift, post, note, recorded_by) values (?,?,?,?,?,?,?,?) returning id")
-                .params(e.stationId, e.officerId, on, e.kind, e.shift, e.post, e.note == null || e.note.isBlank() ? null : e.note.trim(), me)
+                .params(e.stationId, e.officerId, on, e.kind, e.shift, e.post, VisibleTextConfig.optional(e.note), me)
                 .query(UUID.class).single();
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", id));
     }

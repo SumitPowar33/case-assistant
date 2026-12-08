@@ -149,7 +149,7 @@ class ExpertRequestController {
         if ("reminder_sent".equals(s.status) && db.sql("select count(*) from expert_request_step where request_id = ? and status = 'reminder_sent' and on_date = ?")
                 .params(id, on).query(Long.class).single() > 0)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A reminder is already recorded for this request on that day.");
-        String note = s.note == null || s.note.isBlank() ? null : s.note.trim();
+        String note = VisibleTextConfig.optional(s.note);
         UUID stepId = db.sql("insert into expert_request_step (request_id, fir_id, status, on_date, note, recorded_by) values (?, ?, ?, ?, ?, ?) returning id")
                 .params(id, firId, s.status, on, note, me).query(UUID.class).single();
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", stepId));

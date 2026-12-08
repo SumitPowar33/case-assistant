@@ -525,7 +525,7 @@ class RecordsController {
         try {
             return created(db.sql("""
                     insert into closure_decision (closure_id, decision, decided_on, note, recorded_by) values (?,?,?,?,?) returning id""")
-                    .params(closure, d.decision, d.decidedOn, d.note == null || d.note.isBlank() ? null : d.note.trim(), me)
+                    .params(closure, d.decision, d.decidedOn, VisibleTextConfig.optional(d.note), me)
                     .query(UUID.class).single());
         } catch (DataIntegrityViolationException e) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.CONFLICT, "A decision is already recorded for this closure report.");
@@ -642,7 +642,7 @@ class RecordsController {
             throw badRequest("The reply cannot have been received before the notice was issued.");
         String checks = r.checksJson == null ? "[]" : r.checksJson;
         requireChecks(checks);
-        String text = r.replyText == null || r.replyText.isBlank() ? null : r.replyText.strip();
+        String text = VisibleTextConfig.optional(r.replyText) == null ? null : r.replyText.strip();
         db.sql("insert into notice_reply (notice_id, received_at, channel, checks, reply_text) values (?,?,?,?::jsonb,?)")
                 .params(noticeId, r.receivedAt, r.channel, checks, text).update();
         boolean allPresent = db.sql("""

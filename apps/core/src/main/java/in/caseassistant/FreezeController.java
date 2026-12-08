@@ -80,7 +80,7 @@ class FreezeController {
             throw bad("The date must be between the day the notice was issued (" + issued + ") and today.");
         var done = db.sql("select kind from freeze_step where notice_id = ?").param(noticeId).query(String.class).list();
         if (done.contains(in.kind)) throw bad(in.kind.equals("reported") ? "The report to the Magistrate is already recorded." : "The release is already recorded.");
-        String reason = in.reason == null || in.reason.isBlank() ? null : in.reason.trim();
+        String reason = VisibleTextConfig.optional(in.reason);
         if (in.kind.equals("released")) {
             if (!done.contains("reported")) throw bad("Record the report to the Magistrate before the release.");
             if (reason == null || reason.length() < 10) throw bad("Give the reason for the release (at least 10 characters).");

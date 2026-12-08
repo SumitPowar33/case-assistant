@@ -340,6 +340,6 @@ class ComplaintController {
     }
 
     private static String blank(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
+        return VisibleTextConfig.optional(s);
     }
 }

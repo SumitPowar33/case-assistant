@@ -98,7 +98,7 @@ class PackChangeController {
         if (own != null && !own.equals(c.state)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You propose changes to the pack of your own state only.");
         if (db.sql("select count(*) from state_pack where code = ?").param(c.state).query(Long.class).single() == 0)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No pack for this state.");
-        String tested = c.testedNote == null || c.testedNote.isBlank() ? null : c.testedNote.trim();
+        String tested = VisibleTextConfig.optional(c.testedNote);
         if (tested != null && tested.length() < 5) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Say in a few words how it was tested, or leave it empty.");
         UUID id = db.sql("insert into pack_change (state_code, title, body, tested_note, drafted_by) values (?,?,?,?,?) returning id")
                 .params(c.state, c.title.trim(), c.body.trim(), tested, me).query(UUID.class).single();
@@ -116,7 +116,7 @@ class PackChangeController {
         if (db.sql("select count(*) from pack_change_decision where change_id = ?").param(id).query(Long.class).single() > 0)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This change has been decided already. Propose it again to change the answer.");
         boolean approve = x.decision.equals("approve");
-        String note = x.note == null || x.note.isBlank() ? null : x.note.trim();
+        String note = VisibleTextConfig.optional(x.note);
         if (!approve && (note == null || note.length() < 10))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give the reason for sending the change back (at least 10 characters).");
         db.sql("insert into pack_change_decision (change_id, decision, note, decided_by) values (?,?,?,?)")

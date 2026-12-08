@@ -290,7 +290,7 @@ class AdminController {
         String scope = scope(me);
         if (scope != null && !scope.equals(s.stateCode))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "A state admin adds stations only in their own state.");
-        String cctns = s.cctnsCode == null || s.cctnsCode.isBlank() ? null : s.cctnsCode.trim();
+        String cctns = VisibleTextConfig.optional(s.cctnsCode);
         UUID id = db.sql("insert into police_station (state_code, district_id, name, cctns_code) values (?, district_id_of(?, ?), ?, ?) returning id")
                 .params(s.stateCode, s.stateCode, s.district, s.name.trim(), cctns).query(UUID.class).single();
         log(me, "station_created", null, id, null);

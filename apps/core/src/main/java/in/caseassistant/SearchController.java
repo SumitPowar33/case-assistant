@@ -89,7 +89,7 @@ class SearchController {
         List<Witness> witnesses = s.witnesses == null ? List.of() : s.witnesses;
         List<Recording> recordings = s.recordings == null ? List.of() : s.recordings;
         List<Item> items = s.items == null ? List.of() : s.items;
-        String reason = s.noWitnessReason == null || s.noWitnessReason.isBlank() ? null : s.noWitnessReason.trim();
+        String reason = VisibleTextConfig.optional(s.noWitnessReason);
         if (s.endedAt.isBefore(s.startedAt)) throw bad("The search cannot end before it started.");
         if (s.endedAt.isAfter(OffsetDateTime.now().plusMinutes(5))) throw bad("Write the memo once the search is over: the end cannot be in the future.");
         var received = db.sql("select information_received_at from fir where id = ?").param(firId).query(OffsetDateTime.class).single();
@@ -155,6 +155,6 @@ class SearchController {
     }
 
     private static String blank(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
+        return VisibleTextConfig.optional(text);
     }
 }

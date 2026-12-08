@@ -337,7 +337,7 @@ class FinalReportController {
         if (me.equals(d.get("submitted_by")))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You submitted this report; someone else approves it.");
         boolean approve = x.decision.equals("approve");
-        String note = x.note == null || x.note.isBlank() ? null : x.note.trim();
+        String note = VisibleTextConfig.optional(x.note);
         if (!approve && (note == null || note.length() < 10))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Give the reason for returning the report (at least 10 characters).");
         String status = approve ? "approved" : "returned";

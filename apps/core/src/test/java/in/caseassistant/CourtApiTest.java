@@ -69,6 +69,13 @@ class CourtApiTest {
     }
 
     @Test
+    void anOptionalTextOfOnlyInvisibleCharactersIsNotKept() throws Exception {
+        event(io, fir, "arguments", days(3), ",\"court\":\"\\u00A0\\u00A0\",\"caseNo\":\"\\u200B\",\"note\":\"\\u3164\\uFE0F\"").andExpect(status().isCreated());
+        var row = db.sql("select court, case_no, note from court_event where fir_id = ?").param(fir).query().singleRow();
+        assertThat(row.values()).containsOnlyNulls();
+    }
+
+    @Test
     void theNextDateIsTheEarliestComingOneAndTheListShowsTheNewestCourtAndCaseNumber() throws Exception {
         event(io, fir, "chargesheet_filed", days(-10), ",\"court\":\"Fictional Court 4\",\"caseNo\":\"CC 1/2026\"").andExpect(status().isCreated());
         event(io, fir, "prosecution_evidence", days(40), "").andExpect(status().isCreated());

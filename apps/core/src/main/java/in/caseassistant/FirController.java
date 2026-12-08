@@ -170,7 +170,7 @@ class FirController {
         team.requireSupervisor(me, id);
         var fir = db.sql("select station_id, io_id from fir where id = ? for update").param(id).query().singleRow();
         UUID from = (UUID) fir.get("io_id");
-        String reason = a.reason == null || a.reason.isBlank() ? null : a.reason.trim();
+        String reason = VisibleTextConfig.optional(a.reason);
         if (a.ioId.equals(from)) throw new ResponseStatusException(HttpStatus.CONFLICT, "This officer is already the IO.");
         if (!team.canBeIo(a.ioId, (UUID) fir.get("station_id")))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The IO must be an active IO or SHO of this police station.");

@@ -78,7 +78,7 @@ class Call112Controller {
     }
 
     private static String blank(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
+        return VisibleTextConfig.optional(s);
     }
 
     @GetMapping("/api/calls-112")

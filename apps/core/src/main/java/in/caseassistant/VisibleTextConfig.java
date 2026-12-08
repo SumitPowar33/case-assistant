@@ -38,6 +38,11 @@ class VisibleTextConfig {
                 && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT && !FILLERS.contains(c) && !variationSelector(c));
     }
 
+    /** An optional text as it is kept: trimmed, and nothing at all when it holds nothing that can be seen. */
+    static String optional(String text) {
+        return text == null || !hasVisible(text) ? null : text.trim();
+    }
+
     public static class Visible implements ConstraintValidator<NotBlank, CharSequence> {
         @Override
         public boolean isValid(CharSequence text, ConstraintValidatorContext context) {

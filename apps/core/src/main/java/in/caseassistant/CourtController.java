@@ -120,6 +120,6 @@ class CourtController {
     }
 
     private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
+        return VisibleTextConfig.optional(text);
     }
 }

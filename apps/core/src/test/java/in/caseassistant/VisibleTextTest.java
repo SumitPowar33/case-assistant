@@ -32,4 +32,11 @@ class VisibleTextTest {
         for (String text : new String[] {"Fictional Lab", "x", " Fictional Lab ", "क्ष‍त्र", "माझे नाव", "😀", "​0​"})
             assertThat(VisibleTextConfig.hasVisible(text)).isTrue();
     }
+
+    @Test
+    void anOptionalTextIsKeptTrimmedOrNotAtAll() {
+        assertThat(VisibleTextConfig.optional(null)).isNull();
+        assertThat(VisibleTextConfig.optional(" \u00A0\u200B ")).isNull();
+        assertThat(VisibleTextConfig.optional("  Fictional note  ")).isEqualTo("Fictional note");
+    }
 }
