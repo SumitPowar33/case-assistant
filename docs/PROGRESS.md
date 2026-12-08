@@ -2,6 +2,40 @@
 
 Working branch: `setup/seed` (open a PR to `master` when ready: https://github.com/SumitPowar33/case-assistant/pull/new/setup/seed)
 
+## Tonight 8 Dec 2026 (night of 8 to 9 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
+
+### Builder (session 171, Tuesday, started 21:05 IST)
+Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed; `add_repo` is not offered, the clone, `git fetch` and `git push` work. Baseline on the branch (0431f0e): all 8 suites PASS.
+
+**Item:** the reviewer's point 2 (optional notes), then, the 16 Nov list having only blocked parts, **13i's left-over "the hearing date joining the deadlines and the Dashboard"** (reviewer's point 3: it needs no outside feed, data or decision; 13i's other left-overs need the ICJS feed or an AI brief).
+
+**Acceptance criteria**
+1. An optional text with nothing that can be seen is kept as nothing; real text is kept trimmed. Where a reason is required for that step (IO change, freeze release), it is still refused.
+2. Dashboard: a case's next court date, today to day 7, is a line under "Needs your attention" that opens the court tracker; day 8, past and no date are not. No second line where a summons or duty line already names that date.
+3. "Coming deadlines" holds court dates in date order, marked "Court date", and never pushes out one of the six deadlines it showed before. The deadline counts do not change.
+4. The case's Deadlines part shows the next coming court date.
+
+**Done:** 1 to 4 (decision 99). Not done: reviewer's point 1 (the 13 `case_deadline` mutations, a field edited while a save is on its way, vitest 5, side-panel screenshots).
+
+**Touched:** no migration, route, permission, pack file or AI prompt. Core: `VisibleTextConfig.optional`, used for the optional texts of the Admin (CCTNS code), 112, complaint, court, duty roster, lab request, final report, IO change, freeze, pack change, records (court decision note, reply text) and search routes. Web: `Dashboard.tsx` and `FirDetail.tsx` (`NextCourtDate`), both reading the existing `GET /api/court` (no names; the per-case court route is not read, since its summons name witnesses); 2 new texts in 11 catalogs (the 10 other languages are drafts). Screens compared at desktop and 390 px: existing chip, row and date classes, no difference to note.
+
+**One older test changed:** `test_court.py` expected "Nothing falls due" once a summons was served, although the hearing is 5 days away. It now expects the date line and no "Serve before" line.
+
+**Tests:** `scripts/test-all.sh` on the final code: all 8 PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser). The run before it had that one browser failure.
+- Core 99.28% lines / 98.52% branches (gates 98 / 96). Web 99.98% statements / 98.24% branches / 99.49% functions (gates 99 / 96 / 97), 1193 passed, 1 skipped. Gateway gate passed. No gate raised.
+- New: `Dashboard.test.tsx` (3), `FirDetail.test.tsx` (1), `CourtApiTest` (1), `VisibleTextTest` (1), `test_court.py` (1).
+
+**Questions for Sumit** (session 171): none new (decision 99 can be reversed as written).
+
+**Skipped / not checked:** mutation runs; the 3 nginx tests (no nginx here); an API test per optional field (one route and the shared function are tested).
+
+**For the breaker**
+1. `GET /api/court` lists every case the officer may open (a SHO: the station's), while the Dashboard's deadlines are the team's: check that nothing of a case the officer may not open, or of a protected case, reaches the court lines (FIR number and date only), and think about a SHO's list getting long.
+2. The India day: `istToday` against the server's `next_date` around midnight IST; days left for today, day 7 and day 8.
+3. The older route `GET /api/firs/{id}/court` returns summons witness names, which on a protected case may be the victim, and calls no `ProtectedReads` (not changed tonight; the Court tracker reads it). Check whether it should log.
+4. `VisibleTextConfig.optional` where null now means something: freeze release and IO change reasons, a notice reply of only invisible characters, a no-witness reason of the search memo.
+
+
 ## Tonight 7 Dec 2026 (night of 7 to 8 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 168, Monday, started 21:05 IST)
@@ -947,6 +981,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 96. **"Ask the case file" refuses asking the offender's name and which accused did the act** (session 167): "Name the thief", "What is the name of the thief?", "the thief's name", "Identify the real offender", "चोर का नाम", "हत्यारे का नाम", "चोराचे नाव", "Who among the accused stabbed the victim?", "Which of the suspects killed him?". A name asked of something else ("the name of the thief's employer", "the name of the offence", "चोरी के माल का नाम") and "Who among the accused was arrested first?" still go on. Reverse: remove the two alternations before `\bto blame\b` in `askFile.ts` and the gateway's `REFUSED_QUESTIONS` together.
 97. **An item "due in court" when its case has a court date within 7 days** (session 168, item 13g): the property register marks an item not yet at the court and not returned to its owner (an item at a lab, or with no hand-over written, too), shows the date and counts them at the top. The 7 days are fixed, as the summons rule of decision 94; a unit setting is one pack line and one lookup if a state asks. Reverse it by saying so.
 98. **Which chargesheet an accused's copy reads** (session 170): the ones on record when the report was signed; a supplementary chargesheet or a correction recorded later is left out. When none was on record yet (signed first, filed after), the first filing is read and nothing recorded after it, so a correction of that first filing (a mistyped court name) does not reach the copy either; the court's paper shows it.
+99. **A court date is shown beside the deadlines, not made one** (session 171, item 13i): the Dashboard names a court date within 7 days under "Needs your attention" (not again where a summons or duty line already names it) and lists coming ones among "Coming deadlines", marked "Court date"; the case's Deadlines part shows the next one. It is not a row of `case_deadline`, so the "Deadlines in 7 days" count, the Supervisor review, the district view and the live board count legal limits only. Reverse it by saying court dates should count as deadlines.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
@@ -1101,7 +1136,6 @@ Answers to the open questions from sessions 13, 18 and 25:
 4. First state pack: **Maharashtra (MH)**, with Marathi forms, deadlines and playbooks. It may only add to or tighten the national (IN) pack.
 
 Next (replaces the "Next" list of session 25; a session finishing an item removes it here)
-In progress: item 13i (session 171, started 21:05 IST)
 **SUMIT'S PRIORITY (25 Nov 2026; comes before the 16 Nov list below and the one in the session prompt):** build item 15 first, in this order, keeping every rule in CLAUDE.md:
 1. DONE (session 133, V70, `#/calls-112`; the diary entries are listed on the same screen since session 149). The Incoming 112 events screen (docs/AI-AND-SCREENS-PLAN.md section 6): until the state's ERSS interface exists, a manual entry form at the station (time received, place, kind of call, vehicle sent, caller as given; fictional data only), the duty officer acknowledges it, and one click opens a complaint at the front desk or a general diary entry from it; kept as written, logged, a new screen goes in apps/web/src/screens.ts screensFor; permissions from packs/*/roles.json. Leave a clear place for the ERSS feed later; do not invent its format.
 2. DONE (session 134, V71): the POCSO left-overs of item 15: the one recorded statement of the child reused (no second statement form), and the woman officer check for the POCSO s.24 statement with an optional, admin-set gender on the account (decisions 27 to 29).
@@ -1247,7 +1281,7 @@ Done in session 60 (2 Nov, Sumit present from 17:32 IST): the AI and screens pla
    f. DONE (session 68): Money trail (board 8): transfers and bank holds typed from bank replies, a table of the accused with money link and second link (V42). Still to build for it: the flow-by-layer picture, "not traced yet" (needs the amount lost), release of a hold, same accounts in other cases (a cross-case search, see the question below).
    g. DONE (session 69, without QR): Case property (board 15): register of seized physical items with where each is now, hand-over log and form (`#/property`, V43). "Due in court this week" is DONE (session 168, decision 97). Still to build for it: QR label and scanning, "can be released or disposed" (needs the case outcome per item).
    h. DONE (session 70, without MedLEaPR and queue positions): Forensic and medical requests (board 16): requests to a lab or hospital, steps until the report is in, reminder-due mark after 30 days (`#/expert`, V44). The drafted reminder letter and sample custody tied to the property register are DONE (session 165, decisions 92 and 93). The reminder timing as the unit policy `expert_reminder_days`, "report missing 15 days before the chargesheet date: SHO is told" (on the Supervisor review) and the report joining the readiness check are DONE (session 162, decisions 84 to 86).
-   i. DONE (session 71, without ICJS feed, AI prosecutor brief and victim-update button): Court and trial tracker (board 12): court dates and witness summons (`#/court`, V45). Still to build for it: the ICJS feed, the prosecutor brief (AI), a victim-update button on this screen (the update is on the FIR's own part), the hearing date joining the deadlines and the Dashboard. A summons not served with the next court date within 7 days is marked, counted and named in the case (DONE, session 166, decision 94), and named on the Dashboard (DONE, session 167, decision 95).
+   i. DONE (session 71, without ICJS feed, AI prosecutor brief and victim-update button): Court and trial tracker (board 12): court dates and witness summons (`#/court`, V45). Still to build for it: the ICJS feed, the prosecutor brief (AI), a victim-update button on this screen (the update is on the FIR's own part), the hearing date joining the deadlines and the Dashboard. A summons not served with the next court date within 7 days is marked, counted and named in the case (DONE, session 166, decision 94), and named on the Dashboard (DONE, session 167, decision 95). The next court date on the Dashboard and the case's Deadlines part is DONE (session 171, decision 99); the older "hearing date joining the deadlines and the Dashboard" is met by it.
    j. DONE (session 72, without the AI explanation): Old law to new law finder (board 18), `#/laws`, table in the national pack (59 sections, draft). Still to build for it: the AI explanation through the gateway (A8), a reviewer.
    k. DONE (session 73, first version): Ask the case file (board 19), FIR part `ask`: only this case, through the gateway (`case_qa`), answers cite their sources, refuses guilt, truth and prediction questions. Still to build for it (plan section 9): real retrieval (embeddings kept on state servers; today it is word matching in the browser), the "note in case diary" button, the monthly evaluation set of fictional questions, a Marathi/Hindi question guard. (Session 83: the guilt, truth and prediction refusal is now also in the gateway and logged, English only.)
    l. DONE (session 74, without the AI decisions): Audit log (board 20), `#/audit`, `GET /api/audit-log`. Still to build for it: the AI suggestions and decisions (kept by the gateway, not the core; needs a gateway read route), the export for one case, the monthly AI counts and the retention line of the board, readable labels for the admin action codes and the gap keys, a filter by kind.

@@ -1,5 +1,5 @@
 import { useLoad } from './useLoad'
-import { fmt, istToday } from './formats'
+import { fmt } from './formats'
 import Readiness from './Readiness'
 import CaseDiary from './CaseDiary'
 import AskCaseFile from './AskCaseFile'
@@ -56,13 +56,14 @@ function Section<T>({ title, path, version, children, form }: {
   )
 }
 
-/** The case's next court date beside its deadlines (item 13i); it is a date in court, not a legal limit. */
+/** The case's next court date beside its deadlines (item 13i); it is a date in court, not a legal limit. Read from the court
+ * list, which holds no names, not from the case's court record, whose summons name witnesses (one may be a protected victim). */
 function NextCourtDate({ firId, version }: { firId: string; version: number }) {
   const t = useT()
-  const { data, error } = useLoad<{ events?: { on_date: string }[] }>(`/firs/${firId}/court`, version)
+  const { data, error } = useLoad<{ cases?: { fir_id: string; next_date: string | null }[] }>('/court', version)
   if (error) return <p role="alert">{error}</p>
-  const next = data?.events?.find((e) => e.on_date >= istToday())   // the server lists them by date
-  return next ? <p><a href="#/court">{t('court.nextDate', { date: next.on_date })}</a></p> : null
+  const next = data?.cases?.find((c) => c.fir_id === firId)?.next_date
+  return next ? <p><a href="#/court">{t('court.nextDate', { date: next })}</a></p> : null
 }
 
 /** One item's chain of custody, read only when asked for (a case may hold many items). */
