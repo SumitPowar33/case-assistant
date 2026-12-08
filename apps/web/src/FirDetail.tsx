@@ -57,12 +57,13 @@ function Section<T>({ title, path, version, children, form }: {
 }
 
 /** The case's next court date beside its deadlines (item 13i); it is a date in court, not a legal limit. Read from the court
- * list, which holds no names, not from the case's court record, whose summons name witnesses (one may be a protected victim). */
+ * list asked for this case alone (the whole list stops at 500 cases), which holds no names, not from the case's court
+ * record, whose summons name witnesses (one may be a protected victim). */
 function NextCourtDate({ firId, version }: { firId: string; version: number }) {
   const t = useT()
-  const { data, error } = useLoad<{ cases?: { fir_id: string; next_date: string | null }[] }>('/court', version)
+  const { data, error } = useLoad<{ cases?: { fir_id: string; next_date: string | null }[] }>(`/court?firId=${firId}`, version)
   if (error) return <p role="alert">{error}</p>
-  const next = data?.cases?.find((c) => c.fir_id === firId)?.next_date
+  const next = data?.cases?.[0]?.next_date
   return next ? <p><a href="#/court">{t('court.nextDate', { date: next })}</a></p> : null
 }
 

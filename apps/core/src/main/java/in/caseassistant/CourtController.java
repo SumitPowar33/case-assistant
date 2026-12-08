@@ -38,13 +38,16 @@ class CourtController {
     private final JdbcClient db;
     private final CaseTeam team;
 
-    CourtController(JdbcClient db, CaseTeam team) {
+    private final ProtectedReads reads;
+
+    CourtController(JdbcClient db, CaseTeam team, ProtectedReads reads) {
         this.db = db;
         this.team = team;
+        this.reads = reads;
     }
 
     @GetMapping("/api/court")
-    Map<String, Object> list(@AuthenticationPrincipal Jwt jwt) {
+    Map<String, Object> list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) UUID firId) {
         UUID me = CaseTeam.user(jwt);
         var cases = db.sql("""
                 select fir.id as fir_id, fir.fir_no, fir.fir_year, s.name as station,
@@ -55,8 +58,8 @@ class CourtController {
                        (select count(*) from (select distinct on (lower(btrim(witness))) status from court_summons where fir_id = fir.id
                                               order by lower(btrim(witness)), recorded_at desc, id desc) w where w.status in ('sent', 'not_served')) as summons_open
                 from fir join police_station s on s.id = fir.station_id
-                where exists (select 1 from court_event where fir_id = fir.id) and """ + " " + team.canReadFirSql() + """
-                 order by next_date nulls last, fir.fir_year desc, fir.fir_no desc limit 500""").params(LocalDate.now(IST), me).query().listOfRows();
+                where exists (select 1 from court_event where fir_id = fir.id) and (?::uuid is null or fir.id = ?::uuid) and """ + " " + team.canReadFirSql() + """
+                 order by next_date nulls last, fir.fir_year desc, fir.fir_no desc limit 500""").params(LocalDate.now(IST), firId, firId, me).query().listOfRows();
         LocalDate today = LocalDate.now(IST);
         long due = 0;
         for (var c : cases) {
@@ -72,12 +75,15 @@ class CourtController {
 
     @GetMapping("/api/firs/{firId}/court")
     Map<String, Object> one(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId) {
-        team.requireTeam(CaseTeam.user(jwt), firId);
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
         List<Map<String, Object>> events = db.sql("select id, kind, on_date, court, case_no, note from court_event where fir_id = ? order by on_date, recorded_at, id")
                 .param(firId).query().listOfRows();
         List<Map<String, Object>> summons = db.sql("""
                 select distinct on (lower(btrim(witness))) id, witness, role, status, on_date, note from court_summons where fir_id = ?
                  order by lower(btrim(witness)), recorded_at desc, id desc""").param(firId).query().listOfRows();
+        // a witness or a note may name the victim of a protected case
+        if ((!summons.isEmpty() || events.stream().anyMatch(e -> e.get("note") != null)) && team.identityProtected(firId)) reads.fir(me, firId, "court");
         return Map.of("events", events, "summons", summons);
     }
 

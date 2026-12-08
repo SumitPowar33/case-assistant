@@ -69,6 +69,47 @@ class CourtApiTest {
     }
 
     @Test
+    void aReadOfAProtectedCasesSummonsIsLoggedSinceAWitnessMayBeTheVictim() throws Exception {
+        String logged = "select count(*) from protected_read where fir_id = ? and what = 'court'";
+        summons(io, fir, "Fictional Witness", "sent", days(0)).andExpect(status().isCreated());
+        mvc.perform(get("/api/firs/" + fir + "/court").header("Authorization", io)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();   // an ordinary case: nothing to log
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        mvc.perform(get("/api/firs/" + fir + "/court").header("Authorization", otherIo)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/court").header("Authorization", io)).andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Fictional Witness"))));
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();
+        mvc.perform(get("/api/firs/" + fir + "/court").header("Authorization", io)).andExpect(jsonPath("$.summons[0].witness").value("Fictional Witness"));
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void aProtectedCasesDateNotesAreLoggedButBareDatesAreNot() throws Exception {
+        String logged = "select count(*) from protected_read where fir_id = ? and what = 'court'";
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        event(io, fir, "arguments", days(3), "").andExpect(status().isCreated());
+        mvc.perform(get("/api/firs/" + fir + "/court").header("Authorization", io)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();
+        event(io, fir, "other", days(4), ",\"note\":\"Fictional note naming a person\"").andExpect(status().isCreated());
+        mvc.perform(get("/api/firs/" + fir + "/court").header("Authorization", io)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void oneCasesNextDateIsFoundEvenWhenTheListIsFullOfNearerOnes() throws Exception {
+        db.sql("""
+                with f as (insert into fir (station_id, fir_year, fir_no, gd_entry_no, registered_at, information_received_at, contents_original, contents_language, action_taken)
+                  select ?, 2026, 100 + n, 'GD-1', '2026-10-01T10:00Z', '2026-10-01T09:00Z', 'Fictional complaint', 'en', 'investigate' from generate_series(1, 500) n returning id)
+                insert into court_event (fir_id, kind, on_date, recorded_by) select f.id, 'arguments', ?::date, (select id from app_user where role = 'sho' limit 1) from f""")
+                .params(station, days(2)).update();
+        event(io, fir, "arguments", days(30), "").andExpect(status().isCreated());
+        mvc.perform(get("/api/court").header("Authorization", sho)).andExpect(jsonPath("$.cases.length()").value(500));
+        mvc.perform(get("/api/court?firId=" + fir).header("Authorization", sho)).andExpect(jsonPath("$.cases.length()").value(1))
+                .andExpect(jsonPath("$.cases[0].next_date").value(days(30)));
+        // the filter never widens who may see a case
+        mvc.perform(get("/api/court?firId=" + fir).header("Authorization", otherIo)).andExpect(status().isOk()).andExpect(jsonPath("$.cases.length()").value(0));
+    }
+
+    @Test
     void anOptionalTextOfOnlyInvisibleCharactersIsNotKept() throws Exception {
         event(io, fir, "arguments", days(3), ",\"court\":\"\\u00A0\\u00A0\",\"caseNo\":\"\\u200B\",\"note\":\"\\u3164\\uFE0F\"").andExpect(status().isCreated());
         var row = db.sql("select court, case_no, note from court_event where fir_id = ?").param(fir).query().singleRow();
