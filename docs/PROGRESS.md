@@ -35,6 +35,31 @@ Fresh container: PostgreSQL started, role `caseapp` and the databases made, pack
 3. The older route `GET /api/firs/{id}/court` returns summons witness names, which on a protected case may be the victim, and calls no `ProtectedReads` (not changed tonight; the Court tracker reads it). Check whether it should log.
 4. `VisibleTextConfig.optional` where null now means something: freeze release and IO change reasons, a notice reply of only invisible characters, a no-witness reason of the search memo.
 
+### Breaker (session 172, Tuesday night, started 23:35 IST)
+The Builder entry was there. Fresh container: PostgreSQL started, role and databases made, packages installed; `add_repo` is not offered, the clone, `git fetch` and `git push` work. Baseline on the builder's head (0384883, clean copy): 7 suites PASS, core FAIL only because Maven could not fetch a packaging file (`plexus-utils`) while a second Maven ran beside it; no test failed, and core passed in the later runs.
+
+**Attacked:** the builder's four points (who sees the court lines, a long list, the India day, the unlogged court record, optional texts where "nothing" means something); "Ask the case file" refusals in English, Hindi and Marathi; dependency and secret scans.
+
+**Broke and fixed** (3 problems; each had a failing test first)
+1. **A protected case's court record was read without a log line**, though its summons name witnesses and one may be the victim. Now logged (`court`, V84) when a summons or a note is shown. `CourtApiTest.aReadOfAProtectedCasesSummonsIsLoggedSinceAWitnessMayBeTheVictim`, `aProtectedCasesDateNotesAreLoggedButBareDatesAreNot`. New text `reads.what.court` in 11 catalogs (the 10 other languages are drafts).
+2. **A case's next court date silently vanished from its Deadlines part** when the officer's court list held more than 500 cases with nearer dates (a district officer reaches that). `GET /api/court?firId=` asks for the one case; the filter never widens who may see it. `CourtApiTest.oneCasesNextDateIsFoundEvenWhenTheListIsFullOfNearerOnes`, `FirDetail.test.tsx`.
+3. **"Ask the case file" answered 19 wordings it must refuse**: acquittal, bail and sentence to come; "do the facts prove the case", "is the offence proved", "did A1 really do the fraud"; a false complaint or allegation; "who seems more convincing"; and the Hindi and Marathi forms, including "is the case strong". Added to the browser and the gateway (same text), with 8 ordinary questions that must still go on. `askFile.test.ts`, `test_gateway.py`.
+
+**Held:** the court list gives FIR numbers, court, case number and dates, no names, only for cases the officer may open (another station's officer gets nothing); IO change and freeze release still require their reason when it is only invisible characters.
+
+**Scans:** `npm audit --omit=dev` 0; full `npm audit` 23 (3 critical, 5 high), all development tools, as before. `pip-audit` (gateway runtime): none. Secret grep: none (gitleaks cannot be installed).
+
+**Open risks**
+- The Dashboard's "Needs your attention" has no limit on court-date lines (nor on summons lines): a district officer may get a very long list. The court list itself, and its counts, still stop at 500.
+- Other case parts that show typed names on a protected case may also not be logged (search memo witnesses, notices, money trail, lab requests): not checked tonight.
+- The refusal lists are word lists and will keep having slips; the new Hindi and Marathi words are unreviewed drafts. "आरोपी सुटेल/सुटतील" is refused even where it asks about release already ordered.
+
+**Built on the item:** nothing further.
+
+**Tests:** `scripts/test-all.sh` on the final code: all 8 PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser). Core 99.28% lines / 98.52% branches (`CourtController` nothing missed); web and gateway gates passed. No gate raised. `MigrationTest` now expects version 84.
+
+**For the reviewer:** (1) whether a bare court name or case number on a protected case should also be logged (taken: no); (2) the new refusal patterns for over-refusing; (3) the unchecked case parts above for missing protected-read logging.
+
 
 ## Tonight 7 Dec 2026 (night of 7 to 8 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
