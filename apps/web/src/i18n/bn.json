@@ -1013,6 +1013,8 @@
  "court.summonsOpen": "এখনও জারি হয়নি: {n}",
  "court.countDue": "৭ দিনের মধ্যে আদালতের তারিখের আগে জারি করার সমন: {n}টি মামলা",
  "court.summonsDue": "{date}-এর আগে জারি করুন: {n}",
+ "court.nextDate": "পরবর্তী আদালতের তারিখ: {date}",
+ "dash.hearing": "আদালতের তারিখ",
  "court.serveBy": "{date}-এর আদালতের তারিখের আগে জারি করুন",
  "court.caseTitle": "FIR {no}/{year}-এর আদালতের নথি",
  "court.timeline": "আদালতের তারিখের ক্রম",

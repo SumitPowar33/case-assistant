@@ -1013,6 +1013,8 @@
  "court.summonsOpen": "Not yet served: {n}",
  "court.countDue": "Summons to serve before a court date within 7 days: {n} case(s)",
  "court.summonsDue": "Serve before {date}: {n}",
+ "court.nextDate": "Next court date: {date}",
+ "dash.hearing": "Court date",
  "court.serveBy": "Serve before the court date of {date}",
  "court.caseTitle": "Court record of FIR {no}/{year}",
  "court.timeline": "Timeline of court dates",

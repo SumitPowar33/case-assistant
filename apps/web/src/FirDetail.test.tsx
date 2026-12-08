@@ -2,6 +2,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { ScreenLangContext } from './i18n'
+import { istToday } from './formats'
 import FirDetail from './FirDetail'
 import { setSession } from './api'
 
@@ -252,4 +253,21 @@ test('each evidence item, an electronic one too, opens its chain of custody, whi
   await waitFor(() => expect(sent.filter((c) => c.method === 'GET' && c.url.endsWith('/custody'))).toHaveLength(2))
   fireEvent.click(open)
   expect(screen.queryByRole('table', { name: 'Hand-overs of E-01' })).toBeNull()
+})
+
+test('the Deadlines part names the next coming court date, not a past or a later one', async () => {
+  const day = (n: number) => istToday(Date.now() + n * 86_400_000)
+  stub({ '/firs/f1/court': { events: [{ on_date: day(-3) }, { on_date: day(0) }, { on_date: day(10) }], summons: [] } })
+  render(<FirDetail id="f1" />)
+  expect((await screen.findByRole('link', { name: `Next court date: ${day(0)}` })).getAttribute('href')).toBe('#/court')
+  expect(screen.queryByText(new RegExp(`Next court date: (${day(-3)}|${day(10)})`))).toBeNull()
+  cleanup()
+  stub({ '/firs/f1/court': { events: [{ on_date: day(-3) }], summons: [] } })
+  render(<FirDetail id="f1" />)
+  await screen.findByText('FIR 9/2026')
+  expect(screen.queryByText(/Next court date/)).toBeNull()
+  cleanup()
+  stub({}, ['/firs/f1/court'])
+  render(<FirDetail id="f1" />)
+  expect((await screen.findAllByRole('alert')).some((a) => a.textContent?.includes('/firs/f1/court'))).toBe(true)
 })

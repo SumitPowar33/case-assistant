@@ -1013,6 +1013,8 @@
  "court.summonsOpen": "ಇನ್ನೂ ಜಾರಿಯಾಗಿಲ್ಲ: {n}",
  "court.countDue": "7 ದಿನಗಳೊಳಗಿನ ನ್ಯಾಯಾಲಯ ದಿನಾಂಕಕ್ಕೆ ಮೊದಲು ಜಾರಿ ಮಾಡಬೇಕಾದ ಸಮನ್ಸ್: {n} ಪ್ರಕರಣಗಳು",
  "court.summonsDue": "{date} ಮೊದಲು ಜಾರಿ ಮಾಡಿ: {n}",
+ "court.nextDate": "ಮುಂದಿನ ನ್ಯಾಯಾಲಯದ ದಿನಾಂಕ: {date}",
+ "dash.hearing": "ನ್ಯಾಯಾಲಯದ ದಿನಾಂಕ",
  "court.serveBy": "{date} ನ್ಯಾಯಾಲಯ ದಿನಾಂಕಕ್ಕೆ ಮೊದಲು ಜಾರಿ ಮಾಡಿ",
  "court.caseTitle": "FIR {no}/{year} ನ್ಯಾಯಾಲಯದ ದಾಖಲೆ",
  "court.timeline": "ನ್ಯಾಯಾಲಯದ ದಿನಾಂಕಗಳ ಕ್ರಮ",

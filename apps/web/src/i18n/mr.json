@@ -1013,6 +1013,8 @@
  "court.summonsOpen": "अजून बजावले नाही: {n}",
  "court.countDue": "7 दिवसांच्या आतील न्यायालयीन तारखेपूर्वी बजावायची समन्स: {n} प्रकरणे",
  "court.summonsDue": "{date} पूर्वी बजावा: {n}",
+ "court.nextDate": "पुढील न्यायालयीन तारीख: {date}",
+ "dash.hearing": "न्यायालयीन तारीख",
  "court.serveBy": "{date} च्या न्यायालयीन तारखेपूर्वी बजावा",
  "court.caseTitle": "FIR {no}/{year} चे न्यायालयीन अभिलेख",
  "court.timeline": "न्यायालयीन तारखांचा क्रम",

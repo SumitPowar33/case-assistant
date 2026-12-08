@@ -1,5 +1,5 @@
 import { useLoad } from './useLoad'
-import { fmt } from './formats'
+import { fmt, istToday } from './formats'
 import Readiness from './Readiness'
 import CaseDiary from './CaseDiary'
 import AskCaseFile from './AskCaseFile'
@@ -54,6 +54,15 @@ function Section<T>({ title, path, version, children, form }: {
       {form}
     </section>
   )
+}
+
+/** The case's next court date beside its deadlines (item 13i); it is a date in court, not a legal limit. */
+function NextCourtDate({ firId, version }: { firId: string; version: number }) {
+  const t = useT()
+  const { data, error } = useLoad<{ events?: { on_date: string }[] }>(`/firs/${firId}/court`, version)
+  if (error) return <p role="alert">{error}</p>
+  const next = data?.events?.find((e) => e.on_date >= istToday())   // the server lists them by date
+  return next ? <p><a href="#/court">{t('court.nextDate', { date: next.on_date })}</a></p> : null
 }
 
 /** One item's chain of custody, read only when asked for (a case may hold many items). */
@@ -134,6 +143,7 @@ export default function FirDetail({ id, only }: { id: string; only?: Part }) {
         <Section<Deadline> title={t('fir.deadlines')} path={`/firs/${id}/deadlines`} version={version}>
           {(rows) => <ul>{rows.map((d, i) => <li key={i}>{t('fir.dueBy', { kind: deadlineLabel(t, d.kind), date: d.due_on })} <small>({d.basis})</small></li>)}</ul>}
         </Section>
+        <NextCourtDate firId={id} version={version} />
         {fir.case_team && <PocsoSteps firId={id} version={version} onSaved={saved} />}
         {fir.case_team && <VictimLetter firId={id} firNo={fir.fir_no} firYear={fir.fir_year} registeredAt={fir.registered_at} />}
         <VictimUpdates firId={id} version={version} onSaved={saved} />

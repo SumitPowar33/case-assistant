@@ -1013,6 +1013,8 @@
  "court.summonsOpen": "ਹਾਲੇ ਤਾਮੀਲ ਨਹੀਂ: {n}",
  "court.countDue": "7 ਦਿਨਾਂ ਅੰਦਰ ਅਦਾਲਤੀ ਤਾਰੀਖ ਤੋਂ ਪਹਿਲਾਂ ਤਾਮੀਲ ਕਰਾਉਣ ਵਾਲੇ ਸੰਮਨ: {n} ਕੇਸ",
  "court.summonsDue": "{date} ਤੋਂ ਪਹਿਲਾਂ ਤਾਮੀਲ ਕਰਾਓ: {n}",
+ "court.nextDate": "ਅਗਲੀ ਅਦਾਲਤੀ ਤਾਰੀਖ: {date}",
+ "dash.hearing": "ਅਦਾਲਤੀ ਤਾਰੀਖ",
  "court.serveBy": "{date} ਦੀ ਅਦਾਲਤੀ ਤਾਰੀਖ ਤੋਂ ਪਹਿਲਾਂ ਤਾਮੀਲ ਕਰਾਓ",
  "court.caseTitle": "FIR {no}/{year} ਦਾ ਅਦਾਲਤੀ ਰਿਕਾਰਡ",
  "court.timeline": "ਅਦਾਲਤੀ ਤਰੀਕਾਂ ਦਾ ਕ੍ਰਮ",

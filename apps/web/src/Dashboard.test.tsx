@@ -173,3 +173,45 @@ test('a court tracker that cannot be read says so and the rest of the dashboard 
   expect(screen.getByRole('group', { name: 'Dashboard' })).toBeTruthy()
   expect(within(screen.getByRole('region', { name: 'Needs your attention' })).getByText('Nothing falls due in your cases.')).toBeTruthy()
 })
+
+const inDays = (n: number) => istToday(Date.now() + n * 86_400_000)
+const inCourt = (n: number, over: object = {}) => ({ fir_id: `c${n}`, fir_no: 40 + n, fir_year: 2026, next_date: inDays(n), summons_due: 0, ...over })
+
+function stubCourt(deadlines: unknown[], cases: unknown[], clashes: unknown[] = []) {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () =>
+    url.startsWith('/api/dashboard') ? { cases: 1, due_in_7_days: 0, notices_waiting: 0, deadlines }
+      : url.startsWith('/api/court') ? { cases } : url.startsWith('/api/duty-roster') ? { court_clashes: clashes } : [] })))
+}
+
+test('a court date today or within 7 days is an attention line that opens the tracker; day 8, a past date and no date are not', async () => {
+  stubCourt([], [inCourt(0), inCourt(7), inCourt(8), inCourt(-1), inCourt(2, { next_date: null })])
+  render(<Dashboard />)
+  const attention = within(await screen.findByRole('region', { name: 'Needs your attention' }))
+  expect((await attention.findByText(`FIR 40/2026 · Next court date: ${inDays(0)}`)).closest('.row')!.textContent).toContain('Critical')
+  expect(attention.getByText(`FIR 47/2026 · Next court date: ${inDays(7)}`).closest('.row')!.textContent).toContain('Action')
+  expect(attention.queryByText(/FIR (48|39|42)\/2026/)).toBeNull()
+  expect(attention.getAllByRole('link', { name: 'Open' })[0].getAttribute('href')).toBe('#/court')
+  expect(attention.queryByText('Nothing falls due in your cases.')).toBeNull()
+  // the coming list also holds the date 8 days away, never the past one; the deadline count stays a count of legal limits
+  const coming = within(screen.getByRole('region', { name: 'Coming deadlines' }))
+  expect(coming.getAllByRole('listitem').map((li) => li.textContent!.match(/FIR (\d+)/)![1])).toEqual(['40', '47', '48'])
+  expect(coming.getAllByText('Court date')).toHaveLength(3)
+  expect(screen.getByText('Deadlines in your cases in the next 7 days: 0.')).toBeTruthy()
+})
+
+test('a date a summons or duty line already names is not named twice', async () => {
+  stubCourt([], [inCourt(3, { summons_due: 1 }), inCourt(2)], [clash({ fir_id: 'c2', fir_no: 42, on_date: inDays(2) })])
+  render(<Dashboard />)
+  const attention = within(await screen.findByRole('region', { name: 'Needs your attention' }))
+  expect(await attention.findByText(/FIR 43\/2026 · Serve before/)).toBeTruthy()
+  expect(await attention.findByText(/FIR 42\/2026: court date/)).toBeTruthy()
+  expect(attention.queryByText(/Next court date/)).toBeNull()
+})
+
+test('court dates sit among the deadlines by day and never push a deadline out of the coming list', async () => {
+  stubCourt([1, 2, 3, 4, 5, 20].map((n) => d({ fir_no: n, days_left: n, due_on: inDays(n) })), [inCourt(0), inCourt(9)])
+  render(<Dashboard />)
+  const coming = within(await screen.findByRole('region', { name: 'Coming deadlines' }))
+  await coming.findAllByText('Court date')
+  expect(coming.getAllByRole('listitem').map((li) => li.textContent!.match(/FIR (\d+)/)![1])).toEqual(['40', '1', '2', '3', '4', '5', '49', '20'])
+})

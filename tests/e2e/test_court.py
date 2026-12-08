@@ -107,4 +107,28 @@ def test_a_summons_not_served_before_a_court_date_within_7_days_is_marked_until_
     expect(row).not_to_contain_text("Serve before")
     expect(page.get_by_text("Summons to serve before a court date within 7 days", exact=False)).to_have_count(0)
     page.goto(page.url.split("#")[0] + "#/")
-    expect(page.get_by_role("region", name="Needs your attention")).to_contain_text("Nothing falls due in your cases.")
+    attention = page.get_by_role("region", name="Needs your attention")   # the summons line is gone; the date itself stays (decision 99)
+    expect(attention).to_contain_text(f"FIR 64/2026 · Next court date: {soon}")
+    expect(attention).not_to_contain_text("Serve before")
+
+
+def test_the_next_court_date_is_on_the_dashboard_and_on_the_cases_deadlines(core, page):
+    # item 13i (decision 99): a hearing within 7 days, no summons waiting
+    api, _, _ = core
+    accounts = setup_station(core, "crw", roles=("io",))
+    io = api.token("io.crw", accounts["io.crw"])
+    _, me = api.call("GET", "/api/me", token=io)
+    status, fir = api.call("POST", "/api/firs", {
+        "stationId": me["station_id"], "firYear": 2026, "firNo": 66, "gdEntryNo": "GD-66", "registeredAt": "2026-10-30T10:00:00+05:30",
+        "informationReceivedAt": "2026-10-30T09:30:00+05:30", "contentsOriginal": "Fictional information about a fictional forgery.",
+        "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, io)
+    assert status == 201, fir
+    soon = (datetime.date.today() + datetime.timedelta(days=4)).isoformat()
+    assert api.call("POST", f"/api/firs/{fir['id']}/court-events", {"kind": "arguments", "date": soon}, io)[0] == 201
+
+    sign_in(page, "io.crw", accounts["io.crw"])
+    page.goto(page.url.split("#")[0] + "#/")
+    expect(page.get_by_role("region", name="Needs your attention")).to_contain_text(f"FIR 66/2026 · Next court date: {soon}")
+    expect(page.get_by_role("region", name="Coming deadlines")).to_contain_text("Court date")
+    page.goto(page.url.split("#")[0] + f"#/firs/{fir['id']}/deadlines")
+    expect(page.get_by_role("link", name=f"Next court date: {soon}")).to_be_visible()

@@ -1013,6 +1013,8 @@
  "court.summonsOpen": "ఇంకా అందజేయలేదు: {n}",
  "court.countDue": "7 రోజుల్లోపు కోర్టు తేదీకి ముందు అందజేయాల్సిన సమన్లు: {n} కేసులు",
  "court.summonsDue": "{date} ముందు అందజేయండి: {n}",
+ "court.nextDate": "తదుపరి కోర్టు తేదీ: {date}",
+ "dash.hearing": "కోర్టు తేదీ",
  "court.serveBy": "{date} కోర్టు తేదీకి ముందు అందజేయండి",
  "court.caseTitle": "FIR {no}/{year} కోర్టు రికార్డు",
  "court.timeline": "కోర్టు తేదీల వరుస",

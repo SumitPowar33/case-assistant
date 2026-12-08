@@ -42,6 +42,15 @@ export default function Dashboard() {
   // item 13i: summons not yet served with the next court date within 7 days (decision 94), from the court tracker (cases this officer may open)
   const court = useLoad<{ cases?: CourtCase[] }>(user?.station_id ? '/court' : null)
   const summons = (court.data?.cases ?? []).filter((c) => (c.summons_due ?? 0) > 0)
+  // item 13i: the next court date of each case. Not a legal limit, so the counts of deadlines never include it (decision 99)
+  const today = istToday()
+  const hearings = (court.data?.cases ?? []).flatMap((c) => c.next_date && c.next_date >= today
+    ? [{ ...c, due_on: c.next_date, days_left: (Date.parse(c.next_date) - Date.parse(today)) / 86_400_000 }] : [])
+  // within 7 days, unless a summons or duty line above already names that date
+  const dates = hearings.filter((h) => h.days_left <= 7 && !(h.summons_due ?? 0) && !clashes.some((c) => c.fir_id === h.fir_id && c.on_date === h.due_on))
+  // the first six deadlines are never pushed out by court dates
+  const coming = [...(data?.deadlines.slice(0, 6) ?? []).map((d) => ({ ...d, label: kind(d) })),
+    ...hearings.slice(0, 6).map((h) => ({ ...h, label: t('dash.hearing') }))].sort((a, b) => a.days_left - b.days_left)
   return (
     <>
       <div className="page-head">
@@ -98,7 +107,17 @@ export default function Dashboard() {
                 <a className="btn" href="#/roster">{t('dash.open')}</a>
               </div>
             ))}
-            {soon.length === 0 && !data.pocso_open?.length && !clashes.length && !toYou.length && !summons.length ? <p className="row empty">{t('dash.nothing')}</p> : soon.map((d, i) => {
+            {dates.map((h) => {
+              const u = urgency(h.days_left)
+              return (
+                <div className="row" key={`date ${h.fir_id}`}>
+                  <span className={`chip ${u.chip}`}>{t(u.key)}</span>
+                  <div><strong>{t('fir.title', { no: h.fir_no, year: h.fir_year })} · {t('court.nextDate', { date: h.due_on })}</strong><div className="sub">{left(h.days_left)}</div></div>
+                  <a className="btn" href="#/court">{t('dash.open')}</a>
+                </div>
+              )
+            })}
+            {soon.length === 0 && !data.pocso_open?.length && !clashes.length && !toYou.length && !summons.length && !dates.length ? <p className="row empty">{t('dash.nothing')}</p> : soon.map((d, i) => {
               const u = urgency(d.days_left)
               return (
                 <div className="row" key={i}>
@@ -114,15 +133,15 @@ export default function Dashboard() {
           </section>
           <section className="flush coming" aria-labelledby="upcoming">
             <h2 id="upcoming">{t('dash.upcoming')}</h2>
-            {data.deadlines.length === 0 ? <p className="row empty">{t('dash.nothing')}</p> : <ol className="dates">
-              {data.deadlines.slice(0, 6).map((d, i) => {
+            {coming.length === 0 ? <p className="row empty">{t('dash.nothing')}</p> : <ol className="dates">
+              {coming.map((d, i) => {
                 const day = new Date(d.due_on + 'T00:00:00')
                 return (
                   <li key={i}>
                     <div className={`date ${d.days_left <= 3 ? 'crit' : d.days_left <= 7 ? 'warn' : ''}`}>
                       <small>{day.toLocaleDateString(document.documentElement.lang || 'en', { month: 'short' })}</small><b>{day.getDate()}</b>
                     </div>
-                    <div><strong>{kind(d)}</strong><div className="sub">{t('fir.title', { no: d.fir_no, year: d.fir_year })} · {left(d.days_left)}</div></div>
+                    <div><strong>{d.label}</strong><div className="sub">{t('fir.title', { no: d.fir_no, year: d.fir_year })} · {left(d.days_left)}</div></div>
                   </li>
                 )
               })}
