@@ -96,7 +96,7 @@ export default function FirDetail({ id, only }: { id: string; only?: Part }) {
   if (!fir) return <p>{t('common.loading')}</p>
   return (
     <>
-      <div className="page-head">
+      <div className="page-head case-head">
         <div>
           <div className="crumb"><a href="#/firs">{t('fir.back')}</a>{only && <> / {t(PART_LABEL[only])}</>}</div>
           <h1>{t('fir.title', { no: fir.fir_no, year: fir.fir_year })}{fir.is_zero_fir ? ` ${t('fir.zeroSuffix')}` : ''}</h1>

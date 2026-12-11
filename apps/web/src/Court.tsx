@@ -44,22 +44,22 @@ function Case({ row, onSaved }: { row: CaseRow; onSaved: () => void }) {
       <p><a href={`#/firs/${row.fir_id}`}>{t('prop.openCase', { no: row.fir_no, year: row.fir_year })}</a></p>
       {loadError ? <p role="alert">{loadError}</p> : (
         <>
-          <div className="table-scroll"><table>
+          <div className="table-scroll"><table className="cards">
             <caption>{t('court.timeline')}</caption>
             <thead><tr><th scope="col">{t('prop.colWhen')}</th><th scope="col">{t('court.colStep')}</th><th scope="col">{t('exp.colNote')}</th></tr></thead>
             <tbody>{events.map((ev) => (
-              <tr key={ev.id}><td>{ev.on_date}</td><td>{t.code('courtKind', ev.kind)}{ev.court && <div className="sub">{ev.court}{ev.case_no ? ` · ${ev.case_no}` : ''}</div>}</td><td>{ev.note ?? ''}</td></tr>
+              <tr key={ev.id}><td data-label={t('prop.colWhen')}>{ev.on_date}</td><td data-label={t('court.colStep')}>{t.code('courtKind', ev.kind)}{ev.court && <div className="sub">{ev.court}{ev.case_no ? ` · ${ev.case_no}` : ''}</div>}</td><td data-label={t('exp.colNote')}>{ev.note ?? ''}</td></tr>
             ))}</tbody>
           </table></div>
-          <div className="table-scroll"><table>
+          <div className="table-scroll"><table className="cards">
             <caption>{t('court.summonsTitle')}</caption>
             <thead><tr><th scope="col">{t('court.colWitness')}</th><th scope="col">{t('prop.colStatus')}</th><th scope="col">{t('prop.colWhen')}</th></tr></thead>
             <tbody>{summons.map((s) => (
               <tr key={s.id}>
-                <td>{s.witness}{s.role && <div className="sub">{s.role}</div>}</td>
-                <td><span className={`chip ${SUMMONS_CHIP[s.status] ?? 'c-neu'}`}>{t.code('courtSummons', s.status)}</span>{s.note && <div className="sub">{s.note}</div>}
+                <td data-label={t('court.colWitness')}>{s.witness}{s.role && <div className="sub">{s.role}</div>}</td>
+                <td data-label={t('prop.colStatus')}><span className={`chip ${SUMMONS_CHIP[s.status] ?? 'c-neu'}`}>{t.code('courtSummons', s.status)}</span>{s.note && <div className="sub">{s.note}</div>}
                   {(row.summons_due ?? 0) > 0 && NOT_SERVED.has(s.status) && <div><span className="chip c-crit">{t('court.serveBy', { date: String(row.next_date) })}</span></div>}</td>
-                <td>{s.on_date}</td>
+                <td data-label={t('prop.colWhen')}>{s.on_date}</td>
               </tr>
             ))}</tbody>
           </table></div>
@@ -146,16 +146,16 @@ export default function Court() {
         {(data.counts?.summons_due ?? 0) > 0 && <>{' '}<span className="chip c-crit">{t('court.countDue', { n: data.counts.summons_due })}</span></>}
       </p>
       {cases.length === 0 ? <p>{t('common.noneYet')}</p> : (
-        <div className="table-scroll"><table>
+        <div className="table-scroll"><table className="cards">
           <caption>{t('court.caption')}</caption>
           <thead><tr>{(['prop.colCase', 'court.court', 'court.colNext', 'court.colSummons'] as const).map((c) => <th key={c} scope="col">{t(c)}</th>)}</tr></thead>
           <tbody>{cases.map((c) => (
             <tr key={c.fir_id}>
-              <td><button type="button" className="btn" aria-pressed={c.fir_id === picked} onClick={() => setPicked(c.fir_id)}>{t('fir.title', { no: c.fir_no, year: c.fir_year })}</button>
+              <td data-label={t('prop.colCase')}><button type="button" className="btn" aria-pressed={c.fir_id === picked} onClick={() => setPicked(c.fir_id)}>{t('fir.title', { no: c.fir_no, year: c.fir_year })}</button>
                 <div className="sub">{c.station}</div></td>
-              <td>{c.court ?? '—'}<div className="sub">{c.case_no ?? ''}</div></td>
-              <td>{c.next_date ?? '—'}</td>
-              <td>{(c.summons_due ?? 0) > 0 ? <span className="chip c-crit">{t('court.summonsDue', { n: Number(c.summons_due), date: String(c.next_date) })}</span>
+              <td data-label={t('court.court')}>{c.court ?? '—'}<div className="sub">{c.case_no ?? ''}</div></td>
+              <td data-label={t('court.colNext')}>{c.next_date ?? '—'}</td>
+              <td data-label={t('court.colSummons')}>{(c.summons_due ?? 0) > 0 ? <span className="chip c-crit">{t('court.summonsDue', { n: Number(c.summons_due), date: String(c.next_date) })}</span>
                 : c.summons_open > 0 ? <span className="chip c-warn">{t('court.summonsOpen', { n: c.summons_open })}</span> : '—'}</td>
             </tr>
           ))}</tbody>

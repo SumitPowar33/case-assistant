@@ -34,19 +34,22 @@ export default function DutyRoster() {
   const again = () => setVersion((n) => n + 1)
   return (
     <>
-      <h1>{t('roster.title')}</h1>
-      <p>{t('roster.intro')}</p>
-      <section aria-labelledby="roster-now">
+      <div className="page-head"><div>
+        <h1>{t('roster.title')}</h1>
+        <p className="lede">{t('roster.intro')}</p>
+      </div></div>
+      <div className="roster-top">
+      <section aria-labelledby="roster-now" className="panel roster-now">
         <h2 id="roster-now">{t('roster.now', { shift: t.code('roster.shift', now.shift) })}</h2>
-        {now.on_duty.length === 0 ? <p>{t('roster.nobody')}</p>
-          : <ul>{now.on_duty.map((r) => <li key={r.id}>{r.full_name} ({r.rank}): {t.code('roster.post', r.post ?? '')}</li>)}</ul>}
+        {now.on_duty.length === 0 ? <p className="empty">{t('roster.nobody')}</p>
+          : <ul className="plain">{now.on_duty.map((r) => <li key={r.id}>{r.full_name} ({r.rank}): {t.code('roster.post', r.post ?? '')}</li>)}</ul>}
       </section>
       {clashes.length > 0 && (
-        <section aria-labelledby="roster-court">
+        <section aria-labelledby="roster-court" className="roster-court">
           <h2 id="roster-court">{t('roster.court', { count: clashes.length })}</h2>
           <p className="note">{t('roster.courtNote')}</p>
           <ul className="plain">{clashes.map((c) => (
-            <li key={`${c.on_date} ${c.officer_id} ${c.fir_id}`} className="card">
+            <li key={`${c.on_date} ${c.officer_id} ${c.fir_id}`}>
               <span className="chip c-warn">{c.on_date}</span> <a href="#/court">{t('roster.courtCase', { fir: `${c.fir_no}/${c.fir_year}` })}</a>
               <p>{c.kind ? t('roster.courtOfficer', { officer: `${c.full_name} (${c.rank})`, entry: entry({ ...c, kind: c.kind }) })
                 : t('roster.courtNothing', { officer: `${c.full_name} (${c.rank})` })}</p>
@@ -54,14 +57,15 @@ export default function DutyRoster() {
           ))}</ul>
         </section>
       )}
+      </div>
       {manage && <Add station={station} onSaved={again} />}
       <Swaps rows={rows} swaps={roster.data.swaps ?? []} manage={manage} text={entry} onSaved={again} />
-      <section aria-labelledby="roster-list">
+      <section aria-labelledby="roster-list" className="roster-list">
         <h2 id="roster-list">{t('roster.list')}</h2>
-        {days.length === 0 ? <p>{t('roster.none')}</p> : days.map((d) => (
-          <article key={d}>
+        {days.length === 0 ? <p className="empty">{t('roster.none')}</p> : days.map((d) => (
+          <article key={d} className="roster-day">
             <h3>{d}</h3>
-            <ul>{rows.filter((r) => r.on_date === d).map((r) => <Entry key={r.id} row={r} text={entry(r)} manage={manage} onSaved={again} />)}</ul>
+            <ul className="plain">{rows.filter((r) => r.on_date === d).map((r) => <Entry key={r.id} row={r} text={entry(r)} manage={manage} onSaved={again} />)}</ul>
           </article>
         ))}
       </section>
@@ -90,7 +94,7 @@ function Add({ station, onSaved }: { station: string; onSaved: () => void }) {
   }
   if (!officers.data) return officers.error ? <p role="alert">{officers.error}</p> : <p>{t('common.loading')}</p>
   return (
-    <form onSubmit={submit} aria-labelledby="roster-add">
+    <form onSubmit={submit} aria-labelledby="roster-add" className="record-form roster-form">
       <h2 id="roster-add">{t('roster.add')}</h2>
       <label>{t('roster.officer')} <select name="officerId" required>
         {officers.data.map((o) => <option key={o.id} value={o.id}>{o.full_name} ({o.rank})</option>)}
@@ -122,12 +126,11 @@ function Entry({ row: r, text, manage, onSaved }: { row: Row; text: string; mana
     } catch (err) { setError((err as Error).message) }
   }
   return (
-    <li>
-      {r.full_name} ({r.rank}): {text}
-      {r.note && ` (${r.note})`}
+    <li className={`kind-${r.kind}`}>
+      <span className="entry">{r.full_name} ({r.rank}): {text}{r.note && ` (${r.note})`}</span>
       {manage && (
-        <form onSubmit={takeBack}>
-          <label>{t('roster.cancelReason')} <input name="reason" required minLength={10} maxLength={500} /></label>
+        <form onSubmit={takeBack} className="take-back">
+          <label><span className="take-back-label">{t('roster.cancelReason')}</span> <input name="reason" placeholder={t('roster.cancelReason')} required minLength={10} maxLength={500} /></label>
           {error && <p role="alert">{error}</p>}
           <button type="submit">{t('roster.takeBack')}</button>
         </form>
@@ -159,7 +162,7 @@ function Swaps({ rows, swaps, manage, text, onSaved }: { rows: Row[]; swaps: Swa
   return (
     <>
       {ask && (
-        <form onSubmit={submit} aria-labelledby="roster-swap-ask">
+        <form onSubmit={submit} aria-labelledby="roster-swap-ask" className="record-form roster-form">
           <h2 id="roster-swap-ask">{t('roster.swapAsk')}</h2>
           <p className="note">{t('roster.swapHelp')}</p>
           <label>{t('roster.swapMine')} <select name="giveId" required>
@@ -174,7 +177,7 @@ function Swaps({ rows, swaps, manage, text, onSaved }: { rows: Row[]; swaps: Swa
         </form>
       )}
       {swaps.length > 0 && (
-        <section aria-labelledby="roster-swaps">
+        <section aria-labelledby="roster-swaps" className="roster-swaps">
           <h2 id="roster-swaps">{t('roster.swaps')}</h2>
           <ul className="plain">{swaps.map((s) => (
             <SwapCard key={s.id} swap={s} manage={manage} onSaved={onSaved} line={t('roster.swapLine', {
@@ -202,21 +205,21 @@ function SwapCard({ swap: s, line, manage, onSaved }: { swap: Swap; line: string
     } catch (err) { setError((err as Error).message) }
   }
   return (
-    <li className="card">
+    <li className={`card swap swap-${s.state}`}>
       <span className={`chip ${SWAP_CHIP[s.state]}`}>{t.code('roster.swapState', s.state)}</span>
       <p>{line}</p>
       {s.reason && <p>{t('roster.swapWhy', { reason: s.reason })}</p>}
       {s.note && <p>{t('roster.swapAnswer', { note: s.note })}</p>}
       {s.decided_by && <p className="note">{t('roster.swapDecided', { name: s.decided_by })}</p>}
       {manage && (s.state === 'waiting' || s.state === 'lapsed') && (
-        <>
+        <div className="swap-decide">
           <label>{t('roster.swapNote')} <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
           {error && <p role="alert">{error}</p>}
           <div className="chips">
             {s.state === 'waiting' && <button type="button" className="btn-p" onClick={() => void decide(true)}>{t('roster.swapApprove')}</button>}
             <button type="button" onClick={() => void decide(false)}>{t('roster.swapRefuse')}</button>
           </div>
-        </>
+        </div>
       )}
     </li>
   )
