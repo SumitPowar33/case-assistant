@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { send } from './api'
-import { rupees } from './formats'
+import { istToday, rupees } from './formats'
 import { useLoad } from './useLoad'
 import { useT } from './i18n'
 
@@ -110,7 +110,7 @@ export default function MoneyTrail({ firId }: { firId: string }) {
               <option value="" disabled>{t('money.releaseHold')}</option>
               {open.map((h) => <option key={h.id} value={h.id}>{`${h.account} · ${rupees(h.amount_paise)} · ${h.held_on}`}</option>)}
             </select></label>
-            <label>{t('money.date')} <input name="date" type="date" required /></label>
+            <label>{t('money.date')} <input name="date" type="date" max={istToday()} required /></label>
             <label>{t('money.releaseReason')} <input name="reason" required minLength={3} maxLength={1000} /></label>
             <button type="submit">{t('money.saveRelease')}</button>
           </form>

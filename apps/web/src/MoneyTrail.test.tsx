@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import MoneyTrail from './MoneyTrail'
-import { rupees } from './formats'
+import { istToday, rupees } from './formats'
 import { setSession } from './api'
 
 // Fictional data only.
@@ -117,7 +117,9 @@ test('a hold is released with a date and a reason; a released hold is named as s
   const pick = screen.getByLabelText('Hold') as HTMLSelectElement
   expect(Array.from(pick.options).map((o) => o.value)).toEqual(['', 'h1'])         // the released hold is not offered
   fireEvent.change(pick, { target: { value: 'h1' } })
-  fireEvent.change(screen.getAllByLabelText('Date of the bank entry')[2], { target: { value: '2026-09-10' } })
+  const day = screen.getAllByLabelText('Date of the bank entry')[2] as HTMLInputElement
+  expect(day.max).toBe(istToday())          // no day in the future can be picked
+  fireEvent.change(day, { target: { value: '2026-09-10' } })
   fireEvent.change(screen.getByLabelText(/^Why/), { target: { value: '  The bank unfroze the account  ' } })
   fireEvent.click(screen.getByRole('button', { name: 'Record the release' }))
   await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))

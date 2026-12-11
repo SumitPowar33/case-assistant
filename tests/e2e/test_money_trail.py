@@ -43,3 +43,16 @@ def test_the_io_records_a_transfer_and_a_hold_and_sees_the_table_of_the_accused(
     table = page.get_by_role("table", name="Link to each accused")
     expect(table.get_by_role("row").filter(has_text="A2")).to_contain_text("Rs 2,24,000.50 credited")
     expect(table.get_by_role("row").filter(has_text="A2")).to_contain_text("Money only")
+
+    # the bank unfreezes: the hold is released once with a day and a reason; it stays in the table and stops counting as frozen
+    expect(page.get_by_role("heading", name="Release a hold")).to_be_visible()
+    release_day = page.get_by_label("Date of the bank entry").nth(2)
+    assert release_day.get_attribute("max"), "no day after today can be picked"
+    page.locator("select[name=holdId]").select_option(index=1)
+    release_day.fill("2026-09-10")
+    page.get_by_label("Why (the bank unfroze").fill("Fictional bank unfroze the account")
+    page.get_by_role("button", name="Record the release").click()
+    expect(page.get_by_text("Frozen by banks: Rs 0")).to_be_visible()
+    held_row = page.get_by_role("table").filter(has_text="Fictional A/c XXXX4471").get_by_role("row").filter(has_text="Released on 2026-09-10")
+    expect(held_row).to_contain_text("Fictional bank unfroze the account")
+    expect(page.get_by_role("heading", name="Release a hold")).to_have_count(0)   # nothing is left to release

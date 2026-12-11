@@ -49,6 +49,47 @@ Fresh container: PostgreSQL started, role and databases made, gateway packages i
 
 **For the reviewer:** V87 and the `money` read kind; the Dashboard order question above; confirm that the Money hold tracker's `exists (money_hold)` filter (line 58) should still list a case whose holds are all released.
 
+### Reviewer (session 176, Saturday, started 02:05 IST)
+The Builder and Breaker entries were both there. Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed; `add_repo` is not offered, clone, fetch and push work. Baseline on the breaker's head (71ca4ce): all 8 suites PASS.
+
+**Reviewed:** the night's diff (9bce95e..71ca4ce, 30 files), starting with the breaker's list: V86 and V87 (constraints, trigger, kept rows; `fir_id` of the release table has no index of its own, but the unique key on `hold_id` serves every read and a case's holds are few), `MoneyTrailController` (release route, 409 by the unique key, protected-read line), the three controllers that add up held money, the Dashboard cap, the 11 catalogs, the tests (they check dates, refusals, totals and logging, not only status codes).
+
+**Fixed** (3, each with its test)
+1. **Marathi "रोख" means cash as well as hold.** The new release texts said "रोख काढा" ("take out cash"). They now use "होल्ड" as the existing `money.saveHold` and `money.holds` do (`mr.json`: `money.release`, `money.releaseHold`, `money.saveRelease`, `money.stillHeld`).
+2. **The release form's date had no upper limit** (breaker's open risk): `max` is today (India), so a future day cannot be picked; the server still refuses it. `MoneyTrail.test.tsx` checks the attribute.
+3. **No browser test for the Money trail release:** `tests/e2e/test_money_trail.py` now continues to the release (form shown, `max` set, hold released with a day and a reason, the frozen total falls to Rs 0, the hold stays in the table as released, the form goes). `docs/TESTING.md` now names this test (it was missing from the list).
+
+**Answered, no change**
+- The Dashboard's "nearest" order (breaker): `summons_due` is above 0 only when the next court date is within 7 days (`CourtController` line 69), so ordering by next date is the same as ordering by what is due soonest; a summons due today is never in the "N more" line. Decision 102.
+- The Money hold tracker's `exists (money_hold)` filter (breaker): a case whose holds are all released stays on the tracker, with held 0; the report to the Magistrate for the freeze can still be due. Kept.
+- Other readers of `money_hold`: re-checked with a search of `src/main`; only the four the builder changed.
+
+**Coverage:** nothing uncovered in tonight's files (core: the touched controllers have no missed line; web: `Dashboard.tsx` and `MoneyTrail.tsx` 100% statements). The next kind of test in docs/TESTING.md "Not covered yet" (the browser test, then the upgrade test) was done on earlier nights; tonight's browser test is the new one.
+
+**Tests:** `scripts/test-all.sh` on the final code: all 8 PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser).
+- Counts: repo rules + packs 84 / 84, typing engine 77 / 77, gateway 467 / 467, web 1224 / 1225 (1 runs only with a real model), database rules 509 / 509, core 644 / 644, browser 74 / 77 (3 skipped: no nginx here).
+- Core 99.29% lines / 98.53% branches (gates 98 / 96). Web 99.98% statements / 98.25% branches / 99.50% functions (gates 99 / 96 / 97). Gateway 99.9% (gate 98). No gate raised (nothing rose 2 points since the gates were set; core branches and web functions sit about 2.5 above, to be raised when a session decides the gap is stable).
+
+**Blocked:** unchanged: the rest of 13f (needs the amount lost, or a cross-case search, question 1 of session 68), 13i's other left-overs (ICJS feed or an AI brief). The 16 Nov list has only blocked parts.
+
+**Skipped:** mutation runs; the 3 nginx tests; screenshots. No second item was built: the builder's item was complete and the night's time went on the checks above.
+
+**Decisions taken for Sumit:** 102 below.
+
+**For tomorrow's builder**
+1. Left from earlier nights: the other 13 changes of `case_deadline` in `scripts/mutate_legal_sql.py`; a field edited while a save is on its way; vitest 5 or a newer Stryker (development only; clears the dev-only `npm audit` items); screenshots of the Admin and call-record side panels and of the new Money trail column and form.
+2. `money_hold_release.fir_id` has no index (only the unique key on `hold_id`); add one if a district view ever reads releases by case.
+3. Then the next unblocked item 13 left-over under Next, saying which and why (the 16 Nov list has only blocked parts left).
+
+**Questions for Sumit** (session 176): none new. Still open, most important first: what to build next now that your 16 Nov list has only blocked parts (session 161's 4); may the checked English translation go into the accused's copy (156); should a lab report not yet received hold back the final report (162's 1).
+
+### Tonight in short (11 to 12 Dec: sessions 174, 175 and 176)
+- Session 174 (21:05, builder): a bank hold can be released once, with a day and a reason; it stays on record, stops counting as held on the Money trail, the hold tracker and the freeze, and shows on the Money trail screen (V86). The Dashboard shows only the 5 nearest summons and 5 nearest court dates, with a "N more in the court tracker" link.
+- Session 175 (23:35, breaker): 1 fix: the typed release reason of a protected case was shown with no log line; it is now a logged read (V87, new "Money trail" kind on the Protected reads screen).
+- Session 176 (02:05, reviewer): 3 small fixes: a Marathi word that also means "cash" replaced by "होल्ड"; the release date cannot be picked after today; a browser test for the release.
+- Tests: all 8 suites pass; coverage level (core 99.29 / 98.53, web statements 99.98 and branches 98.25, gateway 99.9); no gate raised.
+- UI design pull requests waiting for Sumit's merge: #8 to #17 (ten open; GitHub did not report whether each merges cleanly at this hour). `ui/design-20261206` has no pull request; no `ui/design-20261208` to `20261211` branch exists.
+
 ## Tonight 8 Dec 2026 (night of 8 to 9 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 171, Tuesday, started 21:05 IST)
@@ -968,6 +1009,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 | 6 to 7 Dec | 84 / 84 | 77 / 77 | 424 / 424 | 1172 / 1173 (1 runs only with a real model) | 507 / 507 | 618 / 618 | 72 / 75 (3 skipped: no nginx here) | 99.28 / 98.46 | 99.99 / 98.26 | 99.91 | 13h's reminder letter and sample mark, V83 entry times for the copy; 13i's summons due (Court tracker and Dashboard) | 9 (162: 2, 150: 2, 151: 1, 153: 1, 156: 1, 157: 1, 167: 1; 163's 1 answered by default) |
 | 7 to 8 Dec | 84 / 84 | 77 / 77 | 440 / 440 | 1189 / 1190 (1 runs only with a real model) | 507 / 507 | 628 / 628 | 73 / 76 (3 skipped: no nginx here) | 99.28 / 98.45 | 99.98 / 98.25 | 99.9 | accused's copy reads the chargesheet as at the signing; required texts need a visible character; 13g court date on the property register | 9 (none new, none answered) |
 | 8 to 9 Dec | 84 / 84 | 77 / 77 | 467 / 467 | 1220 / 1221 (1 runs only with a real model) | 507 / 507 | 636 / 636 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.53 | 99.98 / 98.24 | 99.9 | 13i court date on the Dashboard and Deadlines part; optional notes need a visible character; protected reads of court, search and lab records logged | 9 (none new, none answered) |
+| 11 to 12 Dec | 84 / 84 | 77 / 77 | 467 / 467 | 1224 / 1225 (1 runs only with a real model) | 509 / 509 | 644 / 644 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.53 | 99.98 / 98.25 | 99.9 | 13f's release of a bank hold (V86); Dashboard court lines capped at five; protected reads of a release reason logged (V87) | 9 (none new, none answered) |
+
+11 to 12 Dec against the last row (the night of 8 to 9 Dec): no drop (core line equal and branch equal, web statements equal and branch +0.01, gateway equal). Every suite has as many tests or more (web +4, database rules +2, core +8; the browser has the same 77, one longer). Open questions equal at 9. The nights of 9 to 11 Dec have no row: no entry for them is on the branch.
 
 8 to 9 Dec against the night before: no real drop (core line +0.01 and branch +0.08; web statements equal and branch -0.01, within rounding; gateway equal). Every suite has as many tests or more (gateway +27, web +31, core +8, browser +1). Open questions equal at 9.
 
@@ -1103,6 +1147,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 99. **A court date is shown beside the deadlines, not made one** (session 171, item 13i): the Dashboard names a court date within 7 days under "Needs your attention" (not again where a summons or duty line already names it) and lists coming ones among "Coming deadlines", marked "Court date"; the case's Deadlines part shows the next one. It is not a row of `case_deadline`, so the "Deadlines in 7 days" count, the Supervisor review, the district view and the live board count legal limits only. Reverse it by saying court dates should count as deadlines.
 100. **Reading a protected case's search memos and lab or medical requests is logged** (session 173, V85), as the court record is since session 172: their typed text may name the victim. It only adds lines to the Protected reads list. Reverse: remove the two `reads.fir` calls in `SearchController` and `ExpertRequestController`.
 101. **A bank hold is released once, as a new kept row** (session 174, V86, question 2 of session 68): the day, a reason of 3 to 1000 visible characters, by the case team; the hold itself is not changed, and a released hold stops counting as held everywhere money held is added up. A part-release is not built: record the release and a new hold for what is still held. Reverse it by saying so; the table can be left unused.
+102. **The Dashboard's "N more in the court tracker" cuts summons by next court date** (session 176): a summons counts as due only when the next date is within 7 days, so the nearest date is the one due soonest and a summons due today is never the hidden one. Reverse it by saying so; the cap is the constant `SHOWN` in `Dashboard.tsx`.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
