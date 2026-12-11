@@ -107,6 +107,15 @@ class MoneyHoldApiTest {
     }
 
     @Test
+    void aReleasedHoldNoLongerCountsAsHeldOnTheCaseOrOnItsFreeze() throws Exception {
+        db.sql("insert into money_hold_release (fir_id, hold_id, released_on, reason, recorded_by) select fir_id, id, ?, 'Fictional bank unfroze', ? from money_hold where account = 'fict00004471'")
+                .params(today, io).update();
+        var one = tracker(io).get(0);
+        assertThat(one.get("held_paise").asLong()).isEqualTo(10000);                // only the other account's hold is still held
+        assertThat(one.get("freezes").get(0).get("held_paise").asLong()).isZero();
+    }
+
+    @Test
     void theTrackerShowsThe1930ReportTheMoneyAndEachFreezeOfTheUsersOnlineFraudCases() throws Exception {
         var rows = tracker(io);
         assertThat(firNos(rows)).containsExactly(1, 4);          // the theft and the other IO's case are not here

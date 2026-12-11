@@ -109,6 +109,20 @@ class CaseFileApiTest {
     }
 
     @Test
+    void aSavedReplyTextOfAProtectedCaseIsShownToTheTeamOnlyAndTheReadIsLogged() throws Exception {
+        // the saved reply text is read through this route only (reviewer 9 Dec): a reply may name the victim, so the read is the logged one
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        UUID n = db.sql("insert into notice (fir_id, kind, addressee, items_requested, body, issued_at, reply_due_on, status, signed_by) values (?, 'BNSS_94', 'Nodal Officer, Fictional Bank', array['Statement'], 'Fictional notice body', now(), current_date + 7, 'sent', ?) returning id")
+                .params(fir, ioId).query(UUID.class).single();
+        db.sql("insert into notice_reply (notice_id, received_at, channel, checks, reply_text) values (?, '2026-10-10T10:00Z', 'email', '[]', 'Fictional bank: the account of the Fictional Victim was frozen.')").param(n).update();
+        String logged = "select count(*) from protected_read where what = 'fir_text' and fir_id = ?";
+        mvc.perform(get("/api/firs/" + fir + "/case-file").header("Authorization", outsider)).andExpect(status().isNotFound());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();
+        assertThat(read(fir, io).toString()).contains("Fictional Victim was frozen");
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isOne();
+    }
+
+    @Test
     void readingAProtectedCaseIsLogged() throws Exception {
         db.sql("insert into fir_section (fir_id, act, section) values (?, 'BNS', '64(1)')").param(fir).update();
         read(fir, io);
@@ -214,6 +228,8 @@ class CaseFileApiTest {
         assertThat(p.get(4).get("text").asText()).isEqualTo("Rs 100,000.00 held in account XX3333");
         assertThat(p.toString()).doesNotContain("Fictional Accused Name").doesNotContain("XX9999");
         assertThat(read(other, io).get(1).get("text").asText()).isEqualTo("Rs 1.00 held in account XX9999");
+        db.sql("insert into money_hold_release (fir_id, hold_id, released_on, reason, recorded_by) select fir_id, id, date '2026-09-02', 'Fictional court order', ? from money_hold where account = 'XX3333'").param(ioId).update();
+        assertThat(read(fir, io).get(4).get("text").asText()).isEqualTo("Rs 100,000.00 held in account XX3333 | released on 02 Sep 2026: Fictional court order");
     }
     @Test
     void certificatesInForceArePassagesWithoutTheSignersName() throws Exception {

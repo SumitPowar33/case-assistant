@@ -116,6 +116,59 @@ class MoneyTrailApiTest {
         assertThatThrownBy(() -> db.sql("delete from money_hold").update()).hasMessageContaining("kept as written");
     }
 
+    ResultActions release(String who, UUID firId, Object holdId, String date, String reason) throws Exception {
+        var body = new LinkedHashMap<String, Object>();
+        body.put("date", date);
+        body.put("reason", reason);
+        return mvc.perform(post("/api/firs/" + firId + "/money-trail/holds/" + holdId + "/release").header("Authorization", who).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
+    }
+
+    UUID holdRow(UUID firId, long paise, String heldOn) {
+        return db.sql("insert into money_hold (fir_id, account, amount_paise, held_on, recorded_by) values (?, 'Fictional A/c XXXX4471', ?, ?::date, ?) returning id")
+                .params(firId, paise, heldOn, ioId).query(UUID.class).single();
+    }
+
+    @Test
+    void aReleasedHoldIsKeptWithItsDayAndReasonAndStopsCountingAsHeld() throws Exception {
+        UUID h1 = holdRow(fir, 6200000, "2026-09-03"), h2 = holdRow(fir, 100000, "2026-09-04");
+        release(io, fir, h1, "2026-09-10", "  The bank unfroze the account after the Fictional court's order  ").andExpect(status().isCreated());
+        mvc.perform(get("/api/firs/" + fir + "/money-trail").header("Authorization", io)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.held_paise").value(100000))
+                .andExpect(jsonPath("$.holds[0].amount_paise").value(6200000)).andExpect(jsonPath("$.holds[0].released_on").value("2026-09-10"))
+                .andExpect(jsonPath("$.holds[0].release_reason").value("The bank unfroze the account after the Fictional court's order"))
+                .andExpect(jsonPath("$.holds[1].released_on").doesNotExist());
+        release(io, fir, h1, "2026-09-11", "Again").andExpect(status().isConflict());              // once only
+        assertThatThrownBy(() -> db.sql("update money_hold_release set reason = 'changed'").update()).hasMessageContaining("kept as written");
+        assertThatThrownBy(() -> db.sql("delete from money_hold_release").update()).hasMessageContaining("kept as written");
+        assertThat(db.sql("select amount_paise from money_hold where id = ?").param(h1).query(Long.class).single()).isEqualTo(6200000);   // the hold stays as written
+        assertThat(h2).isNotNull();
+    }
+
+    @Test
+    void aBadReleaseIsRefusedAndNothingIsKept() throws Exception {
+        UUID h = holdRow(fir, 100000, "2026-09-03");
+        UUID otherHold = holdRow(fir(2), 100000, "2026-09-03");
+        release(io, fir, h, "2026-09-02", "Before the hold").andExpect(status().isBadRequest());
+        release(io, fir, h, "2099-01-01", "In the future").andExpect(status().isBadRequest());
+        release(io, fir, h, "03/09/2026", "Not a date").andExpect(status().isBadRequest());
+        release(io, fir, h, "2026-09-10", "  ").andExpect(status().isBadRequest());
+        release(io, fir, h, "2026-09-10", "\u200b\u00a0\u200b").andExpect(status().isBadRequest());   // invisible spaces are no reason
+        release(io, fir, h, "2026-09-10", "no").andExpect(status().isBadRequest());
+        release(io, fir, otherHold, "2026-09-10", "Another case's hold").andExpect(status().isNotFound());
+        release(io, fir, UUID.randomUUID(), "2026-09-10", "No such hold").andExpect(status().isNotFound());
+        assertThat(db.sql("select count(*) from money_hold_release").query(Long.class).single()).isZero();
+        release(io, fir, h, "2026-09-03", "Released the same day").andExpect(status().isCreated());   // the day it was put is allowed
+    }
+
+    @Test
+    void onlyTheCaseTeamReleasesAHold() throws Exception {
+        UUID h = holdRow(fir, 100000, "2026-09-03");
+        release(outsider, fir, h, "2026-09-10", "Not my case").andExpect(status().isForbidden());
+        release(desk, fir, h, "2026-09-10", "Front desk").andExpect(status().isForbidden());
+        mvc.perform(post("/api/firs/" + fir + "/money-trail/holds/" + h + "/release").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isUnauthorized());
+        assertThat(db.sql("select count(*) from money_hold_release").query(Long.class).single()).isZero();
+    }
+
     @Test
     void anAccusedWithOnlyAnIndependentLinkIsShownAsSuch() throws Exception {
         UUID a1 = person(fir, "accused", "A1", "Fictional Caller");

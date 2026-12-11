@@ -215,3 +215,23 @@ test('court dates sit among the deadlines by day and never push a deadline out o
   await coming.findAllByText('Court date')
   expect(coming.getAllByRole('listitem').map((li) => li.textContent!.match(/FIR (\d+)/)![1])).toEqual(['40', '1', '2', '3', '4', '5', '49', '20'])
 })
+
+test('only the nearest five summons and five court dates are lines; the rest are one count that opens the tracker', async () => {
+  const dated = [7, 6, 5, 4, 3, 2, 1, 0].map((n) => inCourt(n))
+  const owed = [1, 2, 3, 4, 5, 6].map((n) => inCourt(n, { fir_id: `s${n}`, fir_no: 60 + n, summons_due: 1 }))
+  stubCourt([], [...dated, ...owed])
+  render(<Dashboard />)
+  const attention = within(await screen.findByRole('region', { name: 'Needs your attention' }))
+  expect(await attention.findByText('4 more in the court tracker')).toBeTruthy()
+  expect(attention.getAllByText(/Serve before/)).toHaveLength(5)
+  expect(attention.queryByText(/FIR 66\/2026/)).toBeNull()                      // the 6th summons, 6 days away
+  expect(attention.getAllByText(/Next court date/).map((e) => e.textContent!.match(/FIR (\d+)/)![1])).toEqual(['40', '41', '42', '43', '44'])
+  expect(attention.getByText('4 more in the court tracker').closest('.row')!.querySelector('a')!.getAttribute('href')).toBe('#/court')
+})
+
+test('with five or fewer court lines there is no count line', async () => {
+  stubCourt([], [inCourt(0), inCourt(1)])
+  render(<Dashboard />)
+  await screen.findAllByText(/FIR 40\/2026/)
+  expect(screen.queryByText(/more in the court tracker/)).toBeNull()
+})

@@ -85,8 +85,9 @@ class CaseFileController {
                 where t.fir_id = ? order by t.transferred_on, t.recorded_at limit 100""").params(firId));
         add(rows, "money", db.sql("""
                 select 'Bank hold on ' || to_char(h.held_on, 'DD Mon YYYY') as title,
-                       'Rs ' || to_char(h.amount_paise / 100.0, 'FM999,999,999,990.00') || ' held in account ' || h.account || coalesce(' | bank reply ' || e.label, '') as text
-                from money_hold h left join evidence_item e on e.id = h.evidence_item_id
+                       'Rs ' || to_char(h.amount_paise / 100.0, 'FM999,999,999,990.00') || ' held in account ' || h.account || coalesce(' | bank reply ' || e.label, '')
+                       || coalesce(' | released on ' || to_char(r.released_on, 'DD Mon YYYY') || ': ' || r.reason, '') as text
+                from money_hold h left join evidence_item e on e.id = h.evidence_item_id left join money_hold_release r on r.hold_id = h.id
                 where h.fir_id = ? order by h.held_on, h.recorded_at limit 100""").params(firId));
         // session 95 (item 17): the BSA 63(4) certificates in force (a certificate replaced by a correction is left out); the signer's
         // name is not given, only the part, the device, the hash and where and when it was signed

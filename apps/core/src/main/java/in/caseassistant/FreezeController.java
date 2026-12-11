@@ -50,7 +50,7 @@ class FreezeController {
         var rows = db.sql("""
                 select n.id, n.addressee, to_json(n.items_requested)::text as accounts, n.status, n.issued_at,
                        ist_date(n.issued_at) + effective_policy_days(f.station_id, 'freeze_report_days', 1) as report_due_on,
-                       (select coalesce(sum(h.amount_paise), 0) from money_hold h where h.fir_id = n.fir_id
+                       (select coalesce(sum(h.amount_paise), 0) from money_hold h where h.fir_id = n.fir_id and not exists (select 1 from money_hold_release rr where rr.hold_id = h.id)
                           and upper(regexp_replace(h.account, '\\s', '', 'g')) in (select upper(regexp_replace(a, '\\s', '', 'g')) from unnest(n.items_requested) a)) as held_paise
                 from notice n join fir f on f.id = n.fir_id
                 where n.fir_id = ? and n.kind = 'BNSS_106' and n.status <> 'draft' order by n.issued_at""").param(firId).query().listOfRows();

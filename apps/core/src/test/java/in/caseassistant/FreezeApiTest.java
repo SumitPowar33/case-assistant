@@ -64,6 +64,15 @@ class FreezeApiTest {
     }
 
     @Test
+    void aReleasedHoldIsNotCountedAsHeldOnTheFreeze() throws Exception {
+        freezeNotice(true);
+        db.sql("insert into money_hold (fir_id, account, amount_paise, held_on, recorded_by) values (?,'fict00004471',620000,?,?)").params(fir, today.minusDays(2), io).update();
+        mvc.perform(get("/api/firs/" + fir + "/freezes").header("Authorization", bearer)).andExpect(jsonPath("$[0].held_paise").value(620000));
+        db.sql("insert into money_hold_release (fir_id, hold_id, released_on, reason, recorded_by) select fir_id, id, ?, 'Fictional bank unfroze', ? from money_hold").params(today, io).update();
+        mvc.perform(get("/api/firs/" + fir + "/freezes").header("Authorization", bearer)).andExpect(jsonPath("$[0].held_paise").value(0));
+    }
+
+    @Test
     void aSentFreezeNoticeIsDueForTheMagistrateUntilReportedThenItsReleaseIsRecordedWithAReason() throws Exception {
         UUID n = freezeNotice(true);
         db.sql("insert into money_hold (fir_id, account, amount_paise, held_on, recorded_by) values (?,'fict00004471',620000,?,?), (?,'OTHER0001',100,?,?)")

@@ -49,7 +49,7 @@ class MoneyHoldController {
                   c.kind as complaint_kind, c.received_at as complaint_received_at, st.done_at as report_1930_at,
                   case when identity_protected_case(f.id) or exists (select 1 from person p where p.fir_id = f.id and p.identity_masked) then null else st.note end as report_1930_note,
                   (select coalesce(sum(t.amount_paise), 0) from money_transfer t where t.fir_id = f.id) as transferred_paise,
-                  (select coalesce(sum(h.amount_paise), 0) from money_hold h where h.fir_id = f.id) as held_paise
+                  (select coalesce(sum(h.amount_paise), 0) from money_hold h where h.fir_id = f.id and not exists (select 1 from money_hold_release rr where rr.hold_id = h.id)) as held_paise
                 from fir f join police_station s on s.id = f.station_id
                   left join complaint c on c.fir_id = f.id
                   left join complaint_step st on st.complaint_id = c.id and st.step_id = ?
@@ -67,7 +67,7 @@ class MoneyHoldController {
                   ist_date(n.issued_at) + effective_policy_days(f.station_id, 'freeze_report_days', 1) as report_due_on,
                   (select on_date from freeze_step s where s.notice_id = n.id and s.kind = 'reported') as reported_on,
                   (select on_date from freeze_step s where s.notice_id = n.id and s.kind = 'released') as released_on,
-                  (select coalesce(sum(h.amount_paise), 0) from money_hold h where h.fir_id = n.fir_id
+                  (select coalesce(sum(h.amount_paise), 0) from money_hold h where h.fir_id = n.fir_id and not exists (select 1 from money_hold_release rr where rr.hold_id = h.id)
                      and upper(regexp_replace(h.account, '\\s', '', 'g')) in (select upper(regexp_replace(a, '\\s', '', 'g')) from unnest(n.items_requested) a)) as held_paise
                 from notice n join fir f on f.id = n.fir_id
                 where n.fir_id = any(?) and n.kind = 'BNSS_106' and n.status not in ('draft', 'cancelled')

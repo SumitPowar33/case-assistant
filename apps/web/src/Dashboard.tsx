@@ -41,13 +41,19 @@ export default function Dashboard() {
   const toYou = (calls.data?.rows ?? []).flatMap((c) => c.sent.filter((s) => s.to_you && Date.now() - Date.parse(s.sent_at) < 86_400_000).map((s) => ({ ...c, at: s.sent_at })))
   // item 13i: summons not yet served with the next court date within 7 days (decision 94), from the court tracker (cases this officer may open)
   const court = useLoad<{ cases?: CourtCase[] }>(user?.station_id ? '/court' : null)
-  const summons = (court.data?.cases ?? []).filter((c) => (c.summons_due ?? 0) > 0)
+  // the nearest few only (a district officer reaches hundreds of cases); the rest are one link to the court tracker
+  const SHOWN = 5
+  const byDate = (a: CourtCase, b: CourtCase) => String(a.next_date).localeCompare(String(b.next_date))
+  const allSummons = (court.data?.cases ?? []).filter((c) => (c.summons_due ?? 0) > 0).sort(byDate)
+  const summons = allSummons.slice(0, SHOWN)
   // item 13i: the next court date of each case. Not a legal limit, so the counts of deadlines never include it (decision 99)
   const today = istToday()
   const hearings = (court.data?.cases ?? []).flatMap((c) => c.next_date && c.next_date >= today
     ? [{ ...c, due_on: c.next_date, days_left: (Date.parse(c.next_date) - Date.parse(today)) / 86_400_000 }] : [])
   // within 7 days, unless a summons or duty line above already names that date
-  const dates = hearings.filter((h) => h.days_left <= 7 && !(h.summons_due ?? 0) && !clashes.some((c) => c.fir_id === h.fir_id && c.on_date === h.due_on))
+  const allDates = hearings.filter((h) => h.days_left <= 7 && !(h.summons_due ?? 0) && !clashes.some((c) => c.fir_id === h.fir_id && c.on_date === h.due_on)).sort((a, b) => a.days_left - b.days_left)
+  const dates = allDates.slice(0, SHOWN)
+  const moreCourt = allSummons.length - summons.length + allDates.length - dates.length
   // the first six deadlines are never pushed out by court dates
   const coming = [...(data?.deadlines.slice(0, 6) ?? []).map((d) => ({ ...d, label: kind(d) })),
     ...hearings.slice(0, 6).map((h) => ({ ...h, label: t('dash.hearing') }))].sort((a, b) => a.days_left - b.days_left)
@@ -117,6 +123,12 @@ export default function Dashboard() {
                 </div>
               )
             })}
+            {moreCourt > 0 && (
+              <div className="row">
+                <div><strong>{t('dash.moreCourt', { n: moreCourt })}</strong></div>
+                <a className="btn" href="#/court">{t('dash.open')}</a>
+              </div>
+            )}
             {soon.length === 0 && !data.pocso_open?.length && !clashes.length && !toYou.length && !summons.length && !dates.length ? <p className="row empty">{t('dash.nothing')}</p> : soon.map((d, i) => {
               const u = urgency(d.days_left)
               return (

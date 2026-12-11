@@ -5,7 +5,7 @@ import { useLoad } from './useLoad'
 import { useT } from './i18n'
 
 type Transfer = { id: string; from_account: string; to_account: string; amount_paise: number; transferred_on: string; evidence_label: string | null; to_person: string | null }
-type Hold = { id: string; account: string; amount_paise: number; held_on: string; evidence_label: string | null }
+type Hold = { id: string; account: string; amount_paise: number; held_on: string; evidence_label: string | null; released_on?: string | null; release_reason?: string | null }
 type Accused = { person_id: string; label: string | null; name: string | null; received_paise: number; account_holder: boolean; second_links: number; status: string }
 type Data = { evidence: { id: string; label: string }[]; transfers: Transfer[]; holds: Hold[]; accused: Accused[]; transferred_paise: number; held_paise: number }
 
@@ -27,14 +27,17 @@ export default function MoneyTrail({ firId }: { firId: string }) {
   const list = <T,>(x: T[]) => Array.isArray(x) ? x : []
   const evidence = list(data.evidence), transfers = list(data.transfers), holds = list(data.holds), accused = list(data.accused)
 
+  const open = holds.filter((h) => !h.released_on)
+
   /** Reads the form, sends it with its own literal route and body (the contract tests read both), then clears the form. */
-  async function save(e: React.FormEvent<HTMLFormElement>, kind: 'transfer' | 'hold') {
+  async function save(e: React.FormEvent<HTMLFormElement>, kind: 'transfer' | 'hold' | 'release') {
     e.preventDefault()
     setError('')
     const form = e.currentTarget, f = new FormData(form)
     const v = (k: string) => String(f.get(k) ?? '').trim()
     try {
       if (kind === 'transfer') await send(`/firs/${firId}/money-trail/transfers`, 'POST', { from: v('from'), to: v('to'), toPersonId: v('toPersonId'), amount: Number(v('amount')), date: v('date'), evidenceId: v('evidenceId') })
+      else if (kind === 'release') await send(`/firs/${firId}/money-trail/holds/${v('holdId')}/release`, 'POST', { date: v('date'), reason: v('reason') })
       else await send(`/firs/${firId}/money-trail/holds`, 'POST', { account: v('account'), amount: Number(v('amount')), date: v('date'), evidenceId: v('evidenceId') })
       form.reset()
       setVersion((n) => n + 1)
@@ -71,9 +74,10 @@ export default function MoneyTrail({ firId }: { firId: string }) {
         {holds.length > 0 && (
           <div className="table-scroll"><table>
             <caption>{t('money.holds')}</caption>
-            <thead><tr>{(['Date', 'Account', 'Amount', 'Reply'] as const).map((c) => <th key={c} scope="col">{t(`money.col${c}`)}</th>)}</tr></thead>
+            <thead><tr>{(['Date', 'Account', 'Amount', 'Reply', 'Status'] as const).map((c) => <th key={c} scope="col">{t(`money.col${c}`)}</th>)}</tr></thead>
             <tbody>{holds.map((r) => (
-              <tr key={r.id}><td>{r.held_on}</td><td>{r.account}</td><td>{rupees(r.amount_paise)}</td><td>{r.evidence_label ?? '—'}</td></tr>
+              <tr key={r.id}><td>{r.held_on}</td><td>{r.account}</td><td>{rupees(r.amount_paise)}</td><td>{r.evidence_label ?? '—'}</td>
+                <td>{r.released_on ? <>{t('money.releasedOn', { date: r.released_on })}<div className="sub">{r.release_reason}</div></> : t('money.stillHeld')}</td></tr>
             ))}</tbody>
           </table></div>
         )}
@@ -99,6 +103,18 @@ export default function MoneyTrail({ firId }: { firId: string }) {
           {replyField}
           <button type="submit">{t('money.saveHold')}</button>
         </form>
+        {open.length > 0 && (
+          <form className="record-form" onSubmit={(e) => void save(e, 'release')}>
+            <h3>{t('money.release')}</h3>
+            <label>{t('money.releaseHold')} <select name="holdId" required defaultValue="">
+              <option value="" disabled>{t('money.releaseHold')}</option>
+              {open.map((h) => <option key={h.id} value={h.id}>{`${h.account} · ${rupees(h.amount_paise)} · ${h.held_on}`}</option>)}
+            </select></label>
+            <label>{t('money.date')} <input name="date" type="date" required /></label>
+            <label>{t('money.releaseReason')} <input name="reason" required minLength={3} maxLength={1000} /></label>
+            <button type="submit">{t('money.saveRelease')}</button>
+          </form>
+        )}
       </section>
       <section aria-labelledby="money-links">
         <h2 id="money-links">{t('money.links')}</h2>

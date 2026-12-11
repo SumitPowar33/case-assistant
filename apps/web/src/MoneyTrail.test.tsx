@@ -105,3 +105,28 @@ test('empty and malformed answers are tolerated, and a failed load is shown', as
   render(<MoneyTrail firId="f1" />)
   expect(await screen.findByRole('alert')).toBeTruthy()
 })
+
+test('a hold is released with a date and a reason; a released hold is named as such and cannot be picked again', async () => {
+  const calls = stub(undefined, { ...data, holds: [
+    { id: 'h1', account: 'Fictional A/c XXXX4471', amount_paise: 620000, held_on: '2026-09-03', evidence_label: null },
+    { id: 'h2', account: 'Fictional A/c XXXX9020', amount_paise: 100000, held_on: '2026-09-04', evidence_label: null, released_on: '2026-09-10', release_reason: 'Fictional court order' }] })
+  render(<MoneyTrail firId="f1" />)
+  await screen.findByText('Release a hold')
+  expect(screen.getByText('Released on 2026-09-10').closest('td')!.textContent).toContain('Fictional court order')
+  expect(screen.getByText('Held').closest('tr')!.textContent).toContain('Fictional A/c XXXX4471')
+  const pick = screen.getByLabelText('Hold') as HTMLSelectElement
+  expect(Array.from(pick.options).map((o) => o.value)).toEqual(['', 'h1'])         // the released hold is not offered
+  fireEvent.change(pick, { target: { value: 'h1' } })
+  fireEvent.change(screen.getAllByLabelText('Date of the bank entry')[2], { target: { value: '2026-09-10' } })
+  fireEvent.change(screen.getByLabelText(/^Why/), { target: { value: '  The bank unfroze the account  ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Record the release' }))
+  await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true))
+  expect(calls.find((c) => c.method === 'POST')).toMatchObject({ url: '/api/firs/f1/money-trail/holds/h1/release', body: { date: '2026-09-10', reason: 'The bank unfroze the account' } })
+})
+
+test('with every hold released there is no release form', async () => {
+  stub(undefined, { ...data, holds: [{ id: 'h2', account: 'Fictional A/c XXXX9020', amount_paise: 100000, held_on: '2026-09-04', evidence_label: null, released_on: '2026-09-10', release_reason: 'Fictional court order' }] })
+  render(<MoneyTrail firId="f1" />)
+  await screen.findByText('Released on 2026-09-10')
+  expect(screen.queryByText('Release a hold')).toBeNull()
+})

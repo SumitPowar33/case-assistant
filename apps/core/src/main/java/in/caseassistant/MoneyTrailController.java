@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,6 +41,8 @@ class MoneyTrailController {
     record Hold(@NotBlank @Size(min = 2, max = 120) String account, @NotNull @DecimalMin("0.01") @Digits(integer = 12, fraction = 2) BigDecimal amount,
             @NotBlank String date, String evidenceId) {}
 
+    record Release(@NotBlank String date, @NotBlank @Size(min = 3, max = 1000) String reason) {}
+
     private final JdbcClient db;
     private final CaseTeam team;
 
@@ -56,8 +59,8 @@ class MoneyTrailController {
                 from money_transfer t left join evidence_item e on e.id = t.evidence_item_id left join person_public p on p.id = t.to_person_id
                 where t.fir_id = ? order by t.transferred_on, t.recorded_at""").params(firId).query().listOfRows();
         var holds = db.sql("""
-                select h.id, h.account, h.amount_paise, h.held_on, e.label as evidence_label
-                from money_hold h left join evidence_item e on e.id = h.evidence_item_id
+                select h.id, h.account, h.amount_paise, h.held_on, e.label as evidence_label, r.released_on, r.reason as release_reason
+                from money_hold h left join evidence_item e on e.id = h.evidence_item_id left join money_hold_release r on r.hold_id = h.id
                 where h.fir_id = ? order by h.held_on, h.recorded_at""").params(firId).query().listOfRows();
         // one row per accused: money that reached them, account-holder mark, and the independent links still standing
         var accused = db.sql("""
@@ -77,7 +80,7 @@ class MoneyTrailController {
         out.put("holds", holds);
         out.put("accused", accused);
         out.put("transferred_paise", db.sql("select coalesce(sum(amount_paise), 0) from money_transfer where fir_id = ?").param(firId).query(Long.class).single());
-        out.put("held_paise", db.sql("select coalesce(sum(amount_paise), 0) from money_hold where fir_id = ?").param(firId).query(Long.class).single());
+        out.put("held_paise", db.sql("select coalesce(sum(amount_paise), 0) from money_hold h where fir_id = ? and not exists (select 1 from money_hold_release r where r.hold_id = h.id)").param(firId).query(Long.class).single());
         return out;
     }
 
@@ -101,6 +104,23 @@ class MoneyTrailController {
                 values (?, ?, ?, ?, ?, ?) returning id""")
                 .params(firId, h.account.trim(), paise(h.amount), pastDate(h.date), optionalId(h.evidenceId), me)
                 .query(UUID.class).single());
+    }
+
+    /** The bank unfroze or a court ordered release: a new kept row; the hold stays as written and stops counting as held. */
+    @PostMapping("/holds/{holdId}/release")
+    ResponseEntity<Map<String, Object>> release(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId, @PathVariable UUID holdId, @Valid @RequestBody Release r) {
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
+        LocalDate heldOn = db.sql("select held_on from money_hold where id = ? and fir_id = ?").params(holdId, firId).query(LocalDate.class).optional()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        LocalDate on = pastDate(r.date);
+        if (on.isBefore(heldOn)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A hold cannot be released before the day it was put.");
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", db.sql("insert into money_hold_release (fir_id, hold_id, released_on, reason, recorded_by) values (?, ?, ?, ?, ?) returning id")
+                    .params(firId, holdId, on, r.reason.trim(), me).query(UUID.class).single()));
+        } catch (DuplicateKeyException twice) {   // the unique key decides, so two releases at the same moment give one row and one 409
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This hold is already released.");
+        }
     }
 
     /** Runs the insert; a person or evidence item that is not of this case (or not an accused) is a 400, not a database message. */

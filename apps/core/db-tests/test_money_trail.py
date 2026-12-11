@@ -45,3 +45,32 @@ def test_the_receiver_is_an_accused_and_everything_belongs_to_the_same_case(db):
     ev = one(db, "INSERT INTO evidence_item(fir_id,label,description,kind,seized_at,seizure_memo) VALUES (%s,'E-1','Demo reply','document',now(),'memo') RETURNING id", other)[0]
     with pytest.raises(REFUSED):   # evidence of another case
         db.execute(HOLD, (fir, 100, ev, io))
+
+
+RELEASE = "INSERT INTO money_hold_release(fir_id,hold_id,released_on,reason,recorded_by) VALUES (%s,%s,%s,%s,%s) RETURNING id"
+
+
+def test_a_release_is_kept_once_and_fits_its_hold(db):
+    st, io, fir = seed_case(db)
+    h = one(db, HOLD, fir, 100, None, io)[0]      # held on 2026-09-03
+    for day in ("2026-09-02", "2999-01-01"):      # before the hold; in the future
+        with pytest.raises(psycopg.errors.RaiseException):
+            db.execute(RELEASE, (fir, h, day, "Demo bank unfroze", io))
+    for reason in ("", "  ", "ab"):
+        with pytest.raises(psycopg.errors.CheckViolation):
+            db.execute(RELEASE, (fir, h, "2026-09-10", reason, io))
+    r = one(db, RELEASE, fir, h, "2026-09-03", "Demo bank unfroze", io)[0]
+    with pytest.raises(psycopg.errors.UniqueViolation):   # once only
+        db.execute(RELEASE, (fir, h, "2026-09-10", "Again", io))
+    for sql in ("UPDATE money_hold_release SET reason='changed' WHERE id=%s", "DELETE FROM money_hold_release WHERE id=%s"):
+        with pytest.raises(psycopg.errors.RaiseException):
+            db.execute(sql, (r,))
+
+
+def test_a_release_names_a_hold_of_the_same_case(db):
+    st, io, fir = seed_case(db)
+    other = one(db, """INSERT INTO fir(station_id,fir_year,fir_no,gd_entry_no,registered_at,information_received_at,contents_original,contents_language,action_taken)
+                       VALUES (%s,2026,215,'GD-18',now(),now(),'x','mr','investigate') RETURNING id""", st)[0]
+    h = one(db, HOLD, other, 100, None, io)[0]
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        db.execute(RELEASE, (fir, h, "2026-09-10", "Demo bank unfroze", io))
