@@ -828,6 +828,7 @@
  "reads.what.court": "Court dates and witness summons",
  "reads.what.search": "Search and seizure memos",
  "reads.what.lab": "Lab and medical requests",
+ "reads.what.money": "Money trail",
  "fr.part": "Final report",
  "fr.title": "Final report under {cite}",
  "fr.lede": "The officer writes the facts in brief and the evidence for the charges. The SHO or SP approves the draft or returns it with a reason; the officer who submitted it signs. Nobody approves their own submission. Filing with the court is recorded under Chargesheets.",

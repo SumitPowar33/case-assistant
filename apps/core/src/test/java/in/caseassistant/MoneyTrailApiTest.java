@@ -161,6 +161,34 @@ class MoneyTrailApiTest {
     }
 
     @Test
+    void aReleaseReasonOfAProtectedCaseIsReadLoggedAndAnOrdinaryCaseIsNot() throws Exception {
+        // breaker 11 Dec: the reason is typed text that may name the victim (BNS 72), so showing it on a protected case is a logged read
+        UUID h = holdRow(fir, 100000, "2026-09-03");
+        UUID plain = fir(2);
+        UUID h2 = holdRow(plain, 100000, "2026-09-03");
+        release(io, fir, h, "2026-09-10", "Released at the request of the Fictional Victim").andExpect(status().isCreated());
+        release(io, plain, h2, "2026-09-10", "Released by the bank").andExpect(status().isCreated());
+        String logged = "select count(*) from protected_read where what = 'money' and fir_id = ?";
+        mvc.perform(get("/api/firs/" + fir + "/money-trail").header("Authorization", io)).andExpect(status().isOk());
+        mvc.perform(get("/api/firs/" + plain + "/money-trail").header("Authorization", io)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();          // not protected yet
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        mvc.perform(get("/api/firs/" + fir + "/money-trail").header("Authorization", outsider)).andExpect(status().isNotFound());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();          // an outsider's refused read is no read
+        mvc.perform(get("/api/firs/" + fir + "/money-trail").header("Authorization", io)).andExpect(status().isOk());
+        assertThat(db.sql(logged).param(fir).query(Long.class).single()).isOne();
+        assertThat(db.sql(logged).param(plain).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void aProtectedCaseWithNoReleaseShowsNoTypedTextSoNothingIsLogged() throws Exception {
+        holdRow(fir, 100000, "2026-09-03");
+        db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
+        mvc.perform(get("/api/firs/" + fir + "/money-trail").header("Authorization", io)).andExpect(status().isOk());
+        assertThat(db.sql("select count(*) from protected_read where fir_id = ?").param(fir).query(Long.class).single()).isZero();
+    }
+
+    @Test
     void onlyTheCaseTeamReleasesAHold() throws Exception {
         UUID h = holdRow(fir, 100000, "2026-09-03");
         release(outsider, fir, h, "2026-09-10", "Not my case").andExpect(status().isForbidden());

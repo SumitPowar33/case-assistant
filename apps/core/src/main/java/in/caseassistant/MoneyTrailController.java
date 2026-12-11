@@ -45,15 +45,18 @@ class MoneyTrailController {
 
     private final JdbcClient db;
     private final CaseTeam team;
+    private final ProtectedReads reads;
 
-    MoneyTrailController(JdbcClient db, CaseTeam team) {
+    MoneyTrailController(JdbcClient db, CaseTeam team, ProtectedReads reads) {
+        this.reads = reads;
         this.db = db;
         this.team = team;
     }
 
     @GetMapping
     Map<String, Object> trail(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId) {
-        team.requireTeam(CaseTeam.user(jwt), firId);
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
         var transfers = db.sql("""
                 select t.id, t.from_account, t.to_account, t.amount_paise, t.transferred_on, e.label as evidence_label, p.label as to_person
                 from money_transfer t left join evidence_item e on e.id = t.evidence_item_id left join person_public p on p.id = t.to_person_id
@@ -77,6 +80,8 @@ class MoneyTrailController {
         var out = new LinkedHashMap<String, Object>();
         out.put("evidence", db.sql("select id, label from evidence_item where fir_id = ? order by label").param(firId).query().listOfRows());
         out.put("transfers", transfers);
+        // a release reason is typed text that may name the victim (BNS 72): on a protected case showing one is a logged read
+        if (holds.stream().anyMatch(h -> h.get("release_reason") != null) && team.identityProtected(firId)) reads.fir(me, firId, "money");
         out.put("holds", holds);
         out.put("accused", accused);
         out.put("transferred_paise", db.sql("select coalesce(sum(amount_paise), 0) from money_transfer where fir_id = ?").param(firId).query(Long.class).single());

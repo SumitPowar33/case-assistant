@@ -32,6 +32,23 @@ Fresh container: PostgreSQL started, role `caseapp` and the databases made, pack
 3. The Dashboard cap: summons lines sorted by next date with the nearest hidden behind "N more"; a summons due today must never be the hidden one; the count line when only summons or only dates overflow.
 4. A protected case: the release reason is typed text and is shown in "Ask the case file" and on the Money trail to the case team only; check it is not read by anyone outside the team and whether a read of it needs a log line.
 
+### Breaker (session 175, night of 11 to 12 Dec, started 23:35 IST)
+Fresh container: PostgreSQL started, role and databases made, gateway packages installed (the first baseline's gateway line failed only for the missing `fastapi`; rerun green). `add_repo` is not offered; clone, fetch and push work. Baseline on the builder's head: all 8 suites PASS.
+
+**Attacked** (from the builder's list): the release route and its refusals; every reader of `money_hold` (only the four the builder changed: Money trail, Money hold tracker, Freeze, case file; no other reader counts a released hold); the Dashboard cap (sort and count line); a protected case's release reason; supply chain.
+
+**Broke, fixed:** a protected case's release reason (typed text, may name the victim) was shown on the Money trail without a protected-read log line, unlike the search memos and lab notes. Tests first: `MoneyTrailApiTest.aReleaseReasonOfAProtectedCaseIsReadLoggedAndAnOrdinaryCaseIsNot` (a protected case is logged once for the team, an outsider's refused read is not logged, an ordinary case is not logged) and `aProtectedCaseWithNoReleaseShowsNoTypedTextSoNothingIsLogged`. Fix: migration V87 adds `money` to the kinds of `protected_read`; `MoneyTrailController.trail` logs it when a release reason is shown on a protected case (the case file route already logs the whole case as `fir_text`). `test_protected_reads.py` lists the new kind, `MigrationTest` expects 87, 11 catalogs get `reads.what.money` (the Protected reads screen's label), ARCHITECTURE-TENANCY item 4 names it. This answers builder question 4.
+
+**Held, no new test needed:** another case's hold and a missing hold both 404; outsider and front desk refused; two releases (the unique key gives 409); invisible-only and short reasons refused; before-hold and future dates refused (both controller and trigger).
+
+**Scans:** `npm audit --omit=dev` 0; full `npm audit` still lists dev-only moderate/high items (vitest, vite, esbuild, minimatch, glob, ajv) whose fix is vitest 5 (breaking, already open from earlier nights); `pip-audit` on the gateway: none; secret grep (keys, tokens, private keys): none. gitleaks not installable here.
+
+**Open risks:** the Dashboard hides summons by next-date order, not by whether the summons itself is due soonest (a summons due today on a case with a far next date can be in the "N more" line); not changed, because the builder's rule was "nearest"; the reviewer may want it decided. The date input on the release form has no `max` (server refuses a future date).
+
+**Tests:** `scripts/test-all.sh` all 8 PASS. Core 99% lines / 98% branches (gates 98 / 96); gateway 99.91%; web gates passed; no gate raised. Core had 1 new migration test line and 2 new API tests; no web test needed (a catalog key only).
+
+**For the reviewer:** V87 and the `money` read kind; the Dashboard order question above; confirm that the Money hold tracker's `exists (money_hold)` filter (line 58) should still list a case whose holds are all released.
+
 ## Tonight 8 Dec 2026 (night of 8 to 9 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 171, Tuesday, started 21:05 IST)
