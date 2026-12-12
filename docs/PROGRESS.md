@@ -74,6 +74,47 @@ The Builder entry was there. Fresh container: PostgreSQL started, role `caseapp`
 
 **For the reviewer:** (1) the new guard patterns for over-refusal (run your own factual questions through both engines); (2) V90 against any import or undo path that updates a sent notice; (3) whether the hand-masked rule should also reach other station lists that show typed words.
 
+### Reviewer (session 179, Sunday, started 02:05 IST)
+The Builder and Breaker entries were both there. Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed; `add_repo` is not offered, clone, fetch and push work. Baseline on the breaker's head (7b3062c): all 8 suites PASS.
+
+**Reviewed:** the night's diff (865623f..7b3062c, 42 files), starting with the breaker's list: V88 to V90, the property register, lab list and final report reads, the IO at the signing, the notice cut-off of the copy, the release reason check, both AI guards and the two-engine table, the new tests (they read the withheld fields, the log lines and the refused SQL, not only status codes), the 11 catalogs.
+
+**Fixed** (3, each with its test)
+1. **The trigger mutation script had never tested V90** (breaker's open risk): `dropped()` counted every trigger a migration ever drops as gone, and V90 drops `notice_sent_recorded` and creates it again. It now reads the migrations in order (only `accused_link_kept` and `readiness_override_kept` are really gone). Run on V90's trigger, all database tests: 17 of 17 changes noticed (one does not apply). `docs/TESTING.md` says so, with a warning that two jobs at once can make a change look as if it does not apply.
+2. **Over-refusal in Ask the case file** (breaker's point 1): about 95 factual questions an officer asks (bail on record, who recorded or signed, CDR, alibi checked, Hindi and Marathi) through both real engines: 8 refused. "Who did the post mortem?", "Who did the seizure panchnama?" and "Who did A1 call most often?" were refused by the old catch-all "who did". They now go on, but only when the question ends there (a few words of who did a step, or whom a person called); "Who did the post mortem and the murder?", "Who did the post mortem? Who did the stabbing?" and "Who did A1 call before he stabbed her?" are still refused. Same text in the browser and the gateway; 10 rows in `tests/repo_rules/test_question_guard_same.py`, a web test in `askFile.test.ts`. Decision 105. Still refused, on purpose: "Who attacked first according to W1?", "Is the witness genuine?", "पंचनामा कोणी केला?" (the Marathi list waits for the prosecutor).
+3. **Marathi label of the new protected-read kind** said "मालमत्ता" (assets); the menu calls the register "मुद्देमाल", so the Protected reads screen now does too.
+
+**Answered, no change**
+- V90 against import and undo (breaker 2): no app path updates a sent notice except sending a draft once (`RecordsController` line 603) and the reply status (659); an import inserts (the moment is the insert's, read with the batch's approval by `greatest`); undo deletes. Held.
+- The hand-masked rule on other station lists (breaker 3): the lists a station reader outside the team gets with typed words are the property register, Property out, the lab list and the Money hold tracker, and all four now withhold on a person masked by hand; the court list and the roster's court warnings carry no names, the court record is case team only.
+- The copy route adding a `final_report` line through the print route (breaker's open risk): an extra line, never a missing one; kept.
+
+**Coverage:** nothing uncovered in tonight's files (`ExpertRequestController`, `FinalReportController`, `PropertyController`, `MoneyTrailController` no missed line or branch). The "Not covered yet" kinds (browser test, upgrade test) were done on earlier nights; tonight's time went on the mutation run of V90. The lowest-covered older code is what is left everywhere: catch blocks of checked exceptions that cannot happen (JSON of the database's own rows, SHA-256, HMAC) in `RecordsController`, `CdrController`, `AiChainController`, `ImportController`, and `?? ''` fall-backs in `Notices.tsx` and `FrontDesk.tsx`: no tests added (they would test nothing).
+
+**Tests:** `scripts/test-all.sh` on the final code: all 8 PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser).
+- Counts: repo rules + packs 85 / 85 (the two-engine table +10 rows), typing engine 77 / 77, gateway 469 / 469, web 1229 / 1230 (1 runs only with a real model; +1 tonight), database rules 513 / 513, core 654 / 654, browser 74 / 77 (3 skipped: no nginx here).
+- Core 99.29% lines / 98.54% branches (gates 98 / 96). Web 99.99% statements / 98.23% branches / 99.50% functions (gates 99 / 96 / 97; read from `coverage-final.json`). Gateway gate 98 passed (99.9). No gate raised (nothing rose 2 points since the gates were set).
+
+**Blocked:** unchanged: the rest of 13f (needs the amount lost, or a cross-case search, question 1 of session 68), 13i's other left-overs (ICJS feed or an AI brief). The 16 Nov list has only blocked parts.
+
+**Skipped:** no item was built (the night's builder item was finished and the review, the guard probe and the mutation run took the time); the 3 nginx tests; the core suite in a second order; screenshots (no layout change).
+
+**Decisions taken for Sumit:** 105 below.
+
+**For tomorrow's builder**
+1. Left from earlier nights: a field edited while a save is on its way; vitest 5 or a newer Stryker (development only; clears the dev-only `npm audit` items); screenshots of the Admin and call-record side panels and of the Money trail column and form; the core suite in a second order (flaky-test check).
+2. The guards still refuse "Who attacked first according to W1?" and "Who hit the car first according to the FIR?" (an accident case). Do not loosen them without the prosecutor's review; list them for it.
+3. Then the next unblocked item 13 left-over under Next, saying which and why (the 16 Nov list has only blocked parts left).
+
+**Questions for Sumit** (session 179): none new (decision 105 can be reversed as written). Still open, most important first: what to build next now that your 16 Nov list has only blocked parts (session 161's 4); may the checked English translation go into the accused's copy (156); should a lab report not yet received hold back the final report (162's 1).
+
+### Tonight in short (12 to 13 Dec: sessions 177, 178 and 179)
+- Session 177 (21:05, builder, weekly review): 11 fixes, the biggest: the property register sent a protected case's hand-over words (who received an item, where, why) to the front desk; reads of a protected case's property and final report are now logged (V88); a notice sent after the report was signed no longer changes the accused's copy (V89), and the copy names the IO at the signing; more bail and outcome questions refused by Ask the case file. The last 13 deadline mutations run: all noticed after one new test.
+- Session 178 (23:35, breaker): 6 fixes: about 40 more guilt, outcome and belief wordings refused (and an officer's own bail-order errands let through); a direct call to the gateway could hide a question after a blank line; the lab list showed a hand-masked person's case words to the front desk; the copy named today's IO when there was none at the signing; a sent notice's moment of sending could be moved (V90).
+- Session 179 (02:05, reviewer): 3 fixes: the mutation script had silently skipped V90's trigger (now 17 of 17 noticed); "Who did the post mortem?" and "Who did A1 call most often?" are answered again; a Marathi label.
+- Tests: all 8 suites pass; coverage level (core 99.29 / 98.54, web statements 99.99 and branches 98.23, gateway 99.9); no gate raised.
+- UI design pull requests waiting for Sumit's merge: #8 to #17 (ten open). No `ui/design-20261208` or later branch exists.
+
 
 ## Tonight 11 Dec 2026 (night of 11 to 12 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
@@ -1083,6 +1124,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 | 7 to 8 Dec | 84 / 84 | 77 / 77 | 440 / 440 | 1189 / 1190 (1 runs only with a real model) | 507 / 507 | 628 / 628 | 73 / 76 (3 skipped: no nginx here) | 99.28 / 98.45 | 99.98 / 98.25 | 99.9 | accused's copy reads the chargesheet as at the signing; required texts need a visible character; 13g court date on the property register | 9 (none new, none answered) |
 | 8 to 9 Dec | 84 / 84 | 77 / 77 | 467 / 467 | 1220 / 1221 (1 runs only with a real model) | 507 / 507 | 636 / 636 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.53 | 99.98 / 98.24 | 99.9 | 13i court date on the Dashboard and Deadlines part; optional notes need a visible character; protected reads of court, search and lab records logged | 9 (none new, none answered) |
 | 11 to 12 Dec | 84 / 84 | 77 / 77 | 467 / 467 | 1224 / 1225 (1 runs only with a real model) | 509 / 509 | 644 / 644 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.53 | 99.98 / 98.25 | 99.9 | 13f's release of a bank hold (V86); Dashboard court lines capped at five; protected reads of a release reason logged (V87) | 9 (none new, none answered) |
+| 12 to 13 Dec | 85 / 85 | 77 / 77 | 469 / 469 | 1229 / 1230 (1 runs only with a real model) | 513 / 513 | 654 / 654 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.54 | 99.99 / 98.23 | 99.9 | weekly review (11 fixes, V88, V89); last 13 deadline mutations; breaker 6 fixes (V90); V90 trigger mutation run 17 of 17; guard over-refusals | 9 (none new, none answered) |
+
+12 to 13 Dec against the last row (11 to 12 Dec): no drop (core line equal and branch +0.01, web statements +0.01 and branch -0.02, within rounding of 1 test's branches, gateway equal). Every suite has as many tests or more (repo rules +1, gateway +2, web +5, database rules +4, core +10, browser equal). Open questions equal at 9.
 
 11 to 12 Dec against the last row (the night of 8 to 9 Dec): no drop (core line equal and branch equal, web statements equal and branch +0.01, gateway equal). Every suite has as many tests or more (web +4, database rules +2, core +8; the browser has the same 77, one longer). Open questions equal at 9. The nights of 9 to 11 Dec have no row: no entry for them is on the branch.
 
@@ -1224,6 +1268,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 
 103. **Ask the case file refuses bail, acquittal and outcome questions put with "can", "should", "will the court"** (weekly review, session 177), e.g. "Can A1 get bail?", "Will the court acquit A1?", "क्या A1 को जमानत मिलेगी?": they ask the AI to foresee a court's decision. Questions of record ("When was bail granted?", "What is the bail amount?") still go on. Reverse it by saying so; the patterns are at the end of `PREDICT` in `askFile.ts` and the gateway's `predict`.
 104. **The property register withholds an item's description and its newest hand-over's words from those outside the case team also when a person of the case is masked by hand** (weekly review, session 177), as "Property out" already did. Reverse it by saying so (`withheld` in `PropertyController.register`).
+105. **Ask the case file answers "who did" a procedural step and "whom did A1 call"** (reviewer, session 179): "Who did the post mortem?", "Who did the seizure panchnama?", "Who did A1 call most often?" go on, but only when nothing follows but "of the victim/body/deceased" or "most often/first/last"; every other "who did" is refused as before. Reverse it by saying so: the lookahead after `did` in the first `(who|whom)` pattern of `GUILT` in `askFile.ts` and the gateway's `guilt`.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
