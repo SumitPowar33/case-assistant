@@ -720,6 +720,19 @@ class AccusedCopyApiTest {
     }
 
     @Test
+    void aCaseWithNoOfficerAtTheSignatureNamesNoneInTheCopyThoughOneWasAssignedLater() throws Exception {   // breaker 12 Dec 2026
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        UUID later = user(station, "io");
+        db.sql("update app_user set full_name = 'Fictional Later IO' where id = ?").param(later).update();
+        // the first assignment after the signing came from no officer: there was none at the signing
+        db.sql("insert into fir_io_assignment (fir_id, from_io, to_io, assigned_by, reason, at) values (?,null,?,?,'Fictional first assignment', clock_timestamp())")
+                .params(fir, later, shoId).update();
+        db.sql("update fir set io_id = ? where id = ?").params(later, fir).update();
+        assertThat(read("/copies/" + accused, sho).get("report").get("head").get("io_name").isNull()).isTrue();
+        assertThat(read("/print", sho).get("head").get("io_name").asText()).isEqualTo("Fictional Later IO");
+    }
+
+    @Test
     void aNoticeLoadedFromTheOldRegisterAfterTheSignatureButIssuedBeforeItStaysOutOfTheCopy() throws Exception {   // reviewer 7 Dec 2026
         sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
         var before = read("/copies/" + accused, io);

@@ -150,10 +150,12 @@ class FinalReportController {
                 from fir f join police_station s on s.id = f.station_id left join district dt on dt.id = s.district_id join state_pack sp on sp.code = s.state_code
                 -- the IO as at the signing for a copy (weekly review 12 Dec 2026): the newest assignment by then, or, when the only
                 -- assignments came later, the IO the first of them took the case from; the paper of now names today's IO
+                -- (breaker 12 Dec 2026: a first later assignment from no officer means none at the signing, not today's IO)
                 left join app_user io on io.id = coalesce(
                     (select a.to_io from fir_io_assignment a where a.fir_id = f.id and a.at <= cast(:until as timestamptz) order by a.at desc, a.id desc limit 1),
-                    (select a.from_io from fir_io_assignment a where a.fir_id = f.id and a.at > cast(:until as timestamptz) order by a.at, a.id limit 1),
-                    f.io_id)
+                    case when exists (select 1 from fir_io_assignment a where a.fir_id = f.id and a.at > cast(:until as timestamptz))
+                         then (select a.from_io from fir_io_assignment a where a.fir_id = f.id and a.at > cast(:until as timestamptz) order by a.at, a.id limit 1)
+                         else f.io_id end)
                 left join final_report_draft d on d.fir_id = f.id
                 left join app_user ap on ap.id = d.decided_by and d.status in ('approved', 'signed') left join app_user sg on sg.id = d.signed_by
                 left join lateral (select * from chargesheet c where c.fir_id = f.id and """ + CHARGESHEET_AS_OF + """
