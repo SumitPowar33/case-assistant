@@ -3,7 +3,8 @@ scripts/test-all.sh). The day counts of the law live in SQL functions and the de
 187(3)), 24 hours (BNSS 58), two months (BNSS 193(2)), 90 days (BNSS 193(3)(ii)), the day of remand counted as day 1,
 earlier custody counted. This changes one number or one comparison at a time in the newest definition of each of them,
 runs apps/core/db-tests on that copy, and lists every change the tests did not notice ("survived"). Needs PostgreSQL as
-the database tests do. Usage: python scripts/mutate_legal_sql.py [--list]
+the database tests do. Usage: python scripts/mutate_legal_sql.py [--list] [--only NAME] [--from N]
+(--only: the changes of one function or view; --from: start at its Nth change, to finish a run stopped for time)
 """
 import os
 import re
@@ -76,17 +77,23 @@ def run(f, mutated):
 
 def main():
     all_ = list(mutants())
+    if "--only" in sys.argv:
+        all_ = [m for m in all_ if m[0] == sys.argv[sys.argv.index("--only") + 1]]
+    first = int(sys.argv[sys.argv.index("--from") + 1]) if "--from" in sys.argv else 1
     if "--list" in sys.argv:
         for name, f, _, what in all_:
             print(f"{name:26} {f.name:50} {what}")
         return
     survived = []
     for i, (name, f, mutated, what) in enumerate(all_, 1):
+        if i < first:
+            continue
         killed = run(f, mutated)
         print(f"[{i}/{len(all_)}] {'killed  ' if killed else 'SURVIVED'} {name}: {what}", flush=True)
         if not killed:
             survived.append(f"{name} ({f.name}): {what}")
-    print(f"\n{len(all_) - len(survived)} of {len(all_)} changes noticed by the database tests")
+    tried = len(all_) - first + 1
+    print(f"\n{tried - len(survived)} of {tried} changes noticed by the database tests")
     for s in survived:
         print("  survived:", s)
     sys.exit(1 if survived else 0)

@@ -152,6 +152,18 @@ class CourtApiTest {
     }
 
     @Test
+    void aCaseWithOnlyAPastCourtDateIsNeverDueThoughItsSummonsAreNotServed() throws Exception {   // weekly review 12 Dec 2026
+        // the step below in the test that follows added a past date to a case whose next date was already day 8, so it proved nothing
+        event(io, fir, "prosecution_evidence", days(-3), "").andExpect(status().isCreated());
+        summons(io, fir, "Fictional Witness A", "not_served", days(-4)).andExpect(status().isCreated());
+        mvc.perform(get("/api/court").header("Authorization", io)).andExpect(jsonPath("$.cases[0].summons_open").value(1))
+                .andExpect(jsonPath("$.cases[0].next_date").isEmpty())
+                .andExpect(jsonPath("$.cases[0].summons_due").value(0)).andExpect(jsonPath("$.counts.summons_due").value(0));
+        event(io, fir, "prosecution_evidence", days(6), "").andExpect(status().isCreated());   // a coming date makes it due
+        mvc.perform(get("/api/court").header("Authorization", io)).andExpect(jsonPath("$.cases[0].summons_due").value(1));
+    }
+
+    @Test
     void summonsNotServedWithTheNextCourtDateWithinSevenDaysAreDue() throws Exception {   // item 13i: a reminder for a summons not served
         UUID second = fir(station, 2, db.sql("select io_id from fir where id = ?").param(fir).query(UUID.class).single());
         UUID third = fir(station, 3, db.sql("select io_id from fir where id = ?").param(fir).query(UUID.class).single());

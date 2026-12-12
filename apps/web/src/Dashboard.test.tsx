@@ -147,7 +147,7 @@ test('summons not served before a court date within 7 days are an attention line
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     calls.push(url)
     const body = url.startsWith('/api/dashboard') ? { cases: 1, due_in_7_days: 0, notices_waiting: 0, deadlines: [] }
-      : url === '/api/court' ? { cases: [row({}), row({ fir_id: 'f2', fir_no: 8, next_date: '2027-01-20', summons_due: 0 })], counts: { coming: 2, no_date: 0, summons_due: 1 } } : []
+      : url === '/api/court' ? { cases: [row({}), row({ fir_id: 'f2', fir_no: 8, next_date: istToday(Date.now() + 30 * 86_400_000), summons_due: 0 })], counts: { coming: 2, no_date: 0, summons_due: 1 } } : []
     return { ok: true, status: 200, json: async () => body }
   }))
   render(<Dashboard />)

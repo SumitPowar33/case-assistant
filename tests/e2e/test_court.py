@@ -8,6 +8,11 @@ from playwright.sync_api import expect
 from test_load_data import setup_station, sign_in
 
 
+def ist_today():
+    """Today in India, as the server counts days (weekly review 12 Dec 2026: the machine's own date was used)."""
+    return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=5, minutes=30))).date()
+
+
 def test_the_io_follows_the_court_dates_and_the_summons_of_a_case(core, page):
     api, _, _ = core
     accounts = setup_station(core, "crt", roles=("io",))
@@ -19,7 +24,7 @@ def test_the_io_follows_the_court_dates_and_the_summons_of_a_case(core, page):
         "informationReceivedAt": "2026-10-30T09:30:00+05:30", "contentsOriginal": "Fictional information about a fictional cheque forgery.",
         "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, io)
     assert status == 201, fir
-    coming = (datetime.date.today() + datetime.timedelta(days=20)).isoformat()
+    coming = (ist_today() + datetime.timedelta(days=20)).isoformat()
 
     sign_in(page, "io.crt", accounts["io.crt"])
     page.goto(page.url.split("#")[0] + "#/court")
@@ -79,8 +84,8 @@ def test_a_summons_not_served_before_a_court_date_within_7_days_is_marked_until_
         "informationReceivedAt": "2026-10-30T09:30:00+05:30", "contentsOriginal": "Fictional information about a fictional forgery.",
         "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, io)
     assert status == 201, fir
-    soon = (datetime.date.today() + datetime.timedelta(days=5)).isoformat()
-    yesterday = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    soon = (ist_today() + datetime.timedelta(days=5)).isoformat()
+    yesterday = (ist_today() - datetime.timedelta(days=1)).isoformat()
     assert api.call("POST", f"/api/firs/{fir['id']}/court-events", {"kind": "prosecution_evidence", "date": soon}, io)[0] == 201
     for witness, step in (("Fictional Seizure Witness", "not_served"), ("Fictional Complainant", "served")):
         assert api.call("POST", f"/api/firs/{fir['id']}/court-summons", {"witness": witness, "status": step, "date": yesterday}, io)[0] == 201
@@ -123,7 +128,7 @@ def test_the_next_court_date_is_on_the_dashboard_and_on_the_cases_deadlines(core
         "informationReceivedAt": "2026-10-30T09:30:00+05:30", "contentsOriginal": "Fictional information about a fictional forgery.",
         "contentsLanguage": "en", "actionTaken": "investigate", "ioId": me["id"]}, io)
     assert status == 201, fir
-    soon = (datetime.date.today() + datetime.timedelta(days=4)).isoformat()
+    soon = (ist_today() + datetime.timedelta(days=4)).isoformat()
     assert api.call("POST", f"/api/firs/{fir['id']}/court-events", {"kind": "arguments", "date": soon}, io)[0] == 201
 
     sign_in(page, "io.crw", accounts["io.crw"])
