@@ -80,6 +80,39 @@ class FinalReportApiTest {
         call(post(url("/submit")), io, null).andExpect(status().isOk());
     }
 
+    long reads(UUID reader) {
+        return db.sql("select count(*) from protected_read where what = 'final_report' and reader = ? and fir_id = ?").params(reader, fir).query(Long.class).single();
+    }
+
+    @Test
+    void aProtectedCasesReportAndPaperAreReadLoggedAndAnOrdinaryCaseIsNot() throws Exception {
+        // weekly review 12 Dec: the facts, evidence and notes of a protected case's report were read and printed with no log line
+        call(put(url("")), io, words(FACTS, EVIDENCE)).andExpect(status().isOk());
+        call(get(url("")), io, null).andExpect(status().isOk());
+        call(get(url("/print")), io, null).andExpect(status().isOk());
+        assertThat(db.sql("select count(*) from protected_read").query(Long.class).single()).isZero();   // an ordinary case
+        db.sql("insert into fir_section (fir_id, act, section) values (?, 'BNS', '64(1)')").param(fir).update();
+        call(get(url("")), outsider, null).andExpect(status().isNotFound());
+        call(get(url("/print")), desk, null).andExpect(status().isNotFound());
+        assertThat(db.sql("select count(*) from protected_read").query(Long.class).single()).isZero();   // a refused read is not logged
+        call(get(url("")), io, null).andExpect(status().isOk());
+        call(get(url("")), io, null).andExpect(status().isOk());   // the same opening
+        assertThat(reads(ioId)).isEqualTo(1);
+        call(get(url("/print")), sho, null).andExpect(status().isOk());
+        assertThat(reads(shoId)).isEqualTo(1);
+    }
+
+    @Test
+    void aProtectedCaseWithNoReportAndNoItemShowsNoTypedTextSoNothingIsLogged() throws Exception {
+        db.sql("insert into fir_section (fir_id, act, section) values (?, 'BNS', '64(1)')").param(fir).update();
+        call(get(url("")), io, null).andExpect(status().isOk());
+        call(get(url("/print")), io, null).andExpect(status().isOk());
+        assertThat(reads(ioId)).isZero();
+        db.sql("insert into evidence_item (fir_id, label, description, kind, seized_at, seizure_memo) values (?, 'E-01', 'Fictional item', 'physical', '2026-10-02T10:00Z', 'SM-1')").param(fir).update();
+        call(get(url("/print")), io, null).andExpect(status().isOk());
+        assertThat(reads(ioId)).isEqualTo(1);
+    }
+
     @Test
     void theWholeWayFromDraftToSignature() throws Exception {
         call(get(url("")), io, null).andExpect(status().isOk()).andExpect(jsonPath("$.draft").doesNotExist())

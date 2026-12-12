@@ -154,8 +154,11 @@ test('the case list of the new-request form tolerates an answer of another shape
 })
 
 test('the subject of a request of a protected case is shown as withheld, in the list and over its steps', async () => {
-  stub({ ...list, requests: [req({ subject: null, withheld: true })] })
+  stub({ ...list, requests: [req({ subject: null, withheld: true, sent_to: null })] })
   render(<ExpertRequests />)
+  const row = (await screen.findByRole('table', { name: 'Forensic and medical requests' })).querySelectorAll('tr')[1]
+  expect(row.textContent).not.toContain('Fictional Lab')   // the lab or hospital is withheld too (weekly review 12 Dec)
+  expect(row.textContent?.split('Withheld (BNS 72)').length).toBe(3)   // the subject and the lab
   fireEvent.click(await screen.findByRole('button', { name: 'Withheld (BNS 72)' }))
   expect(await screen.findByRole('heading', { name: 'Steps of this request: Withheld (BNS 72)' })).toBeTruthy()
 })

@@ -154,6 +154,11 @@ class MoneyTrailApiTest {
         release(io, fir, h, "2026-09-10", "  ").andExpect(status().isBadRequest());
         release(io, fir, h, "2026-09-10", "\u200b\u00a0\u200b").andExpect(status().isBadRequest());   // invisible spaces are no reason
         release(io, fir, h, "2026-09-10", "no").andExpect(status().isBadRequest());
+        // weekly review 12 Dec: counted after trimming, with words of its own, not the database's refusal
+        release(io, fir, h, "2026-09-10", " ab ").andExpect(status().isBadRequest())
+                .andExpect(status().reason("Write why the hold was released, in 3 to 1000 characters."));
+        release(io, fir, h, "2026-09-10", "x".repeat(1001)).andExpect(status().isBadRequest());
+        release(io, fir, h, "2026-09-10", null).andExpect(status().isBadRequest());
         release(io, fir, otherHold, "2026-09-10", "Another case's hold").andExpect(status().isNotFound());
         release(io, fir, UUID.randomUUID(), "2026-09-10", "No such hold").andExpect(status().isNotFound());
         assertThat(db.sql("select count(*) from money_hold_release").query(Long.class).single()).isZero();

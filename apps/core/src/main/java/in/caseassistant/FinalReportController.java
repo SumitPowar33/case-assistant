@@ -44,11 +44,25 @@ class FinalReportController {
     private final JdbcClient db;
     private final CaseTeam team;
     private final ReadinessController readiness;
+    private final ProtectedReads reads;
 
-    FinalReportController(JdbcClient db, CaseTeam team, ReadinessController readiness) {
+    FinalReportController(JdbcClient db, CaseTeam team, ReadinessController readiness, ProtectedReads reads) {
         this.db = db;
         this.team = team;
         this.readiness = readiness;
+        this.reads = reads;
+    }
+
+    /**
+     * The report's facts, evidence and step notes, and the paper's seized items, are typed text that on a protected case may
+     * name the victim (BNS 72, POCSO 23): the case team's read of them is logged before it is sent (weekly review 12 Dec 2026),
+     * only when there is such text to show.
+     */
+    private void logRead(UUID me, UUID firId) {
+        if (db.sql("""
+                select identity_protected_case(f.id) and (exists (select 1 from final_report_draft where fir_id = f.id)
+                       or exists (select 1 from evidence_item where fir_id = f.id)) from fir f where f.id = ?""").param(firId).query(Boolean.class).single())
+            reads.fir(me, firId, "final_report");
     }
 
     private UUID stationOf(UUID firId) {
@@ -72,6 +86,7 @@ class FinalReportController {
         UUID me = CaseTeam.user(jwt);
         team.requireTeam(me, firId);
         var d = draft(firId);
+        logRead(me, firId);
         var out = new LinkedHashMap<String, Object>();
         out.put("draft", d == null ? null : db.sql("""
                 select d.id, d.language, d.facts_text, d.evidence_text, d.status, d.updated_at, s.full_name as submitted_by_name,
@@ -106,7 +121,9 @@ class FinalReportController {
      */
     @GetMapping("/print")
     Map<String, Object> print(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID firId) {
-        team.requireTeam(CaseTeam.user(jwt), firId);
+        UUID me = CaseTeam.user(jwt);
+        team.requireTeam(me, firId);
+        logRead(me, firId);
         return paper(firId, null);
     }
 
@@ -131,7 +148,13 @@ class FinalReportController {
                        """ + LAW + """
 
                 from fir f join police_station s on s.id = f.station_id left join district dt on dt.id = s.district_id join state_pack sp on sp.code = s.state_code
-                left join app_user io on io.id = f.io_id left join final_report_draft d on d.fir_id = f.id
+                -- the IO as at the signing for a copy (weekly review 12 Dec 2026): the newest assignment by then, or, when the only
+                -- assignments came later, the IO the first of them took the case from; the paper of now names today's IO
+                left join app_user io on io.id = coalesce(
+                    (select a.to_io from fir_io_assignment a where a.fir_id = f.id and a.at <= cast(:until as timestamptz) order by a.at desc, a.id desc limit 1),
+                    (select a.from_io from fir_io_assignment a where a.fir_id = f.id and a.at > cast(:until as timestamptz) order by a.at, a.id limit 1),
+                    f.io_id)
+                left join final_report_draft d on d.fir_id = f.id
                 left join app_user ap on ap.id = d.decided_by and d.status in ('approved', 'signed') left join app_user sg on sg.id = d.signed_by
                 left join lateral (select * from chargesheet c where c.fir_id = f.id and """ + CHARGESHEET_AS_OF + """
                                    order by c.recorded_at desc limit 1) c on true
@@ -223,7 +246,8 @@ class FinalReportController {
                                exists (select 1 from notice_reply r where r.notice_id = notice.id and greatest(r.received_at, r.recorded_at) <= cast(:until as timestamptz)) as replied
                         from notice where fir_id = :f and status in ('sent', 'reply_incomplete', 'complete')
                           -- a notice loaded from the old register was put on record when its load was approved, though dated before (reviewer 7 Dec 2026)
-                          and (cast(:until as timestamptz) is null or greatest(issued_at, (select b.approved_at from import_batch b where b.id = notice.import_batch_id))
+                          -- and one sent in the app is put on record when it is sent (V89), though the officer may date it before (weekly review 12 Dec 2026)
+                          and (cast(:until as timestamptz) is null or greatest(issued_at, sent_recorded_at, (select b.approved_at from import_batch b where b.id = notice.import_batch_id))
                                                                       <= cast(:until as timestamptz))) n
                   union all
                   select 7, 'expert_' || r.kind, (select label from evidence_item e where e.id = r.evidence_item_id),

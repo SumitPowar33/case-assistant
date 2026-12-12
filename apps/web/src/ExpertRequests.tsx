@@ -6,7 +6,7 @@ import { useT } from './i18n'
 import { useOnePaper } from './onePaper'
 
 type Request = {
-  id: string; fir_id: string; fir_no: number; fir_year: number; kind: string; subject: string | null; withheld: boolean; sent_to: string; sent_on: string
+  id: string; fir_id: string; fir_no: number; fir_year: number; kind: string; subject: string | null; withheld: boolean; sent_to: string | null; sent_on: string
   station: string; status: string; note: string | null; days_waiting: number | null; reminder_due: boolean
   evidence_label: string | null; reminded_on: string | null; item_status: string | null; sample_not_logged: boolean
 }
@@ -28,7 +28,7 @@ function reminderLetter(r: Request, officer: { full_name: string; rank: string }
   const fir = `FIR No. ${r.fir_no}/${r.fir_year}`
   const what = r.kind === 'medical' ? 'a medical examination report' : 'a forensic examination'
   return [
-    'To,', r.sent_to, '',
+    'To,', r.sent_to ?? '', '',
     `Subject: Reminder: report awaited on our request of ${dayText(r.sent_on)}, ${fir}, ${r.station}`, '',
     'Sir/Madam,', '',
     `On ${dayText(r.sent_on)} this police station sent you a request for ${what}${r.evidence_label ? ` of the item labelled ${r.evidence_label}` : ''} in ${fir}. `
@@ -193,7 +193,7 @@ export default function ExpertRequests() {
             <tr key={r.id}>
               <td><button type="button" className="btn" aria-pressed={r.id === picked} onClick={() => setPicked(r.id)}>{r.withheld ? t('common.withheld') : r.subject}</button>
                 <div className="sub">{t('fir.title', { no: r.fir_no, year: r.fir_year })} · {t.code('expKind', r.kind)}</div></td>
-              <td>{r.sent_to}<div className="sub">{r.sent_on}</div></td>
+              <td>{r.sent_to ?? t('common.withheld')}<div className="sub">{r.sent_on}</div></td>
               <td><span className={`chip ${STATUS_CHIP[r.status] ?? 'c-neu'}`}>{t.code('expStatus', r.status)}</span>
                 {r.note && <div className="sub">{r.note}</div>}
                 {r.sample_not_logged && <div><span className="chip c-warn">{t('exp.sampleNotLogged')}</span></div>}</td>

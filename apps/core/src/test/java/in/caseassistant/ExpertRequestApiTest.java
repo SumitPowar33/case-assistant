@@ -89,7 +89,8 @@ class ExpertRequestApiTest {
         mvc.perform(get("/api/firs/" + fir + "/expert-requests/" + r + "/steps").header("Authorization", io)).andExpect(status().isOk());
         assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();   // an ordinary case: nothing to log
         db.sql("update fir set sexual_offence = true where id = ?").param(fir).update();
-        mvc.perform(get("/api/expert-requests").header("Authorization", desk)).andExpect(jsonPath("$.requests[0].withheld").value(true));
+        mvc.perform(get("/api/expert-requests").header("Authorization", desk)).andExpect(jsonPath("$.requests[0].withheld").value(true))
+                .andExpect(jsonPath("$.requests[0].sent_to").isEmpty());   // weekly review 12 Dec: the lab or hospital may name the victim too
         assertThat(db.sql(logged).param(fir).query(Long.class).single()).isZero();   // nothing was shown
         mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[0].subject").value("Phone extraction, fictional"));
         assertThat(db.sql(logged).param(fir).query(Long.class).single()).isEqualTo(1);

@@ -184,6 +184,40 @@ class PropertyApiTest {
     }
 
     @Test
+    void theWordsOfAProtectedCasesHandOverAreWithheldFromTheFrontDeskAndTheTeamsReadIsLogged() throws Exception {
+        // weekly review 12 Dec: the register cleared only the description; the newest hand-over's receiver, place and purpose
+        // (typed text: an item returned to the victim names her) still reached the front desk
+        db.sql("insert into fir_section (fir_id, act, section) values (?, 'BNS', '64(1)')").param(fir).update();
+        UUID i = item(fir, "E-02", "physical");
+        handOver(malkhana, fir, i, "owner").andExpect(status().isCreated());
+        mvc.perform(get("/api/property").header("Authorization", desk)).andExpect(jsonPath("$.items[0].withheld").value(true))
+                .andExpect(jsonPath("$.items[0].description").isEmpty()).andExpect(jsonPath("$.items[0].received_by").isEmpty())
+                .andExpect(jsonPath("$.items[0].location").isEmpty()).andExpect(jsonPath("$.items[0].purpose").isEmpty())
+                .andExpect(jsonPath("$.items[0].status").value("released"));
+        assertThat(db.sql("select count(*) from protected_read").query(Long.class).single()).isZero();   // nothing of the victim was shown
+        UUID shoId = db.sql("select id from app_user where role = 'sho'").query(UUID.class).single();
+        mvc.perform(get("/api/property").header("Authorization", sho)).andExpect(jsonPath("$.items[0].received_by").value("HC Fictional Store"))
+                .andExpect(jsonPath("$.items[0].description").value("Fictional item"));
+        mvc.perform(get("/api/property").header("Authorization", sho));   // the same opening is one line
+        assertThat(db.sql("select count(*) from protected_read where what = 'property' and reader = ? and fir_id = ?").params(shoId, fir).query(Long.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void aMaskedPersonsCaseIsWithheldFromTheFrontDeskAndAnOrdinaryReadIsNotLogged() throws Exception {
+        UUID i = item(fir, "E-01", "physical");
+        handOver(io, fir, i, "malkhana").andExpect(status().isCreated());
+        mvc.perform(get("/api/property").header("Authorization", io)).andExpect(jsonPath("$.items[0].withheld").value(false));
+        mvc.perform(get("/api/property").header("Authorization", desk)).andExpect(jsonPath("$.items[0].withheld").value(false))
+                .andExpect(jsonPath("$.items[0].received_by").value("HC Fictional Store"));
+        assertThat(db.sql("select count(*) from protected_read").query(Long.class).single()).isZero();
+        db.sql("insert into person (fir_id, role, label, full_name, identity_masked) values (?, 'witness', 'W1', 'Fictional Witness', true)").param(fir).update();
+        mvc.perform(get("/api/property").header("Authorization", desk)).andExpect(jsonPath("$.items[0].withheld").value(true))
+                .andExpect(jsonPath("$.items[0].received_by").isEmpty()).andExpect(jsonPath("$.items[0].description").isEmpty());
+        mvc.perform(get("/api/property").header("Authorization", malkhana)).andExpect(jsonPath("$.items[0].withheld").value(false))
+                .andExpect(jsonPath("$.items[0].location").value("Fictional place"));
+    }
+
+    @Test
     void theHandOverPlaceMustBeOneOfTheList() throws Exception {
         UUID i = item(fir, "E-01", "physical");
         handOver(io, fir, i, "moon").andExpect(status().isBadRequest());

@@ -679,6 +679,47 @@ class AccusedCopyApiTest {
     }
 
     @Test
+    void aDraftNoticeSentAfterTheSignatureButDatedBeforeItStaysOutOfTheCopy() throws Exception {   // weekly review 12 Dec 2026
+        UUID draft = db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status)
+                values (?,'BNSS_94','Fictional Late Bank', array['Fictional statement'], 'Fictional demand.', 'draft') returning id""").param(fir).query(UUID.class).single();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        var before = read("/copies/" + accused, io);
+        call(post("/api/firs/" + fir + "/notices/" + draft + "/send"), io, "{\"issuedAt\":\"2026-10-05T10:00:00Z\"}").andExpect(status().isNoContent());
+        var copy = read("/copies/" + accused, io);
+        assertThat(copy.get("enclosures")).isEqualTo(before.get("enclosures"));
+        assertThat(copy.toString()).doesNotContain("Late Bank");
+        assertThat(read("/print", io).toString()).contains("Fictional Late Bank");   // the court's paper shows the case as it stands
+    }
+
+    @Test
+    void aNoticeSentBeforeTheSignatureIsInTheCopy() throws Exception {   // the other side of the rule above
+        UUID draft = db.sql("""
+                insert into notice (fir_id, kind, addressee, items_requested, body, status)
+                values (?,'BNSS_94','Fictional Early Bank', array['Fictional statement'], 'Fictional demand.', 'draft') returning id""").param(fir).query(UUID.class).single();
+        call(post("/api/firs/" + fir + "/notices/" + draft + "/send"), io, "{\"issuedAt\":\"2026-10-05T10:00:00Z\"}").andExpect(status().isNoContent());
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        assertThat(read("/copies/" + accused, io).toString()).contains("Fictional Early Bank");
+    }
+
+    @Test
+    void theCopyNamesTheInvestigatingOfficerAtTheSignatureNotOneAssignedLater() throws Exception {   // weekly review 12 Dec 2026
+        db.sql("update app_user set full_name = 'Fictional First IO' where id = ?").param(ioId).update();
+        sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
+        UUID later = user(station, "io");
+        db.sql("update app_user set full_name = 'Fictional Later IO' where id = ?").param(later).update();
+        // the case's only assignment row comes after the signing (an FIR loaded with its IO has none before)
+        db.sql("insert into fir_io_assignment (fir_id, from_io, to_io, assigned_by, reason, at) values (?,?,?,?,'Fictional transfer of the officer', clock_timestamp())")
+                .params(fir, ioId, later, shoId).update();
+        db.sql("update fir set io_id = ? where id = ?").params(later, fir).update();
+        assertThat(read("/copies/" + accused, sho).get("report").get("head").get("io_name").asText()).isEqualTo("Fictional First IO");
+        assertThat(read("/print", sho).get("head").get("io_name").asText()).isEqualTo("Fictional Later IO");
+        // with an assignment before the signing too, the newest by then names the officer
+        db.sql("insert into fir_io_assignment (fir_id, to_io, assigned_by, at) values (?,?,?, '2026-10-01T10:00:00Z')").params(fir, ioId, shoId).update();
+        assertThat(read("/copies/" + accused, sho).get("report").get("head").get("io_name").asText()).isEqualTo("Fictional First IO");
+    }
+
+    @Test
     void aNoticeLoadedFromTheOldRegisterAfterTheSignatureButIssuedBeforeItStaysOutOfTheCopy() throws Exception {   // reviewer 7 Dec 2026
         sign("Fictional facts in brief of the case.", "Fictional evidence for the charges.");
         var before = read("/copies/" + accused, io);

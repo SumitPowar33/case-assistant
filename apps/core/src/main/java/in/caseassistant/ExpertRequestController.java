@@ -89,11 +89,13 @@ class ExpertRequestController {
             boolean handed = (Boolean) r.remove("item_handed_over");
             r.put("item_status", r.get("evidence_label") == null ? null : PropertyController.status(place, handed));
             if (Boolean.TRUE.equals(r.get("sample_not_logged"))) counts.merge("sample_not_logged", 1, Integer::sum);
-            // the subject and note of a protected case can name the victim (BNS 72): the station's readers outside the case team do not see them
+            // the subject, note and lab or hospital of a protected case can name the victim (BNS 72; the final report's index
+            // withholds the lab too, weekly review 12 Dec 2026): the station's readers outside the case team do not see them
             boolean protectedCase = (Boolean) r.remove("protected_case");
             if (Boolean.TRUE.equals(r.get("withheld"))) {
                 r.put("subject", null);
                 r.put("note", null);
+                r.put("sent_to", null);
             } else if (protectedCase) {
                 reads.fir(me, (UUID) r.get("fir_id"), "lab");
             }

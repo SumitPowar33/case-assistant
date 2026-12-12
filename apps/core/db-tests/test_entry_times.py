@@ -155,3 +155,44 @@ def test_an_arrest_as_of_infinity_is_the_arrest_as_it_stands(db):
     now = db.execute(f"SELECT {cols} FROM arrest_current ORDER BY id").fetchall()
     assert len(now) == 3 and {r[0] for r in now} == {plain, remanded, corrected}
     assert db.execute(f"SELECT {cols} FROM arrest_as_of('infinity') ORDER BY id").fetchall() == now
+
+
+V89 = next(m for m in MIGRATIONS if m.name.startswith("V89__"))
+DRAFT = """INSERT INTO notice(fir_id,kind,addressee,items_requested,body,status)
+           VALUES (%s,'BNSS_94','Fictional Bank','{statement}','Fictional demand.','draft') RETURNING id"""
+
+
+def test_a_notice_is_put_on_record_as_sent_when_it_is_sent_and_that_moment_never_changes(db):
+    """V89 (weekly review 12 Dec 2026): a draft sent after the signing but dated before it must not reach the copy."""
+    st, io, fir = seed_case(db)
+    draft = one(db, DRAFT, fir)[0]
+    made = one(db, "SELECT sent_recorded_at FROM notice WHERE id=%s", draft)[0]
+    db.execute("SELECT pg_sleep(0.01)")
+    db.execute("UPDATE notice SET status='sent', signed_by=%s, issued_at='2026-08-19 10:00+05:30' WHERE id=%s", (io, draft))
+    sent = one(db, "SELECT sent_recorded_at FROM notice WHERE id=%s", draft)[0]
+    assert sent > made and one(db, "SELECT %s > now() - interval '1 minute'", sent)[0]   # the sending, not the day typed
+    with pytest.raises(psycopg.errors.RaiseException):
+        db.execute("UPDATE notice SET sent_recorded_at = '2026-08-01' WHERE id=%s", (draft,))
+    db.execute("UPDATE notice SET status='complete' WHERE id=%s", (draft,))   # a later step keeps it
+    assert one(db, "SELECT sent_recorded_at FROM notice WHERE id=%s", draft)[0] == sent
+    made_sent = _notice(db, fir, io)   # a notice made already sent is put on record at its insert
+    assert one(db, "SELECT sent_recorded_at > now() - interval '1 minute' FROM notice WHERE id=%s", made_sent)[0]
+    assert one(db, "SELECT count(*) FROM pg_indexes WHERE indexname = 'money_hold_release_fir' AND schemaname = current_schema()")[0] == 1
+
+
+def test_notices_made_before_v89_say_nothing_of_when_they_were_sent():
+    conn = psycopg.connect(URL, autocommit=True)
+    schema = "t_v89"
+    conn.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
+    conn.execute(f"CREATE SCHEMA {schema}")
+    conn.execute(f"SET search_path TO {schema}, public")
+    try:
+        for m in MIGRATIONS[:MIGRATIONS.index(V89)]:
+            conn.execute(m.read_text())
+        st, io, fir = seed_case(conn)
+        sent = _notice(conn, fir, io)
+        conn.execute(V89.read_text())
+        assert one(conn, "SELECT sent_recorded_at FROM notice WHERE id=%s", sent)[0] is None
+    finally:
+        conn.execute(f"DROP SCHEMA {schema} CASCADE")
+        conn.close()

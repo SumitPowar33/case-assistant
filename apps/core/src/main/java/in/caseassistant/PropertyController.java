@@ -16,8 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
  * team, the station's "fir.read_station" users and the "evidence.custody" users of the FIR's station), with where it
  * is now, read from its newest hand-over in the custody log. Hand-overs are recorded with the existing
  * {@code POST /api/firs/{id}/evidence/{itemId}/custody}; nothing here changes a record. It shows the item, its FIR
- * number and its place, never a victim's details; on a protected case (BNS 72) the description is withheld from anyone
- * but the case team and the malkhana. The counts are of what is listed, not a mark on anyone.
+ * number and its place, never a victim's details; on a protected case (BNS 72), or with a person masked by hand, the
+ * description and the newest hand-over's words are withheld from anyone but the case team and the malkhana, whose read of
+ * a protected case's is logged ({@code property}). The counts are of what is listed, not a mark on anyone.
  */
 @RestController
 @RequestMapping("/api/property")
@@ -28,10 +29,12 @@ class PropertyController {
 
     private final JdbcClient db;
     private final CaseTeam team;
+    private final ProtectedReads reads;
 
-    PropertyController(JdbcClient db, CaseTeam team) {
+    PropertyController(JdbcClient db, CaseTeam team, ProtectedReads reads) {
         this.db = db;
         this.team = team;
+        this.reads = reads;
     }
 
     @GetMapping
@@ -41,7 +44,9 @@ class PropertyController {
                 select e.id, e.label, e.description, e.seal_no, e.seized_at, e.fir_id, fir.fir_no, fir.fir_year, s.name as station,
                        c.at as moved_at, c.location, c.purpose, c.received_by, c.place, c.seal_intact,
                        (select min(on_date) from court_event where fir_id = fir.id and on_date between ist_date(now()) and ist_date(now()) + ?) as court_date,
-                       identity_protected_case(fir.id) and not (""" + team.includesSql("fir.id") + " or " + team.custodianSql() + """
+                       identity_protected_case(fir.id) as protected_case,
+                       (identity_protected_case(fir.id) or exists (select 1 from person p where p.fir_id = fir.id and p.identity_masked))
+                         and not (""" + team.includesSql("fir.id") + " or " + team.custodianSql() + """
                        ) as withheld
                 from evidence_item e
                 join fir on fir.id = e.fir_id
@@ -53,9 +58,15 @@ class PropertyController {
         List<Map<String, Object>> items = truncated ? rows.subList(0, LIMIT) : rows;
         var counts = new LinkedHashMap<String, Integer>();
         for (String k : List.of("in_malkhana", "out", "released", "other", "not_stated", "not_logged", "due_in_court")) counts.put(k, 0);
+        var readFirs = new java.util.LinkedHashSet<UUID>();
         for (var item : items) {
-            // a protected case's item description can name the victim (BNS 72): only the case team and the malkhana that holds it read it
-            if (Boolean.TRUE.equals(item.get("withheld"))) item.put("description", null);
+            // a protected case's item description and the words of its newest hand-over (who received it, where, why) can name
+            // the victim (BNS 72), as can a person masked by hand: only the case team and the malkhana that holds it read them
+            // (weekly review 12 Dec: the hand-over's words reached the front desk), and on a protected case that read is logged
+            if (Boolean.TRUE.equals(item.get("withheld"))) {
+                for (String k : List.of("description", "received_by", "location", "purpose")) item.put(k, null);
+            } else if (Boolean.TRUE.equals(item.get("protected_case"))) readFirs.add((UUID) item.get("fir_id"));
+            item.remove("protected_case");
             String status = status((String) item.get("place"), item.get("moved_at") != null);
             item.put("status", status);
             counts.merge(status, 1, Integer::sum);
@@ -63,6 +74,7 @@ class PropertyController {
             if (item.get("court_date") != null && ("court".equals(item.get("place")) || "released".equals(status))) item.put("court_date", null);
             else if (item.get("court_date") != null) counts.merge("due_in_court", 1, Integer::sum);
         }
+        for (UUID f : readFirs) reads.fir(me, f, "property");
         var out = new LinkedHashMap<String, Object>();
         out.put("items", items);
         out.put("counts", counts);

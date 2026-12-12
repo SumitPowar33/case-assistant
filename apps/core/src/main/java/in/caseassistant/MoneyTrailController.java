@@ -41,7 +41,7 @@ class MoneyTrailController {
     record Hold(@NotBlank @Size(min = 2, max = 120) String account, @NotNull @DecimalMin("0.01") @Digits(integer = 12, fraction = 2) BigDecimal amount,
             @NotBlank String date, String evidenceId) {}
 
-    record Release(@NotBlank String date, @NotBlank @Size(min = 3, max = 1000) String reason) {}
+    record Release(@NotBlank String date, @NotNull String reason) {}   // the reason has its own check, after trimming
 
     private final JdbcClient db;
     private final CaseTeam team;
@@ -118,11 +118,15 @@ class MoneyTrailController {
         team.requireTeam(me, firId);
         LocalDate heldOn = db.sql("select held_on from money_hold where id = ? and fir_id = ?").params(holdId, firId).query(LocalDate.class).optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        // counted after trimming, as the database counts it (weekly review 12 Dec 2026: " ab " passed here and got the database's refusal)
+        String why = r.reason.trim();
+        if (!VisibleTextConfig.hasVisible(why) || why.length() < 3 || why.length() > 1000)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Write why the hold was released, in 3 to 1000 characters.");
         LocalDate on = pastDate(r.date);
         if (on.isBefore(heldOn)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A hold cannot be released before the day it was put.");
         try {
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", db.sql("insert into money_hold_release (fir_id, hold_id, released_on, reason, recorded_by) values (?, ?, ?, ?, ?) returning id")
-                    .params(firId, holdId, on, r.reason.trim(), me).query(UUID.class).single()));
+                    .params(firId, holdId, on, why, me).query(UUID.class).single()));
         } catch (DuplicateKeyException twice) {   // the unique key decides, so two releases at the same moment give one row and one 409
             throw new ResponseStatusException(HttpStatus.CONFLICT, "This hold is already released.");
         }

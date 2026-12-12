@@ -42,11 +42,11 @@ def test_what_was_read_is_a_listed_kind_and_names_its_record(db):
         _read(db, st, io, fir, what="complaint")
     with pytest.raises(psycopg.errors.CheckViolation):   # an FIR read is not a complaint read
         _read(db, st, io, fir, what="people", complaint=c)
-    for what in ("people", "fir_text", "diary", "statements", "court", "search", "lab", "money"):
+    for what in ("people", "fir_text", "diary", "statements", "court", "search", "lab", "money", "property", "final_report"):
         _read(db, st, io, fir, what=what)
     for what in ("complaint", "complaint_list"):
         _read(db, st, io, None, what=what, complaint=c)
-    assert one(db, "SELECT count(*) FROM protected_read")[0] == 10
+    assert one(db, "SELECT count(*) FROM protected_read")[0] == 12
 
 
 def test_a_read_needs_a_reader_and_a_station(db):
