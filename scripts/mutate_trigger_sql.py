@@ -66,8 +66,13 @@ def functions():
 
 
 def dropped():
-    """Triggers a later migration drops (and does not create again)."""
-    return {n for f in MIGRATIONS.glob("V*__*.sql") for n in re.findall(r"DROP TRIGGER (\w+)", f.read_text(encoding="utf-8"))}
+    """Triggers a later migration drops and does not create again (reviewer 13 Dec 2026: V90 drops notice_sent_recorded and
+    creates it again in the same file, and the trigger was left out of every run)."""
+    last = {}
+    for f in sorted(MIGRATIONS.glob("V*__*.sql"), key=lambda p: int(p.name[1:].split("__")[0])):
+        for m in re.finditer(r"DROP TRIGGER (?:IF EXISTS )?(\w+)|CREATE (?:OR REPLACE )?TRIGGER (\w+)", f.read_text(encoding="utf-8")):
+            last[m[1] or m[2]] = bool(m[1])
+    return {n for n, gone in last.items() if gone}
 
 
 def where(text, at, what):
