@@ -69,7 +69,9 @@ class ExpertRequestController {
                                          and (c.place = 'lab' or (r.kind = 'medical' and c.place = 'other'))) as sample_not_logged,
                        effective_policy_days(fir.station_id, 'expert_reminder_days', 30) as reminder_days,
                        identity_protected_case(fir.id) as protected_case,
-                       identity_protected_case(fir.id) and not (""" + team.includesSql("fir.id") + """
+                       -- as on the property register: a person masked by hand withholds them too (breaker 12 Dec 2026)
+                       (identity_protected_case(fir.id) or exists (select 1 from person p where p.fir_id = fir.id and p.identity_masked))
+                         and not (""" + team.includesSql("fir.id") + """
                        ) as withheld
                 from expert_request r
                 join fir on fir.id = r.fir_id

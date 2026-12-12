@@ -346,6 +346,20 @@ class ExpertRequestApiTest {
     }
 
     @Test
+    void aPersonMaskedByHandWithholdsTheTypedWordsFromStationReadersOutsideTheTeamAsThePropertyRegisterDoes() throws Exception {
+        // breaker 12 Dec 2026: the property register withheld them for a person masked by hand, this list did not
+        db.sql("insert into person (fir_id, role, label, full_name, identity_masked) values (?, 'witness', 'W1', 'Fictional Witness', true)").param(fir).update();
+        UUID r = send(io, fir, "medical", 2);
+        step(io, fir, r, "at_lab", ago(1), "Fictional note naming someone").andExpect(status().isCreated());
+        mvc.perform(get("/api/expert-requests").header("Authorization", desk)).andExpect(jsonPath("$.requests[0].withheld").value(true))
+                .andExpect(jsonPath("$.requests[0].subject").isEmpty()).andExpect(jsonPath("$.requests[0].note").isEmpty())
+                .andExpect(jsonPath("$.requests[0].sent_to").isEmpty()).andExpect(jsonPath("$.requests[0].status").value("at_lab"));
+        mvc.perform(get("/api/expert-requests").header("Authorization", io)).andExpect(jsonPath("$.requests[0].withheld").value(false))
+                .andExpect(jsonPath("$.requests[0].sent_to").value("Fictional Lab"));
+        assertThat(db.sql("select count(*) from protected_read where fir_id = ?").param(fir).query(Long.class).single()).isZero();   // not a protected case
+    }
+
+    @Test
     void anEvidenceItemOfTheCaseCanBeNamed() throws Exception {
         UUID e = item(fir, "E-09", "electronic");
         mvc.perform(post("/api/firs/" + fir + "/expert-requests").header("Authorization", io).contentType(MediaType.APPLICATION_JSON).content(body("forensic", ago(1), e))).andExpect(status().isCreated());
