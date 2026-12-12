@@ -37,6 +37,8 @@ Acceptance criteria: each of changes 3 to 15 of `case_deadline` is run against t
 
 **Decisions taken for Sumit:** 103 and 104 below.
 
+**Questions for Sumit** (session 177): none new (decisions 103 and 104 can be reversed as written). Still open: what to build next now that the 16 Nov list has only blocked parts (session 161's 4).
+
 **For the breaker**
 1. The AI guards: the new bail and outcome patterns (`\w+` after a modal is wide: look for a factual question they now refuse, and for a paraphrase they still miss); the `re.ASCII` gateway against Indian-script questions (a Devanagari digit no longer counts as `\d` in the gateway, as in the browser).
 2. V89: a notice whose status goes back to draft, an import that inserts a notice already sent, two sends at once; and every other paper of the copy that reads a time the officer types.
