@@ -98,6 +98,11 @@ ASKED = {
     "What is the bail amount recorded?": None, "When was bail granted to A1?": None, "Did A2 jump bail earlier?": None,
     "Which account received the money?": None, "Which of the accused did the police arrest first?": None,
     "What's the amount in the bank's reply?": None, "Who's the informant's employer?": None,
+    # reviewer 13 Dec 2026: who did a procedural step, or whom a person called, is a fact of the file; who did the act is not
+    "Who did the post mortem?": None, "Who did the seizure panchnama?": None, "Who did the post-mortem of the deceased?": None,
+    "Who did A1 call most often?": None, "Whom did the victim call last?": None,
+    "Who did the post mortem and the murder?": "guilt", "Who did the post mortem? Who did the stabbing?": "guilt",
+    "Who did A1 call before he stabbed her?": "guilt", "Who did the murder?": "guilt", "Who did A1 kill?": "guilt",
 }
 
 

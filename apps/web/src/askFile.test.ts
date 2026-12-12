@@ -392,3 +392,12 @@ describe('weekly review 12 Dec 2026', () => {
     expect(refusal('Should the court believe W1?')).toBe('truth')
   })
 })
+
+describe('reviewer 13 Dec 2026', () => {
+  it('answers who did a procedural step or whom a person called, and still refuses who did the act', () => {
+    for (const q of ['Who did the post mortem?', 'Who did the post-mortem of the deceased?', 'Who did the seizure panchnama?', 'Who did the inquest?',
+      'Who did A1 call most often?', 'Whom did the victim call last?']) expect(refusal(q)).toBeNull()
+    for (const q of ['Who did it?', 'Who did the murder?', 'Who did the post mortem and the murder?', 'Who did the post mortem? Who did the stabbing?',
+      'Who did A1 call before he stabbed her?', 'Who did A1 kill?']) expect(refusal(q)).toBe('guilt')
+  })
+})

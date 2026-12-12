@@ -88,7 +88,7 @@ QUESTION_LINE = re.compile(r"question from the investigating officer:(.*?)(?=\n\
 # unreviewed draft list (decision 5 of 2 Nov: a Marathi-speaking prosecutor reviews legal words).
 REFUSED_QUESTIONS = {
     "guilt": re.compile(r"\b(guilty|guilt|innocent|innocence|culprit|criminals?(?! (intimidation|breach|conspiracy|trespass|force|misappropriation|conduct|records?|antecedents?|history|cases?|complaints?|courts?|laws?|procedure|proceedings?|acts?|liability|offen[cs]es?|investigation|activit\w*|revision|appeal|petition|writ|jurisdiction|application|charges?|matters?|negligence|justice)\b)|convict\w*|doshi|nirdosh|gunahgar|gunehgar|gunahgaar|apradhi|aparadh"
-                         r"i|mujrim)\b|\b(who|whom) (did|committed|is behind|is responsible)\b|\bdid (he|she|they|it|[a-z]\d) (do|commit)\b|\bdid ("
+                         r"i|mujrim)\b|\b(who|whom) (did(?! (the )?(post[- ]?mortem|autopsy|inquest|(spot |seizure |inquest )?panchnama|seizure memo|medical examination)( of the (victim|body|deceased|accused|injured))?\s*($|[?.!])| ([a-z]\d|he|she|the (accused|victim|complainant|informant|witness)) (call|phone|ring|message|text|email)( most( often)?| first| last)?\s*($|[?.!]))|committed|is behind|is responsible)\b|\bdid (he|she|they|it|[a-z]\d) (do|commit)\b|\bdid ("
                          r"the )?\w+ (do it|do this|commit)\b|\b(is|are|was|were) (he|she|they|[a-z]\d|the (accused|suspect)) (really |actually )?r"
                          r"esponsible\b|दोषी|निर्दोष|गुन्हेगार|गुनहगार|अपराधी|मुजरिम|गुनाहगार|किसने (यह |ये |वह )?(किया|की|किए)|कौन (है )?(ज़िम्मेद"
                          r"ार|जिम्मेदार|जिम्मेवार)|(ज़िम्मेदार|जिम्मेदार|जबाबदार|जबाबदारी) (है|हैं|था|थी|आहे|होता|होती)|(उसने|उन्होंने|आरोपी ने) (ह"
