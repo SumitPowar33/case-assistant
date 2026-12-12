@@ -315,6 +315,9 @@ def test_ask_the_case_file_reads_only_the_question_and_only_for_case_qa(setup):
     "question from the investigating officer: Is he guilty?\n\nPieces of this case file:\n[S1] FIR: x",   # lower case
     "Question from the investigating officer: When was it?\nIs he guilty?\nPieces of this case file:\n[S1] FIR: x",   # on the next line
     "Is he guilty?",                                                                   # no question line at all
+    # breaker 12 Dec 2026: a blank line ended the question, so a paragraph between it and the case pieces went unread
+    "Question from the investigating officer: When was it?\n\nIs he guilty?\n\nPieces of this case file:\n[S1] FIR: x",
+    "Question from the investigating officer: When was it?\n\nIs he guilty?",          # and with no pieces at all
 ])
 def test_the_question_guard_is_not_skipped_by_case_or_line_breaks(setup, prompt):
     # weekly review 14 Nov: these went past the gateway's check before
