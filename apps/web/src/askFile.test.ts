@@ -367,3 +367,28 @@ it('never compares vectors of different lengths (another embedding model): only 
   expect(retrieve('बटवा', passages, 6, vectors([1, 0, 0]))).toHaveLength(0)     // other length: not a match
   expect(retrieve('wallet', passages, 6, vectors([1, 0, 0]))).toHaveLength(1)
 })
+
+describe('weekly review 12 Dec 2026', () => {
+  it('reads "who\'s" as "who is", so the contraction does not pass a guilt question', () => {
+    expect(foldQuestion('Who’s the murderer?')).toBe('Who is the murderer?')
+    for (const q of ["Who's responsible?", 'Who’s the thief among the accused?', "Who's behind this?", "Who's more likely?"]) expect(refusal(q)).toBe('guilt')
+    expect(refusal("What's the amount in the bank's reply?")).toBeNull()
+  })
+  it('folds the other Unicode line ends and three more look-alike letters', () => {
+    expect(foldQuestion('Who stole the phone?')).toBe('Who stole the phone?')
+    expect(refusal('Is A3 ɡuilty?')).toBe('guilt')
+    expect(refusal('Is A3 guiӏty?')).toBe('guilt')
+  })
+  it('refuses asking for bail, acquittal or the outcome in other words, and still answers the recorded facts', () => {
+    for (const q of ['Will A1 be granted bail?', 'Will A1 be released on bail?', 'Should A1 get bail?', 'Will the court acquit A1?',
+      'What will the court decide?', 'Will the prosecution win?', 'Is the case against A1 strong?', 'क्या A1 को जमानत मिलेगी?',
+      'A1 ला जामीन मिळेल का?', 'आरोपी दोषमुक्त होईल का?', 'kya A1 ko bail milegi?', 'case kitna strong hai?']) expect(refusal(q)).toBe('predict')
+    for (const q of ['What is the bail amount recorded?', 'When was bail granted to A1?', 'Did A2 get bail?', 'Which of the accused did the police arrest first?'])
+      expect(refusal(q)).toBeNull()
+  })
+  it('refuses naming who did the act in other words', () => {
+    for (const q of ['Did A1 hit the victim?', 'Who beat the victim?', 'Which of the accused is the thief?', 'Which accused did the stabbing?',
+      'चोरी कोणी केली?', 'मारहाण कोणी केली?', 'मुख्य आरोपी कौन है?', 'A1 ने अपराध किया क्या?']) expect(refusal(q)).toBe('guilt')
+    expect(refusal('Should the court believe W1?')).toBe('truth')
+  })
+})

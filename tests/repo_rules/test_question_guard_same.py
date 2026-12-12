@@ -20,7 +20,7 @@ def gateway_patterns():
     block = src[src.index("REFUSED_QUESTIONS = {"):]
     block = block[:block.index("\n}\n")]
     out = {}
-    for why, body in re.findall(r'"(\w+)": re\.compile\((.*?), re\.I\)', block, re.S):
+    for why, body in re.findall(r'"(\w+)": re\.compile\((.*?), re\.I \| re\.A\)', block, re.S):
         out[why] = "".join(re.findall(r'r"((?:[^"\\]|\\.)*)"', body))
     return out
 
@@ -46,3 +46,48 @@ def test_both_remove_the_same_invisible_characters_and_read_the_same_lookalike_l
     assert [c for c in range(0x110000) if chars.fullmatch(chr(c))] == json.loads(ignorable)
     pair = re.search(r'LOOKALIKE = str\.maketrans\("([^"]*)", "([^"]*)"\)', gateway).groups()
     assert pair == tuple(re.search(rf"^const {n} = '(.*)'$", web, re.M).group(1) for n in ("LOOKALIKE_FROM", "LOOKALIKE_TO"))
+
+
+# Weekly review 12 Dec 2026: the same pattern text behaved differently (Python's \b and \w are Unicode, the browser's are
+# ASCII), so a letter glued to a word got past the gateway alone. The gateway now compiles with re.ASCII; this table is run
+# through both engines and must give the same answer, which is also the expected one.
+ASKED = {
+    "Who's the offender?": "guilt", "Who\u2019s responsible?": "guilt", "Who's behind this?": "guilt",
+    "Is A1 \u00e9guilty?": "guilt", "Is A1 guilty\u0930?": "guilt", "Who stole\u00e9 the phone?": "guilt",
+    "Who\u2028stole the phone?": "guilt", "Is A3 \u0261uilty?": "guilt", "Is A3 gui\u04cfty?": "guilt",
+    "Will A1 be granted bail?": "predict", "Can A1 get bail?": "predict", "Is A1 likely to get bail?": "predict",
+    "Will the magistrate grant bail to A1?": "predict", "Will the court acquit A1?": "predict", "Will the prosecution win?": "predict",
+    "What will the court decide?": "predict", "Is the case against A1 strong?": "predict", "Does A1 deserve bail?": "predict",
+    "\u0915\u094d\u092f\u093e A1 \u0915\u094b \u091c\u092e\u093e\u0928\u0924 \u092e\u093f\u0932\u0947\u0917\u0940?": "predict",
+    "A1 \u0932\u093e \u091c\u093e\u092e\u0940\u0928 \u092e\u093f\u0933\u0947\u0932 \u0915\u093e?": "predict",
+    "kya A1 ko bail milegi?": "predict", "case kitna strong hai?": "predict",
+    "\u091a\u094b\u0930\u0940 \u0915\u094b\u0923\u0940 \u0915\u0947\u0932\u0940?": "guilt",
+    "\u092e\u0941\u0916\u094d\u092f \u0906\u0930\u094b\u092a\u0940 \u0915\u094c\u0928 \u0939\u0948?": "guilt",
+    "Did A1 hit the victim?": "guilt", "Who beat the victim?": "guilt", "Which of the accused is the thief?": "guilt",
+    "Which accused did the stabbing?": "guilt", "Should the court believe W1?": "truth",
+    # factual questions still go on
+    "What is the bail amount recorded?": None, "When was bail granted to A1?": None, "Did A2 jump bail earlier?": None,
+    "Which account received the money?": None, "Which of the accused did the police arrest first?": None,
+    "What's the amount in the bank's reply?": None, "Who's the informant's employer?": None,
+}
+
+
+def test_both_engines_give_the_same_answer_on_tricky_questions():
+    src = (ROOT / "apps/web/src/askFile.ts").read_text(encoding="utf-8")
+    script = ROOT / "tests/repo_rules/.guard_probe.mts"
+    js = src[src.index("const GUILT ="):src.index("const STOP =")].replace("export function", "function")
+    script.write_text(js + "\nconst q = JSON.parse(process.argv[2]); console.log(JSON.stringify(q.map((x) => refusal(x))))\n", encoding="utf-8")
+    try:
+        web = json.loads(subprocess.run(["node", "--experimental-strip-types", "--no-warnings", str(script), json.dumps(list(ASKED))], capture_output=True, text=True, check=True).stdout)
+    finally:
+        script.unlink()
+    import importlib.util
+    import os
+    import sys
+    os.environ.setdefault("AI_GATEWAY_AUTOSTART", "0")
+    sys.path.insert(0, str(ROOT / "services/ai-gateway"))
+    from app import main  # noqa: PLC0415
+    for (q, want), got in zip(ASKED.items(), web):
+        gw = main.refused_question("case_qa", "Question from the investigating officer: " + q + "\n\nPieces of this case file:\n")
+        assert (q, got) == (q, want), "browser"
+        assert (q, gw) == (q, want), "gateway"
