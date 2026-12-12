@@ -56,3 +56,16 @@ def test_a_release_follows_a_report_each_once_with_its_reason_and_both_are_kept(
             db.execute("UPDATE freeze_step SET reference = 'Changed later' WHERE id = %s", (step,))
         with pytest.raises(psycopg.errors.RaiseException, match="kept"):
             db.execute("DELETE FROM freeze_step WHERE id = %s", (step,))
+
+
+def test_the_report_is_due_the_day_after_the_issue_or_the_same_day_by_unit_policy(db):
+    """BNSS 106(3): the seizure is reported to the Magistrate forthwith; nationally by the next day (policy freeze_report_days
+    = 1), and a unit may make it the same day (0). Session 177: `scripts/mutate_legal_sql.py` changed the national 1 to 2 and
+    no test noticed."""
+    st, io, fir = seed_case(db)
+    notice(db, fir, io, issued="'2026-08-20 23:30+05:30'")   # late in the evening in India: 18:00 UTC, still the 20th there
+    due = "SELECT due_on FROM case_deadline WHERE fir_id = %s AND kind = 'freeze_report'"
+    assert str(one(db, due, fir)[0]) == "2026-08-21"
+    db.execute("""INSERT INTO policy_setting(level,state_code,station_id,key,value,reason,set_by)
+                  VALUES ('station','IN',%s,'freeze_report_days',0,'Fictional order 4 of 2026',%s)""", (st, io))
+    assert str(one(db, due, fir)[0]) == "2026-08-20"
