@@ -196,3 +196,20 @@ def test_notices_made_before_v89_say_nothing_of_when_they_were_sent():
     finally:
         conn.execute(f"DROP SCHEMA {schema} CASCADE")
         conn.close()
+
+
+def test_a_sent_notice_never_goes_back_to_draft_and_its_moments_are_not_written_by_hand(db):
+    """V90 (breaker 12 Dec 2026): a sent notice put back to draft and sent again got a later moment of sending, and an insert
+    could write any moment (or none, read as an older row by the day typed); the day of issue of a sent notice could change."""
+    st, io, fir = seed_case(db)
+    sent = _notice(db, fir, io)
+    for change in ("status='draft'", "issued_at='2026-08-01 10:00+05:30'"):
+        with pytest.raises(psycopg.errors.RaiseException):
+            db.execute(f"UPDATE notice SET {change} WHERE id=%s", (sent,))
+    for written in ("'2026-08-01'", "NULL"):
+        row = one(db, f"""INSERT INTO notice(fir_id,kind,addressee,items_requested,body,status,signed_by,issued_at,sent_recorded_at)
+                          VALUES (%s,'BNSS_94','Fictional Bank','{{statement}}','Fictional demand.','sent',%s,'2026-08-19 10:00+05:30',{written})
+                          RETURNING sent_recorded_at > now() - interval '1 minute'""", fir, io)[0]
+        assert row is True   # the moment of the insert, whatever was written
+    draft = one(db, DRAFT, fir)[0]
+    db.execute("UPDATE notice SET issued_at='2026-08-19 10:00+05:30', body='Fictional demand, corrected.' WHERE id=%s", (draft,))   # a draft may still change
