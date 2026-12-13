@@ -221,6 +221,26 @@ class FirApiTest {
         assertThat(db.sql("select count(*) from fir").query(Long.class).single()).isZero();
     }
 
+    /**
+     * Breaker, session 181: a section given at registration is a number, as the form and a section added later already require
+     * (SectionController), so typed words or a name never sit in a section that goes to the AI briefings, the papers and the lists.
+     */
+    @Test
+    void aSectionGivenAtRegistrationIsANumberNotTypedWords() throws Exception {
+        for (String typed : new String[] {"302 victim Fictional Asha", "Fictional Asha", "318(4) ".repeat(10).trim(), "1" + "2".repeat(30)}) {
+            var words = new java.util.HashMap<String, Object>(body(84));
+            words.put("sections", new Object[] {Map.of("act", "BNS", "section", typed)});
+            mvc.perform(post("/api/firs").header("Authorization", clerk).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(words)))
+                    .andExpect(status().isUnprocessableEntity()).andExpect(status().reason("Write the section as a number, like 103(1) or 21(b)."));
+        }
+        assertThat(db.sql("select count(*) from fir").query(Long.class).single()).isZero();
+        var spaced = new java.util.HashMap<String, Object>(body(85));
+        spaced.put("sections", new Object[] {Map.of("act", "BNS", "section", " 318(4) ")});
+        mvc.perform(post("/api/firs").header("Authorization", clerk).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(spaced)))
+                .andExpect(status().isCreated());
+        assertThat(db.sql("select section from fir_section").query(String.class).list()).containsExactly("318(4)");
+    }
+
     /** Weekly review 21 Nov: the sections given at registration follow the offence date too, so an FIR never holds both laws. */
     @Test
     void theSectionsGivenAtRegistrationFollowTheOffenceDate() throws Exception {

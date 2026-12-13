@@ -130,6 +130,9 @@ class FirController {
             // section for an offence before 1 July 2024, no IPC one for an offence from that day
             String law = f.occurrenceFrom == null ? "unknown" : db.sql("select fir_offence_law(?)").param(id).query(String.class).single();
             for (Section s : f.sections) {
+                // a number, as the form and a section added later require: typed words never sit in a section (breaker, session 181)
+                if (!SectionController.SECTION.matcher(s.section.trim()).matches())
+                    throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Write the section as a number, like 103(1) or 21(b).");
                 if ("BNS".equals(s.act) && law.equals("old"))
                     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The offence is before 1 July 2024, so the IPC applies, not the BNS (BNS 358).");
                 if ("IPC".equals(s.act) && law.equals("new"))
@@ -137,7 +140,7 @@ class FirController {
             }
             for (Section s : f.sections) {
                 db.sql("insert into fir_section (fir_id, act, section) values (?,?,?)")
-                        .params(id, s.act, s.section).update();
+                        .params(id, s.act, s.section.trim()).update();
             }
         }
         // the facts the desk confirmed on the signed complaint stay true for the FIR (it carries the same text, so each quote

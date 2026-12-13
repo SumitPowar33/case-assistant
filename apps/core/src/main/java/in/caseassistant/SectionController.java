@@ -31,7 +31,7 @@ class SectionController {
 
     record Own(@NotBlank String act, @NotBlank String section, @NotBlank @Size(min = 10, max = 2000) String reason) {}
 
-    private static final java.util.regex.Pattern SECTION = java.util.regex.Pattern.compile("[0-9][0-9A-Za-z()/.-]{0,29}");
+    static final java.util.regex.Pattern SECTION = java.util.regex.Pattern.compile("[0-9][0-9A-Za-z()/.-]{0,29}");
 
     private final JdbcClient db;
     private final CaseTeam team;
