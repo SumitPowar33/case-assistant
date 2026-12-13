@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { briefFacts, briefPrompt, rates, readBrief, type CaseRow, type Gap } from './supervisorBrief'
+import { briefFacts, briefPrompt, gapText, rates, readBrief, type CaseRow, type Gap } from './supervisorBrief'
 
 // Fictional data only.
 const row = (over: Partial<CaseRow> = {}): CaseRow => ({
@@ -7,11 +7,11 @@ const row = (over: Partial<CaseRow> = {}): CaseRow => ({
   deadline_kind: 'chargesheet_custody', due_on: '2026-11-20', days_left: 6, report_status: 'submitted', ...over,
 })
 const gaps: Gap[] = [
-  { key: 'ingredient:cheating/deception', message: 'No evidence linked for: Deception of a person (BNS 318(4))', override: null },
-  { key: 'second-link:p9', message: 'Fictional Ravi A1 is an account holder with no independent second link yet (kyc).' },
-  { key: 'certificate:e3', message: 'Phone dump of Fictional Ravi is electronic evidence without a complete BSA 63(4) certificate' },
-  { key: 'ingredient:cheating/inducement', message: 'No evidence linked for: Inducement (BNS 318(4))', override: { reason: 'accepted in writing' } },
-  { key: 'odd:x', message: 'Something with Fictional Name' },
+  { key: 'ingredient:cheating/deception', text: 'No evidence linked for: Deception of a person (BNS 318(4))', override: null },
+  { key: 'second-link:p9', text: 'Fictional Ravi A1 is an account holder with no independent second link yet (kyc).' },
+  { key: 'certificate:e3', text: 'Phone dump of Fictional Ravi is electronic evidence without a complete BSA 63(4) certificate' },
+  { key: 'ingredient:cheating/inducement', text: 'No evidence linked for: Inducement (BNS 318(4))', override: { reason: 'accepted in writing' } },
+  { key: 'odd:x', text: 'Something with Fictional Name' },
 ]
 
 test('the facts carry the table and the open gaps, but no name: not the IO, an account holder, an evidence label or a notice addressee', () => {
@@ -50,7 +50,7 @@ test('each state of the report, the IO and the deadline is said in plain words',
 })
 
 test('more than twelve open gaps are counted, not listed', () => {
-  const many = Array.from({ length: 15 }, (_, i) => ({ key: `ingredient:c/i${i}`, message: `No evidence linked for: part ${i}` }))
+  const many = Array.from({ length: 15 }, (_, i) => ({ key: `ingredient:c/i${i}`, text: `No evidence linked for: part ${i}` }))
   const facts = briefFacts(row(), many, false)
   expect(facts.filter((f) => f.text.startsWith('readiness gap:'))).toHaveLength(12)
   expect(facts.some((f) => f.text === 'and 3 more open readiness gaps')).toBe(true)
@@ -127,7 +127,7 @@ test('a deadline needs its kind, its day and its count; exactly twelve gaps are 
   expect(text({ due_on: null })).toBe('no deadline is due')
   expect(text({ deadline_kind: null })).toBe('no deadline is due')
   expect(text({ days_left: null })).toBe('no deadline is due')
-  const twelve = Array.from({ length: 12 }, (_, i) => ({ key: `ingredient:c/i${i}`, message: `part ${i}` }))
+  const twelve = Array.from({ length: 12 }, (_, i) => ({ key: `ingredient:c/i${i}`, text: `part ${i}` }))
   expect(briefFacts(row(), twelve, false).some((f) => f.text.includes('more open readiness gaps'))).toBe(false)
   const p = briefPrompt(briefFacts(row(), [], false), 'en').split('\n')
   expect(p[1]).toMatch(/^at most 5 sentences/)
@@ -136,7 +136,7 @@ test('a deadline needs its kind, its day and its count; exactly twelve gaps are 
 })
 
 test('the edges of a sentence: spaces tidied, 400 characters kept, odd ids dropped, a fact id of two digits is not a number', () => {
-  const facts = briefFacts(row(), Array.from({ length: 12 }, (_, i) => ({ key: `ingredient:c/i${i}`, message: `No evidence linked for: part` })), false)
+  const facts = briefFacts(row(), Array.from({ length: 12 }, (_, i) => ({ key: `ingredient:c/i${i}`, text: `No evidence linked for: part` })), false)
   expect(facts.map((f) => f.id)).toContain('F12')
   const read = readBrief(JSON.stringify([
     { text: '  The report   waits.  ', facts: [' F15 '] },
@@ -162,4 +162,28 @@ test('a rating word is caught through invisible characters and look-alike letter
   for (const s of ['The officer was neg​ligent.', 'The work is care­less.', 'The officer is lаzy.']) {
     expect(rates(s), s).toBe(true)
   }
+})
+
+test('gaps the core words from the pack, a law, a kind and a day keep their text; a reply without its certificate names no addressee', () => {
+  // the readiness answer's field is `text` (it was read as `message`, so every ingredient gap went as "undefined")
+  const words = [
+    { key: 'section-report:BNS 61(2)', text: 'BNS 61(2) was added on 2026-11-02 and the Magistrate has not been sent a report of it yet' },
+    { key: 'pocso-step:cwc_report', text: 'The report to the Child Welfare Committee is not recorded yet (POCSO 19(6))' },
+    { key: 'expert-report:r1', text: 'The forensic report asked for on 02 Nov 2026 has not been received.' },
+    { key: 'notice-certificate:n1', text: 'The reply of Fictional Bank came without a BSA 63(4) certificate' },
+  ].map((g) => gapText(g))
+  expect(words).toEqual([
+    'readiness gap: BNS 61(2) was added on 2026-11-02 and the Magistrate has not been sent a report of it yet',
+    'readiness gap: The report to the Child Welfare Committee is not recorded yet (POCSO 19(6))',
+    'readiness gap: The forensic report asked for on 02 Nov 2026 has not been received.',
+    'readiness gap: a reply to a notice came without a BSA 63(4) certificate',
+  ])
+  expect(briefFacts(row(), [gaps[0]], false)[2].text).not.toContain('undefined')
+})
+
+test('a feature may add its own opinion test: such a sentence is counted with the opinions, not shown', () => {
+  const facts = [{ id: 'F1', text: 'FIR 7/2026' }]
+  const draft = JSON.stringify([{ text: 'FIR 7/2026 is in court.', facts: ['F1'] }, { text: 'The defence will attack FIR 7/2026.', facts: ['F1'] }])
+  expect(readBrief(draft, facts)).toMatchObject({ lines: [{}, {}], opinions: 0 })
+  expect(readBrief(draft, facts, (s) => s.includes('defence'))).toMatchObject({ lines: [{ text: 'FIR 7/2026 is in court.' }], opinions: 1 })
 })

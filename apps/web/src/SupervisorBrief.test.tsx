@@ -13,7 +13,7 @@ const row = {
   id: 'f1', fir_no: 7, fir_year: 2026, sections: 'BNS 318(4)', io_name: 'SI Fictional Asha',
   deadline_kind: 'chargesheet_custody', due_on: '2026-11-20', days_left: 6, report_status: 'submitted',
 }
-const readiness = { gaps: [{ key: 'second-link:p9', message: 'Fictional Ravi A1 is an account holder with no independent second link yet.', override: null }] }
+const readiness = { gaps: [{ key: 'second-link:p9', text: 'Fictional Ravi A1 is an account holder with no independent second link yet.', override: null }] }
 
 function stub(draft: string, opts: { fail?: string; failDecision?: boolean; failReadiness?: boolean } = {}) {
   const calls: { url: string; body?: Record<string, unknown> }[] = []

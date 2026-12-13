@@ -21,7 +21,8 @@ export type CaseRow = {
   fir_no: number; fir_year: number; sections: string; io_name: string | null
   deadline_kind: string | null; due_on: string | null; days_left: number | null; report_status: string | null
 }
-export type Gap = { key: string; message: string; override?: unknown }
+// the readiness check's gap as the core sends it (`ReadinessController.gap`: key, severity, text, override)
+export type Gap = { key: string; text: string; override?: unknown }
 export type Fact = { id: string; text: string }
 
 const REPORT: Record<string, string> = {
@@ -37,11 +38,16 @@ function deadlineName(kind: string): string {
   return (en as Record<string, string>)[`deadline.${kind}`] ?? 'A deadline'
 }
 
-/** An open gap in words that carry no name: the playbook's ingredient text, or the kind of gap. */
-function gapText(g: Gap): string {
-  if (g.key.startsWith('ingredient:')) return `readiness gap: ${g.message}`
+// Gaps whose text the core builds only from the pack, a law, a kind and a day, never from typed words or a name
+// (`ReadinessController`: an ingredient, a section not yet reported to the Magistrate, a POCSO step, a lab report awaited).
+const WORDED = ['ingredient:', 'section-report:', 'pocso-', 'expert-report:']
+
+/** An open gap in words that carry no name: the core's own text where it holds none, else the kind of gap. */
+export function gapText(g: Gap): string {
+  if (WORDED.some((k) => g.key.startsWith(k))) return `readiness gap: ${g.text}`
   if (g.key.startsWith('second-link:')) return 'readiness gap: an account holder has no independent second link yet'
   if (g.key.startsWith('certificate:')) return 'readiness gap: an electronic item has no complete BSA 63(4) certificate'
+  if (g.key.startsWith('notice-certificate:')) return 'readiness gap: a reply to a notice came without a BSA 63(4) certificate'
   return 'readiness gap of another kind'
 }
 
@@ -84,8 +90,11 @@ export const rates = (sentence: string) => RATES.test(foldQuestion(sentence))
 export type Line = { text: string; facts: Fact[] }
 export type Brief = { kind: 'brief'; lines: Line[]; dropped: number; opinions: number } | { kind: 'unreadable' }
 
-/** The answer checked: sentences that name known facts and hold only their numbers; opinions and the rest are counted, not shown. */
-export function readBrief(draft: string, facts: Fact[]): Brief {
+/**
+ * The answer checked: sentences that name known facts and hold only their numbers; opinions and the rest are counted, not
+ * shown. `opinion` is a feature's own further test of a sentence (the prosecutor's brief: arguing or predicting the trial).
+ */
+export function readBrief(draft: string, facts: Fact[], opinion: (sentence: string) => boolean = () => false): Brief {
   const list = jsonList(draft)
   if (!list) return { kind: 'unreadable' }
   const byId = new Map(facts.map((f) => [f.id, f]))
@@ -99,7 +108,10 @@ export function readBrief(draft: string, facts: Fact[]): Brief {
     if (!text || text.length > MAX_SENTENCE || cited.length === 0 || cited.some((f) => !f)) { dropped++; continue }
     const known = new Set(cited.flatMap((f) => numbers(f!.text)).map((n) => String(Number(n))))
     if (numbers(text.replace(/\bF\d+\b/g, '')).some((n) => !known.has(String(Number(n))))) { dropped++; continue }
-    if (judges(text) || rates(text)) { opinions++; continue }
+    // a phrase quoted in a cited fact is the pack's own legal wording ("Dishonest inducement"), not the model's opinion
+    const own = cited.flatMap((f) => [...f!.text.matchAll(/"([^"]+)"/g)].map((m) => m[1]))
+      .reduce((s, q) => s.split(q.toLowerCase()).join(' '), text.toLowerCase())
+    if (judges(own) || rates(own) || opinion(own)) { opinions++; continue }
     if (lines.length >= MAX_SENTENCES || lines.some((l) => l.text.toLowerCase() === text.toLowerCase())) continue
     lines.push({ text, facts: [...new Set(cited as Fact[])] })
   }
