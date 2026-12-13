@@ -66,6 +66,48 @@ The Builder entry was there. Fresh container: PostgreSQL started, role `caseapp`
 
 **For the reviewer:** (1) the widened `argues` for over-refusal on real Marathi and Hindi briefs (run a few plain factual sentences through it); (2) whether any other route or import path stores a free-text section (`fir_section` has only `section <> ''` in the database; a check constraint could follow); (3) the quoted-phrase risk above.
 
+### Reviewer (session 182, Monday, started 02:05 IST)
+The Builder and Breaker entries were both there. Fresh container: PostgreSQL started, role `caseapp` and the databases made, packages installed; `add_repo` is not offered, clone, fetch and push work. Baseline on the breaker's head (3dc5287): all 8 suites PASS.
+
+**Reviewed:** the night's diff (5f64442..3dc5287, 31 files), starting with the breaker's list: `AiBrief.tsx` (one shared screen, no copied logic), `prosecutorBrief.ts`, `supervisorBrief.ts` (`gapText`, `sectionWords`, `readBrief`), the gap-text fix of the supervisor's briefing, the section check at registration, the gateway feature, the 11 catalogs (Hindi and Marathi `pb.*` read: they use the app's own words, "त्रुटी", "घटक"), the tests (they read the prompt, the shown and refused sentences and the logged decision, not only that something rendered).
+
+**Fixed** (5, each test seen failing on the old code first)
+1. **The quoted-phrase rule let a pack ingredient's words through as a bare finding** (breaker's open risk 3): `readBrief` now ignores a quoted ingredient's words only when the sentence speaks of the ingredient or its evidence ("ingredient", "evidence", "linked", घटक, तत्व, पुरावा, सबूत, साक्ष्य) and does not say the evidence shows or proves it. "The act was done with the intention of causing death, or an injury the accused knew was likely to cause death …", "The evidence shows that …" and "2 evidence items prove that …" are not shown; "The ingredient "…" has 2 evidence items linked." is. Decision 107. `prosecutorBrief.test.ts`.
+2. **The supervisor's briefing refused every sentence about the murder ingredient**: its facts carried the ingredient unquoted, so "likely to cause death" read as a prediction. The ingredient gap is now sent as `no evidence linked yet for the ingredient "…" (law)` (the same pack words, quoted). `supervisorBrief.test.ts`.
+3. **Over-refusal in Marathi and Hindi** (breaker's point 1): about 25 plain factual brief sentences run through `argues`, `judges` and `rates` together; "बरीच" (Marathi "many", in "बरीच कागदपत्रे") and "बराबरी" were refused because they hold "बरी", and "सजावट" because it holds "सजा". "बरी" is now a word of its own, "सजा" not followed by "व"; "आरोपी बरी हो सकता है", "सजा दे सकती है" are still refused. `prosecutorBrief.test.ts`.
+4. **A section without its number gave a server error at registration** (tonight's breaker change, `s.section.trim()` on a missing field): the list's items are now validated (`List<@Valid Section>`), so it is a 400; a section under a law no state has is the database's refusal (V57), also 400, and no FIR is left. `FirApiTest.aSectionWithoutItsNumberOrUnderAnUnknownLawIsRefusedNotAServerError`.
+5. **The report to the Magistrate sent the sender's own words back** (breaker's open risk): "… is not a section added to this FIR …" quoted the act and section as typed; it now says "A section named is not one added to this FIR that is waiting for its report." `SectionReportApiTest.eachWrongReportIsRefused`.
+
+**Answered, no change**
+- Other paths that store a free-text section (breaker 2): the act is held by the database to a national act or a law of the station's state (V57 trigger), so it never carries words; a section is checked as a number at registration (tonight) and when added later; only an import keeps an unreadable cell as act `Other` with its words, on purpose (the record keeps what the file said), and both briefings count such a section without sending it. A check constraint would break that import rule; not added.
+
+**Coverage:** tonight's files have no missed line or branch (`prosecutorBrief.ts`, `supervisorBrief.ts`, `AiBrief.tsx` 100%; `FirController`'s one missed branch is the older line 98, `SectionReportController` none). The "Not covered yet" kinds (browser test, upgrade test) were done on earlier nights. Tonight's test time went on the flaky-test check left from several nights: **the core suite in reverse order** (`mvn test -Dsurefire.runOrder=reversealphabetical`, own database): 656 of 656 passed, no order dependence. The lowest-covered older code is still only catch blocks of checked exceptions that cannot happen and `?? ''` fall-backs: no tests added (they would test nothing).
+
+**Tests:** `scripts/test-all.sh` on the final code: all 8 PASS (repo rules, packs, typing engine, AI gateway, web, database rules, core, browser).
+- Counts: repo rules + packs 85 / 85, typing engine 77 / 77, gateway 472 / 472, web 1245 / 1246 (1 runs only with a real model; +3 tonight), database rules 513 / 513, core 656 / 656 (+1 tonight), browser 75 / 78 (3 skipped: no nginx here).
+- Core 99.29% lines / 98.54% branches (gates 98 / 96). Web 99.99% statements / 98.26% branches (gates 99 / 96 / 97; read from `coverage-final.json`). Gateway 99.91% (gate 98). No gate raised (nothing rose 2 points since the gates were set).
+
+**Blocked:** unchanged: the rest of 13f (the amount lost, or a cross-case search, question 1 of session 68); 13i's ICJS feed (the court system's interface). The 16 Nov list has only blocked parts.
+
+**Skipped:** no new item was built (13i is done and the 16 Nov list has only blocked parts; question 161's 4); the 3 nginx browser tests (no nginx here); screenshots (no layout change).
+
+**Decisions taken for Sumit:** 107 below.
+
+**For tomorrow's builder**
+1. Left from earlier nights: a field edited while a save is on its way; vitest 5 or a newer Stryker (development only; clears the 23 dev-only `npm audit` items); screenshots of the Admin and call-record side panels and of the Money trail column and form.
+2. A section under an unknown act at registration gets the database's vague "The database refused this entry"; the form offers only known acts, but the route could check `modules.acts(state)` first and say "This law is not one a section of this FIR can be under." as `/sections/own` does.
+3. The Hindi and Marathi words of `argues` and the brief guards are still drafts for the prosecutor's review (Next, 16 Nov priority 4); do not loosen them before it.
+4. Then the next unblocked item 13 left-over under Next, saying which and why.
+
+**Questions for Sumit** (session 182): none new (decision 107 can be reversed as written). Still open, most important first: what to build next now that your 16 Nov list has only blocked parts (session 161's 4); may the checked English translation go into the accused's copy (156); should a lab report not yet received hold back the final report (162's 1).
+
+### Tonight in short (13 to 14 Dec: sessions 180, 181 and 182)
+- Session 180 (21:05, builder): the AI brief for the prosecutor on the Court tracker (13i): only numbered facts go to the AI (sections, court dates, summons counted by step, evidence counted per charge ingredient, open gaps), no name or text; a sentence that argues the case or predicts the trial is not shown. Found and fixed: the supervisor's AI briefing had sent every ingredient gap as "undefined".
+- Session 181 (23:35, breaker): 2 fixes: about 30 arguing, weighing and outcome sentences (English, Hindi, Marathi, romanised) passed the brief's check; typed words could reach both AI briefings as a "section" (now a number is required at registration, and the briefings send only act and number).
+- Session 182 (02:05, reviewer): 5 fixes: an ingredient's words said bare as a finding were shown; the supervisor's briefing refused every murder-ingredient sentence; "बरीच" and "बराबरी" were refused; a section without its number gave a server error; a refusal sent typed words back. Core suite passes in reverse order too.
+- Tests: all 8 suites pass; coverage level (core 99.29 / 98.54, web statements 99.99 and branches 98.26, gateway 99.91); no gate raised. Tests up: gateway +3, web +16, core +2, browser +1.
+- UI design pull requests waiting for Sumit's merge: #8 to #17 (ten open). No `ui/design-20261208` or later branch exists.
+
 ## Tonight 12 Dec 2026 (night of 12 to 13 Dec: builder 21:05, breaker 23:35, reviewer 02:05 IST)
 
 ### Builder (session 177, Saturday, started 21:05 IST)
@@ -1189,6 +1231,9 @@ Tests are passed / total per suite. Compare each row with the one above and flag
 | 8 to 9 Dec | 84 / 84 | 77 / 77 | 467 / 467 | 1220 / 1221 (1 runs only with a real model) | 507 / 507 | 636 / 636 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.53 | 99.98 / 98.24 | 99.9 | 13i court date on the Dashboard and Deadlines part; optional notes need a visible character; protected reads of court, search and lab records logged | 9 (none new, none answered) |
 | 11 to 12 Dec | 84 / 84 | 77 / 77 | 467 / 467 | 1224 / 1225 (1 runs only with a real model) | 509 / 509 | 644 / 644 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.53 | 99.98 / 98.25 | 99.9 | 13f's release of a bank hold (V86); Dashboard court lines capped at five; protected reads of a release reason logged (V87) | 9 (none new, none answered) |
 | 12 to 13 Dec | 85 / 85 | 77 / 77 | 469 / 469 | 1229 / 1230 (1 runs only with a real model) | 513 / 513 | 654 / 654 | 74 / 77 (3 skipped: no nginx here) | 99.29 / 98.54 | 99.99 / 98.23 | 99.9 | weekly review (11 fixes, V88, V89); last 13 deadline mutations; breaker 6 fixes (V90); V90 trigger mutation run 17 of 17; guard over-refusals | 9 (none new, none answered) |
+| 13 to 14 Dec | 85 / 85 | 77 / 77 | 472 / 472 | 1245 / 1246 (1 runs only with a real model) | 513 / 513 | 656 / 656 | 75 / 78 (3 skipped: no nginx here) | 99.29 / 98.54 | 99.99 / 98.26 | 99.91 | 13i AI brief for the prosecutor; supervisor briefing's undefined gaps; breaker 2 fixes; reviewer 5 fixes; core suite in reverse order 656 / 656 | 9 (none new, none answered) |
+
+13 to 14 Dec against the last row (12 to 13 Dec): no drop (core line and branch equal, web statements equal and branch +0.03, gateway equal). Every suite has as many tests or more (gateway +3, web +16, core +2, browser +1). Open questions equal at 9. The week (7 to 14 Dec): core 99.28 / 98.45 to 99.29 / 98.54, web branches 98.25 to 98.26, gateway 99.9 level; tests up in every suite (gateway 440 to 472, web 1189 to 1245, core 628 to 656, database rules 507 to 513); no drop on any night.
 
 12 to 13 Dec against the last row (11 to 12 Dec): no drop (core line equal and branch +0.01, web statements +0.01 and branch -0.02, within rounding of 1 test's branches, gateway equal). Every suite has as many tests or more (repo rules +1, gateway +2, web +5, database rules +4, core +10, browser equal). Open questions equal at 9.
 
@@ -1334,6 +1379,7 @@ Nightly sessions: 21:05, 23:35 and 02:05 IST. Weekend sessions on Saturday and S
 104. **The property register withholds an item's description and its newest hand-over's words from those outside the case team also when a person of the case is masked by hand** (weekly review, session 177), as "Property out" already did. Reverse it by saying so (`withheld` in `PropertyController.register`).
 105. **Ask the case file answers "who did" a procedural step and "whom did A1 call"** (reviewer, session 179): "Who did the post mortem?", "Who did the seizure panchnama?", "Who did A1 call most often?" go on, but only when nothing follows but "of the victim/body/deceased" or "most often/first/last"; every other "who did" is refused as before. Reverse it by saying so: the lookahead after `did` in the first `(who|whom)` pattern of `GUILT` in `askFile.ts` and the gateway's `guilt`.
 106. **The AI brief for the prosecutor lists what the record holds and lacks, and leaves out the board's "likely defence point" lines** (session 180, item 13i). Saying what the defence will argue is a prediction about the trial, which the five AI rules forbid; the brief sends only numbered facts (no name, note, court or text of the file) and drops any sentence that argues the case, says what a side or the court will do or weighs the evidence. It is drafted by the case team on the Court tracker for handing to the prosecutor, since the `prosecutor` role reaches no case. Reverse it by saying the brief may point to weak spots of the record in other words, or that the prosecutor should open it.
+107. **A charge ingredient's own words in an AI briefing are read as its name only in a sentence about the ingredient or its evidence** (reviewer, session 182): said bare ("The accused knew it was likely to cause death.") or as proved by the evidence ("The evidence shows that …"), they are read as the model's finding and the sentence is not shown (counted). Reverse it by saying so: `NAMES_THE_INGREDIENT` and `PROVES` in `supervisorBrief.ts`.
 
 ## UI design
 The nightly UI design session (branches `ui/design-*`, one area a night, a PR into the working branch). Order: (a)
