@@ -20,7 +20,7 @@ test('the facts carry the table and the open gaps, but no name: not the IO, an a
   expect(facts.map((f) => f.text)).toEqual([
     'FIR 7/2026, sections: BNS 318(4)',
     'nearest deadline: Chargesheet for an accused in custody, due on 2026-11-20 (6 days left)',
-    'readiness gap: No evidence linked for: Deception of a person (BNS 318(4))',
+    'readiness gap: no evidence linked yet for the ingredient "Deception of a person" (BNS 318(4))',
     'readiness gap: an account holder has no independent second link yet',
     'readiness gap: an electronic item has no complete BSA 63(4) certificate',
     'readiness gap of another kind',
@@ -193,4 +193,19 @@ test('a feature may add its own opinion test: such a sentence is counted with th
   const draft = JSON.stringify([{ text: 'FIR 7/2026 is in court.', facts: ['F1'] }, { text: 'The defence will attack FIR 7/2026.', facts: ['F1'] }])
   expect(readBrief(draft, facts)).toMatchObject({ lines: [{}, {}], opinions: 0 })
   expect(readBrief(draft, facts, (s) => s.includes('defence'))).toMatchObject({ lines: [{ text: 'FIR 7/2026 is in court.' }], opinions: 1 })
+})
+
+test("an ingredient gap quotes the pack's words, so a sentence naming the ingredient is shown and the same words said bare are not (reviewer, session 182)", () => {
+  const murder = 'The act was done with the intention of causing death, or an injury the accused knew was likely to cause death (BNS 101)'
+  const gap = { key: 'ingredient:murder/intention', text: `No evidence linked for: ${murder} (BNS 103(1))` }
+  expect(gapText(gap)).toBe(`readiness gap: no evidence linked yet for the ingredient "${murder}" (BNS 103(1))`)
+  expect(gapText({ key: 'ingredient:x/y', text: 'Some other wording' })).toBe('readiness gap: Some other wording')
+  const facts = briefFacts(row(), [gap], false)
+  const draft = JSON.stringify([
+    { text: `The ingredient "${murder}" has no evidence linked yet.`, facts: ['F3'] },
+    { text: `${murder}.`, facts: ['F3'] },
+  ])
+  const read = readBrief(draft, facts)
+  expect(read).toMatchObject({ kind: 'brief', opinions: 1 })
+  expect(read.kind === 'brief' && read.lines.map((l) => l.text)).toEqual([`The ingredient "${murder}" has no evidence linked yet.`])
 })

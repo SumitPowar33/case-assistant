@@ -200,3 +200,27 @@ test("an ingredient's own words quoted in a cited fact are not an opinion; the s
   const read = readBrief(draft, facts, argues)
   expect(read).toMatchObject({ kind: 'brief', lines: [{ text: 'DISHONEST INDUCEMENT has no evidence linked yet.' }], opinions: 2 })
 })
+
+test("a pack ingredient's words are read as its name only in a sentence about the ingredient or its evidence, never as a bare finding (reviewer, session 182)", () => {
+  const murder = 'The act was done with the intention of causing death, or an injury the accused knew was likely to cause death or sufficient in the ordinary course of nature to cause death (BNS 101)'
+  const facts = [{ id: 'F1', text: `BNS 103(1) (Murder), ingredient "${murder}": 2 evidence items linked` }]
+  const draft = JSON.stringify([
+    { text: `The ingredient "${murder}" has 2 evidence items linked.`, facts: ['F1'] },
+    { text: `${murder}.`, facts: ['F1'] },
+    { text: `The evidence shows that ${murder.toLowerCase()}.`, facts: ['F1'] },
+    { text: `2 evidence items prove that ${murder.toLowerCase()}.`, facts: ['F1'] },
+  ])
+  const read = readBrief(draft, facts, argues)
+  expect(read).toMatchObject({ kind: 'brief', opinions: 3 })
+  expect(read.kind === 'brief' && read.lines.map((l) => l.text)).toEqual([`The ingredient "${murder}" has 2 evidence items linked.`])
+})
+
+test('common Marathi and Hindi words that only contain an outcome word are not read as arguing (reviewer, session 182)', () => {
+  for (const s of [
+    'या प्रकरणात बरीच कागदपत्रे जोडलेली आहेत.',
+    'बरीच समन्स अजून बजावलेली नाहीत.',
+    'बराबरी से दो गवाहों के समन लंबित हैं।',
+    'अदालत कक्ष की सजावट की तारीख 2026-12-18 है।',
+  ]) expect(argues(s), s).toBe(false)
+  for (const s of ['आरोपी बरी हो सकता है।', 'आरोपी बरी होईल.', 'अदालत आरोपी को सजा दे सकती है।', 'अदालत सज़ा सुना सकती है।']) expect(argues(s), s).toBe(true)
+})

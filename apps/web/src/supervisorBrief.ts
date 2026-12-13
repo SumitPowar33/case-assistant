@@ -44,6 +44,9 @@ const WORDED = ['ingredient:', 'section-report:', 'pocso-', 'expert-report:']
 
 /** An open gap in words that carry no name: the core's own text where it holds none, else the kind of gap. */
 export function gapText(g: Gap): string {
+  // an ingredient's own words are quoted, so `readBrief` reads them as the pack's legal wording, not the model's finding
+  const ingredient = g.key.startsWith('ingredient:') ? /^No evidence linked for: (.+) \((.+)\)$/.exec(g.text) : null
+  if (ingredient) return `readiness gap: no evidence linked yet for the ingredient "${ingredient[1]}" (${ingredient[2]})`
   if (WORDED.some((k) => g.key.startsWith(k))) return `readiness gap: ${g.text}`
   if (g.key.startsWith('second-link:')) return 'readiness gap: an account holder has no independent second link yet'
   if (g.key.startsWith('certificate:')) return 'readiness gap: an electronic item has no complete BSA 63(4) certificate'
@@ -99,6 +102,9 @@ const RATES = /\b(negligen\w*|lazy|laziness|careless\w*|incompeten\w*|inefficien
 /** True when a sentence rates or blames an officer, or predicts the outcome of the case. */
 export const rates = (sentence: string) => RATES.test(foldQuestion(sentence))
 
+const NAMES_THE_INGREDIENT = /\b(ingredients?|evidence|linked)\b|घटक|तत्व|पुराव|सबूत|साक्ष्य/
+const PROVES = /\b(show\w*|prov\w*|establish\w*|confirm\w*|demonstrat\w*|meet\w*|met|satisf\w*|made out)\b|सिद्ध|साबित|स्पष्ट|दाखव|दर्शव/
+
 export type Line = { text: string; facts: Fact[] }
 export type Brief = { kind: 'brief'; lines: Line[]; dropped: number; opinions: number } | { kind: 'unreadable' }
 
@@ -120,9 +126,12 @@ export function readBrief(draft: string, facts: Fact[], opinion: (sentence: stri
     if (!text || text.length > MAX_SENTENCE || cited.length === 0 || cited.some((f) => !f)) { dropped++; continue }
     const known = new Set(cited.flatMap((f) => numbers(f!.text)).map((n) => String(Number(n))))
     if (numbers(text.replace(/\bF\d+\b/g, '')).some((n) => !known.has(String(Number(n))))) { dropped++; continue }
-    // a phrase quoted in a cited fact is the pack's own legal wording ("Dishonest inducement"), not the model's opinion
-    const own = cited.flatMap((f) => [...f!.text.matchAll(/"([^"]+)"/g)].map((m) => m[1]))
-      .reduce((s, q) => s.split(q.toLowerCase()).join(' '), text.toLowerCase())
+    // a phrase quoted in a cited fact is the pack's own legal wording ("Dishonest inducement"), not the model's opinion,
+    // but only where the sentence speaks of the ingredient or its evidence and does not say the evidence proves it; said
+    // bare or as proved ("The accused knew it was likely to cause death."), it is read as the model's own finding
+    const quoted = cited.flatMap((f) => [...f!.text.matchAll(/"([^"]+)"/g)].map((m) => m[1].toLowerCase()))
+    const rest = quoted.reduce((s, q) => s.split(q).join(' '), text.toLowerCase())
+    const own = NAMES_THE_INGREDIENT.test(rest) && !PROVES.test(rest) ? rest : text.toLowerCase()
     if (judges(own) || rates(own) || opinion(own)) { opinions++; continue }
     if (lines.length >= MAX_SENTENCES || lines.some((l) => l.text.toLowerCase() === text.toLowerCase())) continue
     lines.push({ text, facts: [...new Set(cited as Fact[])] })
