@@ -34,6 +34,13 @@ test('the facts carry the table and the open gaps, but no name: not the IO, an a
   expect(notice[2].text).toBe('the readiness check has no open gap')
 })
 
+test('a section kept as typed words is counted, never sent; the state acts and Other with a number go (breaker, session 181)', () => {
+  const facts = briefFacts(row({ sections: 'BNS 318(4), MPID Act 3, Other 376 victim Fictional Asha, Other Fictional Ravi Act 5, SC/ST Act 3(1)(r)' }), [], false)
+  expect(facts[0].text).toBe('FIR 7/2026, sections: BNS 318(4), MPID Act 3, SC/ST Act 3(1)(r) (and 2 written as text, not sent)')
+  expect(briefPrompt(facts, 'en')).not.toMatch(/Fictional|Ravi|Asha/)
+  expect(briefFacts(row({ sections: '' }), [], false)[0].text).toBe('FIR 7/2026, sections: none recorded')
+})
+
 test('each state of the report, the IO and the deadline is said in plain words', () => {
   const text = (r: Partial<CaseRow>, ioLeft = false) => briefFacts(row(r), [], ioLeft).map((f) => f.text).join(' | ')
   expect(text({ report_status: null })).toContain('the final report is not started; the investigating officer writes it')

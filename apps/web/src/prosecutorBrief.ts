@@ -9,7 +9,7 @@
 // Change PROSECUTOR_PROMPT_VERSION whenever the prompt text changes (the gateway logs it).
 import en from './i18n/en.json'
 import { foldQuestion } from './askFile'
-import { gapText, type Fact, type Gap } from './supervisorBrief'
+import { gapText, sectionWords, type Fact, type Gap } from './supervisorBrief'
 import { LANGUAGE_NAMES } from './statementTranslate'
 
 export const PROSECUTOR_PROMPT_VERSION = 'prosecutor_brief/court@1'
@@ -36,7 +36,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 /** The numbered facts of one case in court, built only from its sections, court record and readiness check. */
 export function prosecutorFacts(fir: { fir_no: number; fir_year: number }, sections: Section[], events: CourtEvent[],
   summons: SummonsStep[], readiness: Readiness, today: string): Fact[] {
-  const lines = [`FIR ${fir.fir_no}/${fir.fir_year}, sections: ${sections.map((s) => `${s.act} ${s.section}`).join(', ') || 'none recorded'}`]
+  const lines = [`FIR ${fir.fir_no}/${fir.fir_year}, sections: ${sectionWords(sections.map((s) => `${s.act} ${s.section}`))}`]
   const dated = [...events].sort((a, b) => a.on_date.localeCompare(b.on_date)).slice(-MAX_DATES)
   if (dated.length === 0) lines.push('no court date is recorded')
   if (events.length > MAX_DATES) lines.push(`${events.length - MAX_DATES} earlier court dates are not listed`)
@@ -80,7 +80,7 @@ export function prosecutorPrompt(facts: Fact[], language: string): string {
 
 // A sentence that argues the trial instead of listing the record: the defence, what the court or a side will or may do,
 // or a judgment of the evidence's weight. Not shown (counted with the opinions). Hindi and Marathi words are drafts.
-const ARGUES = /\bdefen[cs]e\b|\b(defending|rebut\w*|cross[- ]examin\w*|loophole\w*|lacuna\w*)\b|\b(will|would|may|might|could|can|likely|unlikely|expected to|bound to)\b[^.;]{0,40}?\b(argue\w*|contest\w*|challeng\w*|object\w*|disput\w*|attack\w*|win\w*|lose|losing|convict\w*|acquit\w*|sentenc\w*|discharg\w*|reject\w*|believ\w*|succeed\w*|fail\w*|collapse\w*)\b|\b(strong|stronger|strongest|weak|weaker|weakest|solid|shaky|watertight|airtight|compelling|convincing|conclusive|flimsy)\b|बचाव|मजबूत|मज़बूत|कमजोर|कमज़ोर|कमकुवत|भक्कम|दोषसिद्ध|सिद्ध होगा|सिद्ध होईल/i
+const ARGUES = /\bdefen[cs]e\b|\b(defending|rebut\w*|cross[- ]examin\w*|loophole\w*|lacuna\w*|lawyers?|counsel|advocates?|other side|opposing|opponents?)\b|\b(will|would|may|might|could|can|should|shall|must|likely|unlikely|expected to|bound to|going to|set to|able to)\b[^.;]{0,40}?\b(argue\w*|contest\w*|challeng\w*|object\w*|disput\w*|attack\w*|win\w*|lose|losing|convict\w*|acquit\w*|sentenc\w*|discharg\w*|reject\w*|believ\w*|succeed\w*|fail\w*|collapse\w*|say|says|claim\w*|question\w*|raise\w*|point\w* out|exploit\w*|accept\w*|doubt\w*|exclud\w*|rule\w* out)\b|\b(strong|stronger|strongest|weak|weaker|weakest|solid|shaky|watertight|airtight|compelling|convincing|conclusive|flimsy|hostile|inadmissib\w*|admissib\w*|sufficien\w*|insufficien\w*|enough|overwhelming|robust|adequate\w*|inadequate\w*|ample|(well|fully)[- ](proved|proven|supported|established|founded)|walk\w* free|get(s|ting)? off|thrown? out|chhoo?t\w*|sazaa?|bari (ho|kar)\w*)\b|बचाव|मजबूत|मज़बूत|कमजोर|कमज़ोर|कमकुवत|भक्कम|दोषसिद्ध|सिद्ध होगा|सिद्ध होईल|वकील|आपत्ति|आपत्ती|आक्षेप|हरकत|पर्याप्त|पुरेस|(पुराव|सबूत|साक्ष्य)[^.।]{0,30}अपुर|अपुर[^.।]{0,30}(पुराव|सबूत|साक्ष्य)|पलट|मुकर|फितूर|सजा|सज़ा|शिक्षा दे|शिक्षा हो|शिक्षा सुना|छूट सक|छूट जा|बरी|सुटू|सुटेल/i
 
 /** True when a sentence argues the case, says what a side or the court will do, or weighs the evidence. */
 export const argues = (sentence: string) => ARGUES.test(foldQuestion(sentence))

@@ -51,9 +51,21 @@ export function gapText(g: Gap): string {
   return 'readiness gap of another kind'
 }
 
+// An act and a section number ("BNS 318(4)", "IT Act 66D"). An import keeps a cell it could not read as "Other" with the
+// cell's own words, and those may name someone: such a section is counted, never sent (breaker, session 181).
+const SECTION_ITEM = /^(BNS|IPC|Other|(?!(BNS|IPC|Other) )[A-Z][A-Za-z/-]*( [A-Za-z/-]+){0,3} Act) [0-9][0-9A-Za-z()/.-]{0,29}$/
+
+/** The FIR's sections in the words of a fact: act and number only; one written as text is counted, not sent. */
+export function sectionWords(items: string[]): string {
+  const sent = items.map((s) => s.trim()).filter((s) => SECTION_ITEM.test(s))
+  const text = items.length - sent.length
+  if (items.length === 0) return 'none recorded'
+  return `${sent.join(', ') || 'none recorded as a number'}${text ? ` (and ${text} written as text, not sent)` : ''}`
+}
+
 /** The numbered facts of one case sent to the gateway, built only from the supervisor's table and the readiness check. */
 export function briefFacts(r: CaseRow, gaps: Gap[], ioLeft: boolean): Fact[] {
-  const lines = [`FIR ${r.fir_no}/${r.fir_year}, sections: ${r.sections || 'none recorded'}`]
+  const lines = [`FIR ${r.fir_no}/${r.fir_year}, sections: ${sectionWords(r.sections ? r.sections.split(', ') : [])}`]
   if (r.deadline_kind && r.due_on && r.days_left !== null) {
     const when = r.days_left < 0 ? `overdue by ${-r.days_left} days` : r.days_left === 0 ? 'due today' : `${r.days_left} days left`
     lines.push(`nearest deadline: ${deadlineName(r.deadline_kind)}, due on ${r.due_on} (${when})`)

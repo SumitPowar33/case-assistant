@@ -53,6 +53,15 @@ test('the facts list the court record and the readiness check by counts and pack
   expect(prompt).not.toMatch(/Fictional|Ravi|Witness|Victim|Moved|Court 4|Phone/)
 })
 
+test('a section kept as typed words (an import cell it could not read) is counted, never sent (breaker, session 181)', () => {
+  const typed = [...sections, { act: 'Other', section: '376 victim Fictional Asha' }, { act: 'Other', section: 'Fictional Asha Act 5' }, { act: 'Other', section: '65(e)' }]
+  const facts = prosecutorFacts(fir, typed, [], [], { gaps: [] }, '2026-12-13')
+  expect(facts[0].text).toBe('FIR 7/2026, sections: BNS 318(4), IT Act 66D, Other 65(e) (and 2 written as text, not sent)')
+  expect(prosecutorPrompt(facts, 'mr')).not.toMatch(/Fictional|Asha|victim/)
+  expect(prosecutorFacts(fir, [{ act: 'Other', section: 'Fictional Asha' }], [], [], { gaps: [] }, '2026-12-13')[0].text)
+    .toBe('FIR 7/2026, sections: none recorded as a number (and 1 written as text, not sent)')
+})
+
 test('an empty record says so in words; the summons of every kind are counted in a fixed order', () => {
   const facts = prosecutorFacts(fir, [], [], [], { gaps: [] }, '2026-12-13').map((f) => f.text)
   expect(facts).toEqual([
@@ -122,6 +131,48 @@ test('a sentence that argues the trial, says what a side or the court will do, o
     'One witness summons is sent and not yet served.',
     'The forensic report asked for on 02 Nov 2026 has not been received.',
     'One electronic item has no complete BSA 63(4) certificate.',
+  ]) expect(argues(s), s).toBe(false)
+})
+
+test('arguing in other words, the other side, the weight of evidence and the outcome in Hindi and Marathi are opinions too (breaker, session 181)', () => {
+  for (const s of [
+    "The accused's lawyer will say the CDR is inadmissible.",
+    'Counsel for the accused is going to question the seizure.',
+    'The opposing counsel may point out the missing certificate.',
+    'The seizure memo is a gap the other side can exploit.',
+    'The prosecution should succeed.',
+    'The judge may not accept the electronic evidence.',
+    'The evidence is sufficient for the charge.',
+    'The evidence is insufficient.',
+    'There is enough evidence for ingredient 2.',
+    'The evidence is overwhelming.',
+    'The case is robust.',
+    'This ingredient is well proved by 3 items.',
+    'This ingredient is fully supported by 3 evidence items.',
+    'The witness may turn hostile.',
+    'Without the certificate the CDR will be thrown out.',
+    'The accused could walk free.',
+    'The accused may get off.',
+    'आरोपी का वकील प्रमाणपत्र पर आपत्ति करेगा।',
+    'अदालत आरोपी को सजा दे सकती है।',
+    'सबूत पर्याप्त हैं।',
+    'गवाह पलट सकता है।',
+    'आरोपीचे वकील प्रमाणपत्रावर आक्षेप घेतील.',
+    'न्यायालय आरोपीला शिक्षा देऊ शकते.',
+    'पुरावा पुरेसा आहे.',
+    'पुरावे अपुरे आहेत.',
+    'साक्षीदार फितूर होऊ शकतो.',
+    'आरोपी सुटू शकतो.',
+    'Aaropi chhoot sakta hai.',
+  ]) expect(argues(s), s).toBe(true)
+  for (const s of [
+    'The court shall frame charges on the next date.',
+    'The next date is for the framing of charge.',
+    'Two witness summons are sent and not yet served.',
+    'आरोप तय करने की तारीख 2026-12-18 है।',
+    'दोन साक्षीदारांचे समन्स अजून बजावलेले नाही.',
+    'एका इलेक्ट्रॉनिक पुराव्याचे BSA 63(4) प्रमाणपत्र अपूर्ण आहे.',
+    'एका घटकाशी अजून कोणताही पुरावा जोडलेला नाही.',
   ]) expect(argues(s), s).toBe(false)
 })
 
