@@ -87,7 +87,7 @@ class SectionReportController {
         for (var s : r.sections) {
             var match = open.stream().filter(o -> o.get("act").equals(s.act) && o.get("section").equals(s.section)).findFirst()
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                            s.act + " " + s.section + " is not a section added to this FIR that is waiting for its report."));
+                            "A section named is not one added to this FIR that is waiting for its report."));   // the sender's words are not sent back
             if (!seen.add(s.act + " " + s.section)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A section is named twice.");
             var added = db.sql("select ist_date(?)").param(match.get("added_at")).query(LocalDate.class).single();
             if (r.sentOn.isBefore(added))

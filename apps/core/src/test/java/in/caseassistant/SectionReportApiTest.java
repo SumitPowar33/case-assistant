@@ -153,6 +153,9 @@ class SectionReportApiTest {
         send(io, body(COURT, today(), TEXT, s("BNS", "318(4)"))).andExpect(status().isUnprocessableEntity());  // given at registration
         send(io, body(COURT, today(), TEXT, s("BNS", "999"))).andExpect(status().isUnprocessableEntity());     // not in the FIR
         send(io, body(COURT, today(), TEXT, s("IT Act", "66C"))).andExpect(status().isUnprocessableEntity());  // same law, other section
+        // the sender's own words are not sent back in the refusal (reviewer, session 182)
+        send(io, body(COURT, today(), TEXT, s("IT Act", "Fictional Asha"))).andExpect(status().isUnprocessableEntity())
+                .andExpect(status().reason("A section named is not one added to this FIR that is waiting for its report."));
         send(io, body(COURT, today(), TEXT, ok + "," + ok)).andExpect(status().isBadRequest());                 // twice
         send(io, body(COURT, today(), TEXT, s("", "66D"))).andExpect(status().isBadRequest());
         send(io, "{\"court\":\"" + COURT + "\",\"text\":\"" + TEXT + "\",\"sections\":[" + ok + "]}").andExpect(status().isBadRequest());  // no date
