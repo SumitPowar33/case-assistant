@@ -1,6 +1,8 @@
 import { istToday } from './formats'
 import { useState } from 'react'
-import { send } from './api'
+import AiBrief from './AiBrief'
+import { get, send } from './api'
+import { argues, prosecutorFacts, prosecutorPrompt, PROSECUTOR_PROMPT_VERSION, type Readiness, type Section } from './prosecutorBrief'
 import { useLoad } from './useLoad'
 import { useT } from './i18n'
 
@@ -63,6 +65,15 @@ function Case({ row, onSaved }: { row: CaseRow; onSaved: () => void }) {
               </tr>
             ))}</tbody>
           </table></div>
+          <AiBrief caseRef={row.fir_id} caseTitle={t('fir.title', { no: row.fir_no, year: row.fir_year })} spec={{
+            feature: 'prosecutor_brief', promptVersion: PROSECUTOR_PROMPT_VERSION, reader: 'officer',
+            keys: { title: 'pb.title', ask: 'pb.ask', sends: 'pb.sends', notShown: 'pb.notShown', footnote: 'pb.footnote' },
+            facts: async () => {
+              const [s, r] = await Promise.all([get<{ sections: Section[] }>(`/firs/${row.fir_id}/sections`), get<Readiness>(`/firs/${row.fir_id}/readiness`)])
+              return prosecutorFacts(row, s.sections, events, summons, r, today())
+            },
+            prompt: prosecutorPrompt, opinion: argues,
+          }} />
         </>
       )}
       {error && <p role="alert">{error}</p>}
@@ -124,8 +135,9 @@ function FirstDate({ onSaved }: { onSaved: () => void }) {
 
 /**
  * Court and trial tracker (design board 12): the cases of the person that have court dates, the next date of each, the
- * witnesses whose summons is not yet served (marked to serve before the next date when it is within 7 days), and a case's timeline. The board's ICJS feed and AI prosecutor brief are
- * not built; the update to the victim stays on the FIR's own part.
+ * witnesses whose summons is not yet served (marked to serve before the next date when it is within 7 days), a case's timeline and
+ * the AI brief for the prosecutor (numbered facts only, `prosecutorBrief.ts`). The board's ICJS feed is not built; the update
+ * to the victim stays on the FIR's own part.
  */
 export default function Court() {
   const t = useT()

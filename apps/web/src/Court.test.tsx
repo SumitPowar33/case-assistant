@@ -180,3 +180,67 @@ test('summons not served before a court date within 7 days are marked on the row
   await screen.findByRole('table', { name: 'Summons to witnesses' })
   expect(screen.queryByText(/Serve before/)).toBeNull()
 })
+
+function stubBrief(draft: string, opts: { failSections?: boolean } = {}) {
+  const calls: { url: string; method: string; body?: Record<string, unknown> }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : undefined })
+    const json = (status: number, body: unknown) => ({ ok: status < 300, status, json: async () => body })
+    if (url.endsWith('/v1/generate')) return json(200, { request_id: 'r1', draft, provider: 'fake', model: 'echo' })
+    if (url.endsWith('/v1/decisions')) return json(200, { logged: 2 })
+    if (url === '/api/firs/f1/sections') return opts.failSections ? json(404, { message: 'Not found' }) : json(200, { sections: [{ act: 'BNS', section: '318(4)' }] })
+    if (url === '/api/firs/f1/readiness') return json(200, { charges: [{ law: 'BNS 318(4)', label: 'Cheating', ingredients: [{ text: 'Deception of a person', evidence: [] }] }],
+      gaps: [{ key: 'second-link:p9', text: 'Fictional Ravi A1 is an account holder with no independent second link yet.', override: null }] })
+    if (url.startsWith('/api/firs?')) return json(200, [])
+    return json(200, url === '/api/court' ? list : one)
+  }))
+  return calls
+}
+
+test('the brief for the prosecutor sends numbered facts without a name, shows only grounded sentences and logs the answer', async () => {
+  const calls = stubBrief(JSON.stringify([
+    { text: 'Deception of a person has no evidence linked yet.', facts: ['F6'] },
+    { text: 'The defence will say the witness was never served.', facts: ['F5'] },
+    { text: 'The framing of charge is on 2026-12-19.', facts: ['F3'] },
+  ]))
+  render(<Court />)
+  fireEvent.click(await screen.findByRole('button', { name: 'FIR 7/2026' }))
+  const brief = await screen.findByRole('region', { name: 'Brief for the prosecutor on FIR 7/2026' })
+  expect(calls.some((c) => c.url.endsWith('/readiness') || c.url.endsWith('/sections'))).toBe(false)   // nothing read before the officer asks
+  fireEvent.change(within(brief).getByLabelText('Language of the briefing'), { target: { value: 'hi' } })
+  fireEvent.click(within(brief).getByRole('button', { name: 'Draft the brief with AI' }))
+  expect(await within(brief).findByText('Deception of a person has no evidence linked yet.')).toBeTruthy()
+  expect(within(brief).getByText('From: BNS 318(4) (Cheating), ingredient "Deception of a person": no evidence linked yet')).toBeTruthy()
+  expect(within(brief).queryByText(/defence/)).toBeNull()
+  expect(within(brief).getByRole('note').textContent).toBe('Not shown: 1 sentences that named no fact or had numbers not in the facts, 1 that argued the case, weighed the evidence, judged a person or predicted the outcome.')
+  expect(within(brief).getByText('The brief lists what the record says. Arguments are for the prosecutor.')).toBeTruthy()
+  const sent = calls.find((c) => c.url.endsWith('/v1/generate'))!.body!
+  expect(sent).toMatchObject({ feature: 'prosecutor_brief', prompt_version: 'prosecutor_brief/court@1', case_ref: 'f1' })
+  expect(String(sent.prompt)).toContain('for the public prosecutor in Hindi')
+  expect(String(sent.prompt)).toContain('F1: FIR 7/2026, sections: BNS 318(4)')
+  expect(String(sent.prompt)).toContain('witness summons, by the newest step for each witness: 1 served, 1 not served (not found or moved)')
+  expect(String(sent.prompt)).not.toMatch(/Fictional|Seizure witness|Moved address|Brief ready|Ravi/)
+  fireEvent.click(within(brief).getByRole('button', { name: 'Not useful' }))
+  expect(await within(brief).findByText(/Your answer \(.+\) is logged/)).toBeTruthy()
+  expect(calls.find((c) => c.url.endsWith('/v1/decisions'))!.body).toEqual({
+    request_id: 'r1', decision: 'rejected', feature: 'prosecutor_brief', case_ref: 'f1', note: 'the officer found the briefing not useful' })
+})
+
+test('a brief with no grounded sentence is not shown and logged as rejected; a failed read of the record shows its error', async () => {
+  const calls = stubBrief(JSON.stringify([{ text: 'The evidence is strong.', facts: ['F1'] }]))
+  render(<Court />)
+  fireEvent.click(await screen.findByRole('button', { name: 'FIR 7/2026' }))
+  const brief = await screen.findByRole('region', { name: 'Brief for the prosecutor on FIR 7/2026' })
+  fireEvent.click(within(brief).getByRole('button', { name: 'Draft the brief with AI' }))
+  expect(await within(brief).findByText(/No sentence of the AI's briefing rested on the facts/)).toBeTruthy()
+  expect(within(brief).queryByText(/Arguments are for the prosecutor/)).toBeNull()
+  await waitFor(() => expect(calls.find((c) => c.url.endsWith('/v1/decisions'))?.body).toMatchObject({ decision: 'rejected', feature: 'prosecutor_brief' }))
+  cleanup()
+  const failed = stubBrief('[]', { failSections: true })
+  render(<Court />)
+  fireEvent.click(await screen.findByRole('button', { name: 'FIR 7/2026' }))
+  const again = await screen.findByRole('region', { name: 'Brief for the prosecutor on FIR 7/2026' })
+  fireEvent.click(within(again).getByRole('button', { name: 'Draft the brief with AI' }))
+  expect(await within(again).findByRole('alert')).toBeTruthy()
+  expect(failed.some((c) => c.url.endsWith('/v1/generate'))).toBe(false)
+})
