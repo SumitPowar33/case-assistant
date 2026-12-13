@@ -241,6 +241,20 @@ class FirApiTest {
         assertThat(db.sql("select section from fir_section").query(String.class).list()).containsExactly("318(4)");
     }
 
+    /** Reviewer, session 182: a section without its number, or under a law no state has, is refused, not a server error. */
+    @Test
+    void aSectionWithoutItsNumberOrUnderAnUnknownLawIsRefusedNotAServerError() throws Exception {
+        var missing = new java.util.HashMap<String, Object>(body(86));
+        missing.put("sections", new Object[] {Map.of("act", "BNS")});
+        mvc.perform(post("/api/firs").header("Authorization", clerk).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(missing)))
+                .andExpect(status().isBadRequest());
+        var unknown = new java.util.HashMap<String, Object>(body(87));
+        unknown.put("sections", new Object[] {Map.of("act", "Fictional Asha Act", "section", "3")});
+        mvc.perform(post("/api/firs").header("Authorization", clerk).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(unknown)))
+                .andExpect(status().isBadRequest());   // the database's own rule (V57): only a national act or a law of the station's state
+        assertThat(db.sql("select count(*) from fir").query(Long.class).single()).isZero();
+    }
+
     /** Weekly review 21 Nov: the sections given at registration follow the offence date too, so an FIR never holds both laws. */
     @Test
     void theSectionsGivenAtRegistrationFollowTheOffenceDate() throws Exception {

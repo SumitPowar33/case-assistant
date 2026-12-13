@@ -27,7 +27,7 @@ class FirController {
             OffsetDateTime occurrenceFrom, OffsetDateTime occurrenceTo,
             boolean zeroFir, String outsideLimitsPlace, String contentsOriginal,
             String contentsLanguage, @NotBlank String actionTaken, String actionReason,
-            UUID ioId, boolean sexualOffence, List<Section> sections, UUID complaintId) {}
+            UUID ioId, boolean sexualOffence, List<@Valid Section> sections, UUID complaintId) {}
 
     record Section(@NotBlank String act, @NotBlank String section) {}
 
